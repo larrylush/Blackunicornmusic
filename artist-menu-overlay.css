@@ -1,34 +1,3 @@
-@supports selector(:has(*)) {
-  #bu-panel {position:relative}
-  #bu-panel:has(.bu-artist-picker[open]) {min-height:min(330px, 65vh)}
-  #bu-panel:has(.bu-artist-picker[open]) > div:not(:has(.bu-artist-picker)),
-  #bu-panel:has(.bu-artist-picker[open]) > div:has(.bu-artist-picker) > :not(.bu-artist-picker) {
-    visibility:hidden;
-  }
-  #bu-panel .bu-artist-picker[open] summary {
-    position:absolute;
-    z-index:3;
-    top:12px;
-    right:18px;
-    padding:8px 12px;
-    border:1px solid #777;
-    border-radius:4px;
-    background:#191919;
-  }
-  #bu-panel .bu-artist-picker[open] > div {
-    position:absolute;
-    inset:0;
-    z-index:2;
-    margin:0;
-    border:0;
-    padding:56px clamp(20px,5vw,80px) 18px;
-    overflow:auto;
-    background:#101012;
-  }
-  #bu-panel .bu-artist-picker[open] a {width:fit-content;padding:8px 4px}
-  .bu-artist-neon {position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
-  .bu-artist-neon polygon {stroke:currentColor;stroke-width:1.2px;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 4px currentColor)}
-}
 
 /* Keep the Explore label free of a decorative button border or header rule. */
 #bu-nav, #bu-nav .bu-bar {
@@ -44,3 +13,10 @@
   outline: 2px solid #e8bb77 !important;
   outline-offset: 2px;
 }
+
+.bu-artist-dialog{width:min(350px,calc(100vw - 32px));box-sizing:border-box;max-height:85vh;overflow:auto;margin:auto;padding:24px;background:#191919;color:#eee;border:1px solid #555;border-radius:8px;box-shadow:0 16px 64px #0008;font:15px/1.5 system-ui}
+.bu-artist-dialog::backdrop{background:#000a;backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+.bu-artist-dialog a{display:block;color:#ddd;padding:10px 0;border-bottom:1px solid #333;text-decoration:none}
+.bu-artist-dialog a:hover{color:#e8bb77}
+.bu-artist-dialog h2{font:600 20px system-ui;color:white;margin:0 0 12px}
+.bu-artist-dialog button{float:right;background:none;border:0;color:white;font-size:24px;cursor:pointer}
