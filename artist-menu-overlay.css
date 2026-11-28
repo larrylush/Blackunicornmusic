@@ -28,7 +28,3 @@
 /* Keep the profile accessible through Explore, not the primary navigation. */
 #bu-nav .bu-links a[href="Profile.html"]{display:none!important}
 
-/* Ease same-page anchor navigation while respecting reduced motion. */
-@media (prefers-reduced-motion: no-preference) {
-  html { scroll-behavior: smooth; }
-}
