@@ -268,7 +268,7 @@ Welcome back to the Quietman universe.</p></details>
     clearTimeout(timer);
     if (reducedMotion.matches || document.hidden || section.matches(':hover') ||
         section.contains(document.activeElement) || panels[current].querySelector('details').open) return;
-    timer = setTimeout(() => show(1 - current), 12000);
+    timer = setTimeout(() => show(1 - current), 5000);
   }
 
   const coverPalettes = [
