@@ -1,4 +1,33 @@
 (() => {
+  const site = new URL('./', document.currentScript.src);
+  const selector = 'a[href], area[href]';
+
+  function setExternalTarget(link) {
+    const url = new URL(link.href);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+    if (url.origin === site.origin && url.pathname.startsWith(site.pathname)) return;
+    link.target = '_blank';
+    link.relList.add('noopener');
+  }
+
+  function updateLinks(root) {
+    if (root.nodeType === 1 && root.matches(selector)) setExternalTarget(root);
+    root.querySelectorAll?.(selector).forEach(setExternalTarget);
+  }
+
+  updateLinks(document);
+  new MutationObserver(records => {
+    for (const record of records) {
+      if (record.type === 'attributes') {
+        if (record.target.matches(selector)) setExternalTarget(record.target);
+      } else {
+        record.addedNodes.forEach(updateLinks);
+      }
+    }
+  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['href'] });
+})();
+
+(() => {
 const panel=document.getElementById('bu-panel'),picker=panel?.querySelector('.bu-artist-picker');if(!picker)return;
 for(const link of picker.querySelectorAll('a[href*="#"]')){const url=new URL(link.href);url.searchParams.set('artist',url.hash.slice(1));link.href=url.href;}
 if(typeof HTMLDialogElement==='undefined'||!HTMLDialogElement.prototype.showModal)return;
