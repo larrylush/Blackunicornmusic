@@ -22,5 +22,5 @@
 .bu-artist-dialog button{float:right;background:none;border:0;color:white;font-size:24px;cursor:pointer}
 
 /* Soft transition from persistent navigation into scrolling page content. */
-#bu-nav::after{content:"";display:block;position:absolute;top:100%;left:0;right:0;height:48px;background:linear-gradient(to bottom,rgba(17,17,17,.96),rgba(17,17,17,.48) 40%,rgba(17,17,17,0));pointer-events:none;z-index:1}
-@media(max-width:767px){#bu-nav::after{height:32px}}
+#bu-nav::after{content:"";display:block;position:absolute;top:100%;left:0;right:0;height:24px;background:linear-gradient(to bottom,rgba(17,17,17,.96),rgba(17,17,17,.48) 40%,rgba(17,17,17,0));pointer-events:none;z-index:1}
+@media(max-width:767px){#bu-nav::after{height:16px}}
