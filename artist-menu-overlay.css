@@ -14,8 +14,8 @@
   outline-offset: 2px;
 }
 
-.bu-artist-dialog{width:min(350px,calc(100vw - 32px));box-sizing:border-box;max-height:85vh;overflow:auto;margin:auto;padding:24px;background:#191919;color:#eee;border:1px solid #555;border-radius:8px;box-shadow:0 16px 64px #0008;font:15px/1.5 system-ui}
-.bu-artist-dialog::backdrop{background:#000a;backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+.bu-artist-dialog{width:min(350px,calc(100vw - 32px));box-sizing:border-box;max-height:85vh;overflow:auto;margin:auto;padding:24px;background:rgba(25,25,25,.86);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);color:#eee;border:1px solid #555;border-radius:8px;box-shadow:0 16px 64px #0008;font:15px/1.5 system-ui}
+.bu-artist-dialog::backdrop{background:transparent}
 .bu-artist-dialog a{display:block;color:#ddd;padding:10px 0;border-bottom:1px solid #333;text-decoration:none}
 .bu-artist-dialog a:hover{color:#e8bb77}
 .bu-artist-dialog h2{font:600 20px system-ui;color:white;margin:0 0 12px}
