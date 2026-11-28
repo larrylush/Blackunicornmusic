@@ -441,5 +441,16 @@ Welcome back to the Quietman universe.</p></details>
 })();
 </script><script src="black-friday-2026.js" defer></script>
   <script defer src="/Blackunicornmusic/analytics.js?v=5" data-endpoint="https://workerblack-unicorn-analytics.blackunirecords.workers.dev/events"></script>
+<script>
+(() => {
+  const track = document.getElementById('bu-story-track');
+  const cards = Array.from(track.children);
+  for (let i = cards.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [cards[i], cards[j]] = [cards[j], cards[i]];
+  }
+  track.append(...cards);
+})();
+</script>
 <script>(()=>{const v=document.getElementById('bu-story-viewport');if(!v)return;let d=null,suppress=false;v.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button===0){d={x:e.clientX,left:v.scrollLeft,id:e.pointerId,moved:false};suppress=false}});v.addEventListener('pointermove',e=>{if(!d||d.id!==e.pointerId)return;const delta=e.clientX-d.x;if(!d.moved&&Math.abs(delta)<5)return;if(!d.moved){d.moved=true;v.setPointerCapture(e.pointerId);v.classList.add('dragging')}e.preventDefault();v.scrollLeft=d.left-delta});function end(){if(!d)return;suppress=d.moved;d=null;v.classList.remove('dragging');setTimeout(()=>suppress=false,0)}for(const name of ['pointerup','pointercancel','lostpointercapture'])v.addEventListener(name,end);v.addEventListener('click',e=>{if(suppress){e.preventDefault();e.stopImmediatePropagation()}},true);v.addEventListener('dragstart',e=>e.preventDefault());v.addEventListener('keydown',e=>{if(e.target!==v||!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();v.scrollBy({left:(e.key==='ArrowRight'?1:-1)*v.clientWidth*.5,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})})})();</script></body>
 </html>
