@@ -1,26 +1,17 @@
-const FOLDER_ID = '129eDOlMxqPAUznPV_Egmur0FgbUTP3oq';
+const SPREADSHEET_PROPERTY = 'BETA_SPREADSHEET_ID';
 const SHEET_NAME = 'Applications';
 const AUDIO_PAGE = 'https://larrylush.github.io/Blackunicornmusic/BlackUnicornAudio.html#form02-2p';
 const PLUGINS = ['PixelMorph', 'MIDI Ascension', 'Beat Styler', 'Future betas'];
 const PLATFORMS = ['macOS (Apple silicon)', 'macOS (Intel)', 'Windows', 'Other'];
 const FORMATS = ['AU', 'VST3', 'AU and VST3', 'Standalone', 'Other / unsure'];
 
-function setupBetaSignup() {
-  const properties = PropertiesService.getScriptProperties();
-  if (properties.getProperty('BETA_SPREADSHEET_ID')) return;
-  const folder = DriveApp.getFolderById(FOLDER_ID);
-  const spreadsheet = SpreadsheetApp.create('Black Unicorn Audio Beta Applications');
-  const sheet = spreadsheet.getSheets()[0].setName(SHEET_NAME);
-  const headers = ['Submitted at', 'Name', 'Email', 'Platform', 'OS version', 'DAW and version',
-    'Plug-in format', 'Beta interests', 'Notes', 'Beta contact permission'];
-  sheet.getRange(1, 1, 1, headers.length).setValues([headers])
-    .setBackground('#1b1b1b').setFontColor('#f5f2ed').setFontWeight('bold');
-  sheet.setFrozenRows(1);
-  sheet.setColumnWidths(1, headers.length, 165);
-  sheet.setColumnWidth(3, 245);
-  sheet.setColumnWidth(9, 320);
-  DriveApp.getFileById(spreadsheet.getId()).moveTo(folder);
-  properties.setProperty('BETA_SPREADSHEET_ID', spreadsheet.getId());
+function applicationsSheet() {
+  const id = PropertiesService.getScriptProperties().getProperty(SPREADSHEET_PROPERTY);
+  return SpreadsheetApp.openById(id).getSheetByName(SHEET_NAME);
+}
+
+function doGet() {
+  return receipt('Beta testing', 'Apply using the form on the Black Unicorn Audio website.');
 }
 
 function doPost(event) {
@@ -38,11 +29,9 @@ function doPost(event) {
   }
 
   try {
-    const id = PropertiesService.getScriptProperties().getProperty('BETA_SPREADSHEET_ID');
-    const sheet = SpreadsheetApp.openById(id).getSheetByName(SHEET_NAME);
     const details = [name, email, fields.platform, osVersion, daw, fields.format,
       interests.join(', '), notes, 'Yes'];
-    sheet.appendRow([new Date(), ...details.map(asText)]);
+    applicationsSheet().appendRow([new Date(), ...details.map(asText)]);
     return receipt('Application received', 'Thanks for applying. We’ll email you if there’s a beta that fits your setup.');
   } catch (error) {
     console.error('Unable to write beta application');
