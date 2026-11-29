@@ -46,7 +46,8 @@
 <link rel="apple-touch-icon" href="https://larrylush.github.io/Blackunicornmusic/assets/images/bua%252520trans%252520logo%252520only-657x576.png?v=3">
 <style>#bu-panel .bu-artist-picker summary{color:#bbb;cursor:pointer;padding:7px 0;font-size:15px}#bu-panel .bu-artist-picker summary:hover,#bu-panel .bu-artist-picker summary:focus-visible{color:#fff}#bu-panel .bu-artist-picker>div{margin-left:7px;padding-left:12px;border-left:1px solid #555}</style><link rel="stylesheet" href="artist-menu-overlay.css">
 <script defer src="artist-menu-overlay.js"></script>
-<style>:root{scroll-behavior:auto}</style></head>
+<style>:root{scroll-behavior:auto}</style><link rel="stylesheet" href="beta-signup.css">
+</head>
 <body><div id="bu-nav"><div class="bu-bar"><a class="bu-brand" href="./">BLACK UNICORN</a><div class="bu-links"><a href="catalogue.html">Music</a><a href="merch.html">Shop</a><a href="BlackUnicornAudio.html">Audio</a><a href="Profile.html">About</a></div><button type="button" id="bu-toggle" aria-expanded="false" aria-controls="bu-panel">Explore ☰</button></div><div id="bu-panel" hidden><div><h3>Music</h3><a href="index.html#header13-2o">About Us</a><a href="index.html#article02-1k">Featured release</a><a href="catalogue.html">Full catalogue &amp; radio</a><details class="bu-artist-picker"><summary>Artists</summary><div><a href="artists.html#quietman">Quietman</a><a href="artists.html#friends-lovers-and-family">Friends, Lovers &amp; Family</a><a href="artists.html#larry-lush">Larry Lush</a><a href="artists.html#new-london-school-of-electronics">New London School of Electronics</a><a href="artists.html#mark-sinclair">Mark Sinclair</a><a href="artists.html">All artists</a></div></details><a href="support.html">Become a supporter</a></div><div><h3>Shop</h3><a href="catalogue.html">Digital music</a><a href="merch.html">Merchandise</a></div><div><h3>Audio</h3><a href="BlackUnicornAudio.html">Black Unicorn Audio</a><a href="BlackUnicornAudio.html#features03-21">Unicorn Art Collection</a><a href="BlackUnicornAudio.html#features027-2f">Ear &amp; Gear Protection</a><a href="BlackUnicornAudio.html#features028-1v">PixelMorph</a><a href="BlackUnicornAudio.html#form02-2p">Beta testing</a></div><div><h3>Studio &amp; community</h3><a href="Profile.html">Profile</a><a href="studio-stories.html">Studio Stories</a><a href="BlackUnicornAudio.html#form01-22">Sign up</a></div></div></div>
   
   
@@ -406,7 +407,7 @@
 
 					<div class="card-box align-left mb-3 card-content-text">
 						<h4 class="card-title mbr-fonts-style mbr-white mb-0 display-1"><strong>Built for the <em>CREATIVE</em></strong><div><strong><br></strong></div></h4>
-						<p class="mbr-text mbr-fonts-style mt-3 mb-0 display-4">Some machines are designed to recreate familiar sounds. PixelMorph was designed to discover unfamiliar ones.<br><br>Drawing inspiration from early electronic music laboratories, analogue video synthesis, modular electronics and experimental visual art, PixelMorph embraces the unpredictable relationship between technology and creativity.<br><br>It is an instrument to explore rather than simply operate. A place where accidents become discoveries and the unexpected becomes part of the composition.<br><br>Developed independently by Black Unicorn Audio, with original artwork by <a href="https://wilfisms.com/" target="_blank" rel="noopener noreferrer" style="color:#e8bb77;text-decoration:underline">Wilfisms</a>.<br><br><strong>NOW BETA TESTING&nbsp;&nbsp;</strong><strong>JOIN OUR PROGRAM&nbsp;&nbsp;</strong><strong>FIND OUT MORE</strong></p>
+						<p class="mbr-text mbr-fonts-style mt-3 mb-0 display-4">Some machines are designed to recreate familiar sounds. PixelMorph was designed to discover unfamiliar ones.<br><br>Drawing inspiration from early electronic music laboratories, analogue video synthesis, modular electronics and experimental visual art, PixelMorph embraces the unpredictable relationship between technology and creativity.<br><br>It is an instrument to explore rather than simply operate. A place where accidents become discoveries and the unexpected becomes part of the composition.<br><br>Developed independently by Black Unicorn Audio, with original artwork by <a href="https://wilfisms.com/" target="_blank" rel="noopener noreferrer" style="color:#e8bb77;text-decoration:underline">Wilfisms</a>.<br><br><strong><a href="#form02-2p" style="color:#e8bb77;text-decoration:underline">Apply to beta test PixelMorph</a></strong></p>
 						
 					</div>
 				</div>
@@ -491,45 +492,49 @@
     </div>
 </section>
 
-<section data-bs-version="5.1" class="form5 cid-vC0oy5Xpcv" id="form02-2p">
-    
-    
-    <div class="container">
-        <div class="row justify-content-center">
-            <div class="col-12 content-head">
-                <div class="mbr-section-head mb-5">
-                    <h3 class="mbr-section-title mbr-fonts-style align-center mb-0 display-1"><strong>PixelMorph AVAILABLE SOON</strong></h3>
-                    <h4 class="mbr-section-subtitle mbr-fonts-style align-center mb-0 mt-4 display-4">APPLY HERE TO BETA TEST</h4>
-                </div>
+<section id="form02-2p" class="bu-beta" aria-labelledby="bu-beta-title">
+    <div class="bu-beta-inner">
+        <p class="bu-beta-brand">Black Unicorn Audio</p>
+        <h2 id="bu-beta-title">Beta testing</h2>
+        <p>Try early plug-in builds in your own setup and tell us what works and what breaks.</p>
+        <form method="post" action="https://script.google.com/macros/s/AKfycbw88ef19OYeHucQhJn-74xwFZ8bdReSrYjvTv2dEzyO3c9CfuvpO0On40p0ouS7zWLi/exec">
+            <div class="bu-beta-grid">
+                <label>Name <input name="name" autocomplete="name" maxlength="100" required></label>
+                <label>Email <input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+                <label>Operating system
+                    <select name="platform" required>
+                        <option value="">Select your platform</option>
+                        <option>macOS (Apple silicon)</option>
+                        <option>macOS (Intel)</option>
+                        <option>Windows</option>
+                        <option>Other</option>
+                    </select>
+                </label>
+                <label>OS version <input name="osVersion" placeholder="e.g. macOS 15.7" maxlength="80" required></label>
+                <label>DAW and version <input name="daw" placeholder="e.g. Logic Pro 11.2 or Standalone" maxlength="120" required></label>
+                <label>Plug-in format
+                    <select name="format" required>
+                        <option value="">Select a format</option>
+                        <option>AU</option><option>VST3</option><option>AU and VST3</option>
+                        <option>Standalone</option><option>Other / unsure</option>
+                    </select>
+                </label>
             </div>
-        </div>
-        <div class="row justify-content-center">
-            <div class="col-lg-8 mx-auto mbr-form" data-form-type="formoid">
-                <form action="https://mobirise.eu/" method="POST" class="mbr-form form-with-styler" data-form-title="Form Name"><input type="hidden" name="email" data-form-email="true" value="WTiMCtT5DOWtNjE9eiwi3prAQyZwuT4YiD+knk1whLkbGMhRqi31QsrSbKAXURIHS8DIzaP7++AojZ5ekpEDg8inNH4gxkIideWN3wkV/mwclSc875pwidHgO3p/+MA8">
-                    <div class="row">
-                        <div hidden="hidden" data-form-alert="" class="alert alert-success col-12">WE WILL GET BACK TO YOU SOON! THANKYOU</div>
-                        <div hidden="hidden" data-form-alert-danger="" class="alert alert-danger col-12">
-                            Oops...! some problem!
-                        </div>
-                    </div>
-                    <div class="dragArea row">
-                        <div class="col-md col-sm-12 form-group mb-3" data-for="name">
-                            <input type="text" name="name" placeholder="Name" data-form-field="name" class="form-control" value="" id="name-form02-2p">
-                        </div>
-                        <div class="col-md col-sm-12 form-group mb-3" data-for="email">
-                            <input type="email" name="email" placeholder="E-mail" data-form-field="email" class="form-control" value="" id="email-form02-2p">
-                        </div>
-                        <div class="col-12 form-group mb-3" data-for="phone">
-                            <input type="tel" name="phone" placeholder="Phone" data-form-field="phone" class="form-control" value="" id="phone-form02-2p">
-                        </div>
-                        <div class="col-12 form-group mb-3" data-for="textarea">
-                            <textarea name="textarea" placeholder="OPERTATING SYSTEM / DAW / COMMENTS" data-form-field="textarea" class="form-control" id="textarea-form02-2p"></textarea>
-                        </div>
-                        <div class="col-lg-12 col-md-12 col-sm-12 align-center mbr-section-btn"><button type="submit" class="btn btn-secondary display-7">APPLY NOW</button></div>
-                    </div>
-                </form>
-            </div>
-        </div>
+            <fieldset>
+                <legend>Which betas are you interested in?</legend>
+                <label><input type="checkbox" name="plugins" value="PixelMorph"> PixelMorph</label>
+                <label><input type="checkbox" name="plugins" value="MIDI Ascension"> MIDI Ascension</label>
+                <label><input type="checkbox" name="plugins" value="Beat Styler"> Beat Styler</label>
+                <label><input type="checkbox" name="plugins" value="Future betas"> Future betas</label>
+            </fieldset>
+            <label>Anything else? (optional) <textarea name="notes" rows="3" maxlength="1500"></textarea></label>
+            <div hidden><label>Leave this blank <input name="website" tabindex="-1" autocomplete="off"></label></div>
+            <label class="bu-beta-consent"><input type="checkbox" name="consent" value="yes" required>
+                Black Unicorn Audio may email me about beta invitations and feedback for this application.
+            </label>
+            <p class="bu-beta-privacy">We use these details to match testers with compatible builds. <a href="legal.html#privacy">Privacy policy</a></p>
+            <button type="submit">Apply to beta test</button>
+        </form>
     </div>
 </section>
 
