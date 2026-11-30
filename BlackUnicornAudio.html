@@ -47,8 +47,22 @@
 <style>#bu-panel .bu-artist-picker summary{color:#bbb;cursor:pointer;padding:7px 0;font-size:15px}#bu-panel .bu-artist-picker summary:hover,#bu-panel .bu-artist-picker summary:focus-visible{color:#fff}#bu-panel .bu-artist-picker>div{margin-left:7px;padding-left:12px;border-left:1px solid #555}</style><link rel="stylesheet" href="artist-menu-overlay.css">
 <script defer src="artist-menu-overlay.js"></script>
 <style>:root{scroll-behavior:auto}</style><link rel="stylesheet" href="beta-signup.css">
+  <style>
+    .zen-arp{background:#100d16;color:#f4eef8;padding:clamp(3rem,7vw,6rem) 1.25rem;scroll-margin-top:6rem}
+    .zen-arp-inner{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(1.5rem,5vw,4rem);align-items:center;max-width:1120px;margin:auto}
+    .zen-arp h2{font-size:clamp(3rem,7vw,5.5rem);line-height:1;margin:0 0 .4rem;color:#fff}
+    .zen-arp h3{font-size:1.25rem;margin:1.55rem 0 .65rem}
+    .zen-arp .zen-arp-credit,.zen-arp .zen-arp-subtitle{color:#dfb0fc;font-weight:650}
+    .zen-arp p,.zen-arp li{line-height:1.58}
+    .zen-arp ul{padding-left:1.25rem;margin:0 0 1.5rem}
+    .zen-arp li+li{margin-top:.55rem}
+    .zen-arp .zen-arp-cta{display:inline-block;padding:.65rem 1rem;color:#170d21;background:#e0b5fc;border-radius:.35rem;font-weight:700}
+    .zen-arp-image{display:block;max-width:440px;margin:auto}
+    .zen-arp-image img{display:block;width:100%;height:auto;border-radius:.6rem}
+    @media(max-width:760px){.zen-arp-inner{grid-template-columns:1fr}}
+  </style>
 </head>
-<body><div id="bu-nav"><div class="bu-bar"><a class="bu-brand" href="./">BLACK UNICORN</a><div class="bu-links"><a href="catalogue.html">Music</a><a href="merch.html">Shop</a><a href="BlackUnicornAudio.html">Audio</a><a href="Profile.html">About</a></div><button type="button" id="bu-toggle" aria-expanded="false" aria-controls="bu-panel">Explore ☰</button></div><div id="bu-panel" hidden><div><h3>Music</h3><a href="index.html#header13-2o">About Us</a><a href="index.html#article02-1k">Featured release</a><a href="catalogue.html">Full catalogue &amp; radio</a><details class="bu-artist-picker"><summary>Artists</summary><div><a href="artists.html#quietman">Quietman</a><a href="artists.html#friends-lovers-and-family">Friends, Lovers &amp; Family</a><a href="artists.html#larry-lush">Larry Lush</a><a href="artists.html#new-london-school-of-electronics">New London School of Electronics</a><a href="artists.html#mark-sinclair">Mark Sinclair</a><a href="artists.html">All artists</a></div></details><a href="support.html">Become a supporter</a></div><div><h3>Shop</h3><a href="catalogue.html">Digital music</a><a href="merch.html">Merchandise</a></div><div><h3>Audio</h3><a href="BlackUnicornAudio.html">Black Unicorn Audio</a><a href="BlackUnicornAudio.html#features03-21">Unicorn Art Collection</a><a href="BlackUnicornAudio.html#features027-2f">Ear &amp; Gear Protection</a><a href="BlackUnicornAudio.html#features028-1v">PixelMorph</a><a href="BlackUnicornAudio.html#form02-2p">Beta testing</a></div><div><h3>Studio &amp; community</h3><a href="Profile.html">Profile</a><a href="studio-stories.html">Studio Stories</a><a href="BlackUnicornAudio.html#form01-22">Sign up</a></div></div></div>
+<body><div id="bu-nav"><div class="bu-bar"><a class="bu-brand" href="./">BLACK UNICORN</a><div class="bu-links"><a href="catalogue.html">Music</a><a href="merch.html">Shop</a><a href="BlackUnicornAudio.html">Audio</a><a href="Profile.html">About</a></div><button type="button" id="bu-toggle" aria-expanded="false" aria-controls="bu-panel">Explore ☰</button></div><div id="bu-panel" hidden><div><h3>Music</h3><a href="index.html#header13-2o">About Us</a><a href="index.html#article02-1k">Featured release</a><a href="catalogue.html">Full catalogue &amp; radio</a><details class="bu-artist-picker"><summary>Artists</summary><div><a href="artists.html#quietman">Quietman</a><a href="artists.html#friends-lovers-and-family">Friends, Lovers &amp; Family</a><a href="artists.html#larry-lush">Larry Lush</a><a href="artists.html#new-london-school-of-electronics">New London School of Electronics</a><a href="artists.html#mark-sinclair">Mark Sinclair</a><a href="artists.html">All artists</a></div></details><a href="support.html">Become a supporter</a></div><div><h3>Shop</h3><a href="catalogue.html">Digital music</a><a href="merch.html">Merchandise</a></div><div><h3>Audio</h3><a href="BlackUnicornAudio.html">Black Unicorn Audio</a><a href="BlackUnicornAudio.html#features03-21">Unicorn Art Collection</a><a href="BlackUnicornAudio.html#features027-2f">Ear &amp; Gear Protection</a><a href="BlackUnicornAudio.html#zen-arp">Zen Arp</a><a href="BlackUnicornAudio.html#features028-1v">PixelMorph</a><a href="BlackUnicornAudio.html#form02-2p">Beta testing</a></div><div><h3>Studio &amp; community</h3><a href="Profile.html">Profile</a><a href="studio-stories.html">Studio Stories</a><a href="BlackUnicornAudio.html#form01-22">Sign up</a></div></div></div>
   
   
 
@@ -266,6 +280,30 @@
             </div>
         </div>
     </div>
+</section>
+
+<section id="zen-arp" class="zen-arp" aria-labelledby="zen-arp-title">
+  <div class="zen-arp-inner">
+    <div>
+      <p class="zen-arp-credit">Designed by Quietman</p>
+      <h2 id="zen-arp-title">Zen Arp</h2>
+      <p class="zen-arp-subtitle">MIDI Ascension Arpeggiator</p>
+      <p>Quietman designed Zen Arp to recreate the arpeggiated lines from “Now and Zen,” one of their classic trance anthems. Play a chord and bring that pulse into your own tracks, or take the pattern somewhere entirely new.</p>
+      <h3>Features</h3>
+      <ul>
+        <li><strong>Play the pattern.</strong> Start with the built-in pattern or import your own MIDI file.</li>
+        <li><strong>Shape the groove.</strong> Set gate, swing, note rate, octave range, direction, note order and loop length.</li>
+        <li><strong>Find new variations.</strong> Shape generation, note probability, velocity and MIDI mod-wheel movement with dedicated controls.</li>
+        <li><strong>Modulate two destinations per LFO.</strong> Two LFOs offer tempo-sync or free-running modes, independent depths, phase, assignable MIDI CC and an invert switch for the second destination.</li>
+        <li><strong>Follow the session or set the tempo.</strong> Use host sync or dial in an internal BPM.</li>
+        <li><strong>See what’s playing.</strong> Follow chord-note activity and generative changes as you play.</li>
+      </ul>
+      <a class="zen-arp-cta" href="#form02-2p">Apply to beta test Zen Arp</a>
+    </div>
+    <a class="zen-arp-image" href="assets/images/zen-arp-interface.webp" aria-label="View the Zen Arp interface at full size">
+      <img src="assets/images/zen-arp-interface.webp" alt="Quietman Zen Arp interface showing the arpeggiator, generative controls and two LFOs" width="1100" height="1430" loading="lazy" decoding="async">
+    </a>
+  </div>
 </section>
 
 <section data-bs-version="5.1" class="features028 cid-vBVtzNsomv mbr-parallax-background" id="features028-1v">
@@ -507,7 +545,7 @@
             <fieldset>
                 <legend>Which betas are you interested in?</legend>
                 <label><input type="checkbox" name="plugins" value="PixelMorph"> PixelMorph</label>
-                <label><input type="checkbox" name="plugins" value="MIDI Ascension"> MIDI Ascension</label>
+                <label><input type="checkbox" name="plugins" value="MIDI Ascension"> Zen Arp (MIDI Ascension)</label>
                 <label><input type="checkbox" name="plugins" value="Beat Styler"> Beat Styler</label>
                 <label><input type="checkbox" name="plugins" value="Future betas"> Future betas</label>
             </fieldset>
