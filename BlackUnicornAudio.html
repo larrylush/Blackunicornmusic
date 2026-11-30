@@ -48,7 +48,7 @@
 <script defer src="artist-menu-overlay.js"></script>
 <style>:root{scroll-behavior:auto}</style><link rel="stylesheet" href="beta-signup.css">
   <style>
-    .zen-arp{background:#100d16;color:#f4eef8;padding:clamp(3rem,7vw,6rem) 1.25rem;scroll-margin-top:6rem}
+    .zen-arp{background:#100d16;color:#f4eef8;padding:clamp(3rem,7vw,6rem) 1.25rem;scroll-margin-top:calc(var(--zen-nav-height, 54px) - 100px)}
     .zen-arp-inner{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(1.5rem,5vw,4rem);align-items:center;max-width:1120px;margin:auto}
     .zen-arp h2{font-size:clamp(3rem,7vw,5.5rem);line-height:1;margin:0 0 .4rem;color:#fff}
     .zen-arp h3{font-size:1.25rem;margin:1.55rem 0 .65rem}
@@ -282,6 +282,16 @@
     </div>
 </section>
 
+<script>
+  (() => {
+    const bar = document.querySelector('#bu-nav .bu-bar');
+    if (!bar) return;
+    const update = () => document.documentElement.style.setProperty(
+      '--zen-nav-height', Math.floor(bar.getBoundingClientRect().height) + 'px');
+    update();
+    if ('ResizeObserver' in window) new ResizeObserver(update).observe(bar);
+  })();
+</script>
 <section id="zen-arp" class="zen-arp" aria-labelledby="zen-arp-title">
   <div class="zen-arp-inner">
     <div>
