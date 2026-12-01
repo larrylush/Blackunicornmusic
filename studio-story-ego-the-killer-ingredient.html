@@ -36,6 +36,8 @@ figcaption,.sources{font-size:.88rem;color:#d0c9c2}li+li{margin-top:.38em}
 .story-index figure{margin-bottom:16px}
 .story-index img{aspect-ratio:1;object-fit:contain;object-position:left bottom}
 .story-photo{max-width:100%}
+.story-play-track{font:inherit;color:#edc591;background:transparent;border:1px solid currentColor;border-radius:.4rem;padding:.35rem .7rem;cursor:pointer}
+.story-play-track:focus-visible{outline:2px solid #edc591;outline-offset:3px}
 </style>
 <style>#bu-nav{position:sticky;top:0;z-index:9999;background:#111;color:#f5f2ed;font:15px system-ui,sans-serif;border-bottom:1px solid #333}#bu-nav *{box-sizing:border-box}#bu-nav a{color:inherit;text-decoration:none}#bu-nav a:hover{color:#e8bb77}#bu-nav .bu-bar{max-width:1440px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:24px;padding:15px clamp(18px,4vw,60px)}#bu-nav .bu-brand{font-weight:700;letter-spacing:.14em;font-size:14px}#bu-nav .bu-links{display:flex;gap:28px}#bu-toggle{background:transparent;color:inherit;border:1px solid #555;padding:8px 14px;border-radius:3px;cursor:pointer;font:inherit}#bu-panel{max-height:75vh;overflow:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:30px;padding:32px clamp(18px,5vw,80px);border-top:1px solid #333}#bu-panel[hidden]{display:none}#bu-panel h3{font:500 22px system-ui;margin:0 0 15px;color:#fff}#bu-panel a{display:block;padding:7px 0;color:#bbb;font-size:15px}@media(max-width:700px){#bu-nav .bu-links{display:none}#bu-panel{grid-template-columns:repeat(2,1fr);gap:20px}}</style>
 <style>#bu-panel[hidden]{display:none!important}#bu-toggle{outline:none;box-shadow:none;position:relative}#bu-toggle::before,#bu-toggle::after{content:none!important;display:none!important}#bu-toggle:focus-visible{outline:2px solid #e8bb77;outline-offset:3px}#bu-nav .bu-bar>select{display:none!important}</style>
@@ -47,6 +49,7 @@ figcaption,.sources{font-size:.88rem;color:#d0c9c2}li+li{margin-top:.38em}
 <script defer src="artist-menu-overlay.js"></script>
 <link rel="stylesheet" href="studio-story-share.css">
 <script defer src="studio-story-share.js"></script>
+<script defer src="persistent-player.js?v=51"></script>
 </head>
 <body>
 <div id="bu-nav"><div class="bu-bar"><a class="bu-brand" href="./">BLACK UNICORN</a><div class="bu-links"><a href="catalogue.html">Music</a><a href="merch.html">Shop</a><a href="BlackUnicornAudio.html">Audio</a><a href="Profile.html">About</a></div><button type="button" id="bu-toggle" aria-expanded="false" aria-controls="bu-panel">Explore ☰</button></div><div id="bu-panel" hidden><div><h3>Music</h3><a href="index.html#header13-2o">About Us</a><a href="index.html#article02-1k">Featured release</a><a href="catalogue.html">Full catalogue &amp; radio</a><details class="bu-artist-picker"><summary>Artists</summary><div><a href="artists.html#quietman">Quietman</a><a href="artists.html#friends-lovers-and-family">Friends, Lovers &amp; Family</a><a href="artists.html#larry-lush">Larry Lush</a><a href="artists.html#new-london-school-of-electronics">New London School of Electronics</a><a href="artists.html#mark-sinclair">Mark Sinclair</a><a href="artists.html">All artists</a></div></details><a href="support.html">Become a supporter</a></div><div><h3>Shop</h3><a href="catalogue.html">Digital music</a><a href="merch.html">Merchandise</a></div><div><h3>Audio</h3><a href="BlackUnicornAudio.html">Black Unicorn Audio</a><a href="BlackUnicornAudio.html#features03-21">Unicorn Art Collection</a><a href="BlackUnicornAudio.html#features027-2f">Ear &amp; Gear Protection</a><a href="BlackUnicornAudio.html#features028-1v">PixelMorph</a><a href="BlackUnicornAudio.html#form02-2p">Beta testing</a></div><div><h3>Studio &amp; community</h3><a href="Profile.html">Profile</a><a href="studio-stories.html">Studio Stories</a><a href="BlackUnicornAudio.html#form01-22">Sign up</a></div></div></div>
@@ -68,10 +71,20 @@ figcaption,.sources{font-size:.88rem;color:#d0c9c2}li+li{margin-top:.38em}
 <p>The earlier you learn to leave room for that, the better. Some people seem to know it instinctively. Some go their whole lives without learning it. I’d like to think I’ve got better at it. If I could have that night in Italy again, I’d love to hear what he would have done with the track while I went off to make the coffee.</p>
 <h2>Listen</h2>
 <ul>
-<li><a href="https://larrylush.bandcamp.com/track/bad-energy" target="_blank" rel="noopener noreferrer">Larry Lush — Bad Energy on Bandcamp</a></li>
+<li><button type="button" class="story-play-track" id="play-bad-energy">Play Bad Energy by Larry Lush</button></li>
 </ul>
 </article>
 </main>
 <script>(()=>{const b=document.getElementById('bu-toggle'),p=document.getElementById('bu-panel');if(!b||!p)return;function set(v){p.hidden=!v;b.setAttribute('aria-expanded',String(v))}b.addEventListener('click',()=>set(p.hidden));document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!p.hidden){set(false);b.focus()}});p.addEventListener('click',e=>{if(e.target.closest('a'))set(false)})})();</script>
+<script>
+document.getElementById('play-bad-energy').addEventListener('click', () => {
+  window.BUPlayer.play({
+    kind: 'track',
+    embed: '4122547859',
+    title: 'Bad Energy',
+    url: 'https://larry-lush.bandcamp.com/track/bad-energy'
+  });
+});
+</script>
 </body>
 </html>
