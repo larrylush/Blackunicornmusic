@@ -22,7 +22,7 @@ function doPost(event) {
   const daw = bounded(fields.daw, 120);
   const notes = bounded(fields.notes, 1500);
   const interests = PLUGINS.filter(plugin => (event.parameters.plugins || []).includes(plugin));
-  if (fields.website || !name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+  if (fields.website || !name || !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email) ||
       !osVersion || !daw || !PLATFORMS.includes(fields.platform) ||
       !FORMATS.includes(fields.format) || fields.consent !== 'yes') {
     return receipt('Check your application', 'Use your browser’s Back button to review the required fields and try again.');
@@ -32,11 +32,58 @@ function doPost(event) {
     const details = [name, email, fields.platform, osVersion, daw, fields.format,
       interests.join(', '), notes, 'Yes'];
     applicationsSheet().appendRow([new Date(), ...details.map(asText)]);
-    return receipt('Application received', 'Thanks for applying. We’ll email you if there’s a beta that fits your setup.');
   } catch (error) {
     console.error('Unable to write beta application');
     return receipt('Application could not be saved', 'Use your browser’s Back button to try again.');
   }
+  try {
+    if (sendBetaDownloads(email, fields.platform, fields.format, interests)) {
+      return receipt('Application received', 'Your beta download links have been emailed to you.');
+    }
+  } catch (error) {
+    console.error('Unable to deliver beta downloads', error.name);
+  }
+
+  return receipt('Application received', 'Thanks for applying. We’ll email you if there’s a beta that fits your setup.');
+}
+
+function sendBetaDownloads(email, platform, format, interests) {
+  // BETA_DOWNLOAD_FILES is a JSON object keyed by plugin name, then "mac" or
+  // "windows". Each platform has an array of {id, label, format} objects.
+  // Use "all" for packages that cover the platform without format filtering.
+  const raw = PropertiesService.getScriptProperties().getProperty('BETA_DOWNLOAD_FILES');
+  if (!raw || !interests.length) return false;
+
+  const packages = JSON.parse(raw);
+  const os = platform === 'Windows' ? 'windows' : platform.startsWith('macOS') ? 'mac' : null;
+  if (!os) return false;
+
+  const formats = format === 'AU and VST3' ? ['AU', 'VST3'] : [format];
+  const sections = [];
+  for (const plugin of interests) {
+    const builds = packages[plugin]?.[os] || [];
+    const matching = builds.filter(build => build.format === 'all' || formats.includes(build.format));
+    const downloads = matching.length ? matching : builds;
+    if (!downloads.length) continue;
+
+    const links = downloads.map(build => {
+      const file = DriveApp.getFileById(build.id);
+      file.addViewer(email);
+      return build.label + ' — ' + file.getUrl();
+    });
+    sections.push(plugin + '\n' + links.join('\n'));
+  }
+
+  if (!sections.length) return false;
+  MailApp.sendEmail({
+    to: email,
+    subject: 'Your Black Unicorn Audio beta downloads',
+    name: 'Black Unicorn Audio',
+    body: 'Thanks for signing up to test our plug-ins. Download the builds available for your platform below.\n\n' +
+      sections.join('\n\n') +
+      '\n\nOpen these links using the email address you signed up with. Reply to this email with any feedback.\n\nBlack Unicorn Audio'
+  });
+  return true;
 }
 
 function bounded(value, limit) {
