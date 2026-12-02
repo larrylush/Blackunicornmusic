@@ -292,6 +292,21 @@
     if ('ResizeObserver' in window) new ResizeObserver(update).observe(bar);
   })();
 </script>
+<section id="bobulator" class="zen-arp" aria-labelledby="bobulator-title">
+  <div class="zen-arp-inner" style="display:block">
+    <p class="zen-arp-credit">Friends Lovers &amp; Family / Secret Lab Edition</p>
+    <h2 id="bobulator-title">BOBULATOR</h2>
+    <p class="zen-arp-subtitle">Intelligent Loop Evolution</p>
+    <p>Capture a moment. Rewire its rhythm. Let it evolve. BOBULATOR turns incoming audio and imported loops into a colour-coded playground of rhythmic mutations. From subtle variations to beautifully mangled textures, the FLF Secret Lab Edition puts experimentation at your fingertips.</p>
+    <a href="https://drive.google.com/file/d/1qismp3JCiYx5WRgBkKG7qq7B-hA94wXh/view" target="_blank" rel="noopener"><img src="https://drive.google.com/thumbnail?id=1qismp3JCiYx5WRgBkKG7qq7B-hA94wXh&amp;sz=w1600" alt="BOBULATOR Build 24 interface — view screenshot" style="width:100%;height:auto;border-radius:8px" loading="lazy"></a>
+    <h3>Features</h3>
+    <ul><li>Grid-synchronised capture, retrospective GRAB and rolling LIVE capture.</li><li>Static BOBULATE or continuously evolving REBOBULATE patterns.</li><li>Seven weighted transformations: Original, Reverse, Pitch, Stutter, Reorder, Drive and Filter.</li><li>Individual cell audition, effect selection and amount editing.</li><li>Host or internal clock, swing, smoothing, wet/dry mix and source freeze.</li><li>Embedded source audio in saved session state.</li></ul>
+    <p>Build 24 · macOS AU and VST3 · Windows x64 VST3 (host testing pending).</p>
+    <p><a class="zen-arp-cta" href="#form02-2p">Apply to beta test BOBULATOR</a></p>
+    <p>Beta tester resources (Drive access required): <a href="https://drive.google.com/file/d/1Z5NGpoSXYu9z4YGGfSaIjTOi1gEvfbNe/view" target="_blank" rel="noopener">Mac AU</a> · <a href="https://drive.google.com/file/d/1UWduYMk8yA5-qopoASVV0T_R04yufmUT/view" target="_blank" rel="noopener">Mac VST3</a> · <a href="https://drive.google.com/file/d/1N2zAUvnWsgpLREsKVCuaM1nC6yz1e-FD/view" target="_blank" rel="noopener">Windows VST3</a> · <a href="https://drive.google.com/file/d/1vQ4a4Eq1sSjHpdvUcvZK8yAxkJTcez8R/view" target="_blank" rel="noopener">User manual</a></p>
+  </div>
+</section>
+
 <section id="zen-arp" class="zen-arp" aria-labelledby="zen-arp-title">
   <div class="zen-arp-inner">
     <div>
@@ -557,6 +572,7 @@
                 <label><input type="checkbox" name="plugins" value="PixelMorph"> PixelMorph</label>
                 <label><input type="checkbox" name="plugins" value="MIDI Ascension"> Zen Arp (MIDI Ascension)</label>
                 <label><input type="checkbox" name="plugins" value="Beat Styler"> Beat Styler</label>
+                <label><input type="checkbox" name="plugins" value="BOBULATOR"> BOBULATOR</label>
                 <label><input type="checkbox" name="plugins" value="Future betas"> Future betas</label>
             </fieldset>
             <label>Anything else? (optional) <textarea name="notes" rows="3" maxlength="1500"></textarea></label>
@@ -627,5 +643,6 @@
  
     
   <script>(()=>{const b=document.getElementById('bu-toggle'),p=document.getElementById('bu-panel');if(!b||!p)return;function set(v){p.hidden=!v;b.setAttribute('aria-expanded',String(v))}b.addEventListener('click',()=>set(p.hidden));document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!p.hidden){set(false);b.focus()}});p.addEventListener('click',e=>{if(e.target.closest('a'))set(false)})})();</script><footer class="bu-footer"><div class="bu-footer-brand"><a href="index.html"><img decoding="async" src="assets/images/black-unicorn-footer-300.png" alt="Black Unicorn home" width="100" height="100"></a><div><strong>BLACK UNICORN</strong><p>Independent music. Creative audio tools.</p></div></div><div class="bu-footer-grid"><div><h2>Music &amp; shop</h2><a href="catalogue.html">Music catalogue</a><a href="artists.html">Artists</a><a href="merch.html">Merchandise</a></div><div><h2>Black Unicorn Audio</h2><a href="BlackUnicornAudio.html">Plug-ins</a><a href="BlackUnicornAudio.html#form02-2p">Beta testing</a><a href="contact.html">Support</a></div><div><h2>Information</h2><a href="Profile.html">About us</a><a href="contact.html">Contact</a><a href="sitemap.html">Sitemap</a><a href="index.html#analytics-preferences" data-analytics-preferences="">Privacy &amp; analytics preferences</a></div><div><h2>Legal</h2><a href="legal.html">Terms &amp; conditions</a><a href="legal.html#privacy">Privacy policy</a><a href="legal.html#cookies">Cookie policy</a><a href="BUATerms.html">Software licensing</a></div></div><div class="bu-footer-bottom">© 2026 Black Unicorn Records &amp; Audio · All rights reserved.</div></footer><script src="persistent-player.js?v=50"></script>  <script defer src="/Blackunicornmusic/analytics.js?v=5" data-endpoint="https://workerblack-unicorn-analytics.blackunirecords.workers.dev/events"></script>
+<script>document.getElementById('form02-2p')?.querySelector('form')?.addEventListener('submit',function(){const b=this.querySelector('input[value="BOBULATOR"]'),n=this.querySelector('textarea[name="notes"]');if(b?.checked&&n&&!n.value.includes('[BOBULATOR beta]'))n.value=('[BOBULATOR beta] '+n.value).slice(0,1500);});</script>
 </body>
 </html>
