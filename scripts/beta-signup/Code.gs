@@ -1,7 +1,7 @@
 const SPREADSHEET_PROPERTY = 'BETA_SPREADSHEET_ID';
 const SHEET_NAME = 'Applications';
 const AUDIO_PAGE = 'https://larrylush.github.io/Blackunicornmusic/BlackUnicornAudio.html#form02-2p';
-const PLUGINS = ['PixelMorph', 'MIDI Ascension', 'Beat Styler', 'BOBULATOR', 'Future betas'];
+const PLUGINS = ['PixelMorph', 'MIDI Ascension', 'BOBULATOR', 'Future betas'];
 const PLATFORMS = ['macOS (Apple silicon)', 'macOS (Intel)', 'Windows', 'Other'];
 const FORMATS = ['AU', 'VST3', 'AU and VST3', 'Standalone', 'Other / unsure'];
 
