@@ -60,6 +60,7 @@ function sendBetaDownloads(email, platform, format, interests) {
 
   const formats = format === 'AU and VST3' ? ['AU', 'VST3'] : [format];
   const sections = [];
+  const htmlLinks = [];
   for (const plugin of interests) {
     const builds = packages[plugin]?.[os] || [];
     const matching = builds.filter(build => build.format === 'all' || formats.includes(build.format));
@@ -69,7 +70,10 @@ function sendBetaDownloads(email, platform, format, interests) {
     const links = downloads.map(build => {
       const file = DriveApp.getFileById(build.id);
       file.addViewer(email);
-      return build.label + ' — ' + file.getUrl();
+      const url = file.getUrl();
+      htmlLinks.push('<p style="margin:12px 0"><a style="display:inline-block;background:#111;color:#fff;padding:10px 16px;text-decoration:none;font-weight:bold" href="' +
+        escapeBetaHtml(url) + '">' + escapeBetaHtml(build.label) + '</a></p>');
+      return build.label + ' — ' + url;
     });
     sections.push(plugin + '\n' + links.join('\n'));
   }
@@ -79,11 +83,24 @@ function sendBetaDownloads(email, platform, format, interests) {
     to: email,
     subject: 'Your Black Unicorn Audio beta downloads',
     name: 'Black Unicorn Audio',
+    htmlBody: "<table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"background:#fff;color:#000;font-family:Arial,sans-serif\"><tbody><tr><td align=\"center\" style=\"padding:24px 16px\"><table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"max-width:560px;text-align:left\"><tbody><tr><td style=\"padding:0 0 18px;border-bottom:1px solid #000\"><div style=\"font-size:10px;line-height:1.5;font-weight:bold;letter-spacing:1.4px;margin-bottom:13px\">INDEPENDENT RECORD LABEL / ELECTRONIC ARTS</div><a href=\"https://larrylush.github.io/Blackunicornmusic/\" target=\"_blank\"><img src=\"https://larrylush.github.io/Blackunicornmusic/assets/images/black-unicorn-email-masthead.png\" alt=\"BLACK UNICORN MUSIC\" style=\"width:560px;max-width:100%\"></a><p style=\"margin:14px 0 0;font-size:15px\">Independent music. Without boundaries.</p></td></tr><tr><td style=\"padding:22px 0;font-size:16px;line-height:1.55\">" +
+      '<h1 style="font-size:24px;margin:0 0 12px">Your beta downloads are ready</h1>' +
+      '<p>Thanks for signing up to test our plug-ins. Here are the beta builds available for your platform.</p>' +
+      htmlLinks.join('') +
+      '<p>Open the links using the email address you signed up with. Reply to this email with any feedback.</p>' +
+      '<p>Come and hear the music behind the plug-ins. <a href="https://larrylush.github.io/Blackunicornmusic/catalogue.html">Explore the catalogue</a> or read the <a href="https://larrylush.github.io/Blackunicornmusic/studio-stories.html">Studio Stories</a>.</p>' +
+      '<p>Enjoy making some noise,<br>Larry</p>' +
+      "</td></tr><tr><td bgcolor=\"#111111\" style=\"background-color:#111111;color:#ffffff;padding:18px 20px;font-family:Arial,sans-serif;font-size:14px;line-height:1.55\">\r\n<div style=\"font-size:11px;font-weight:bold;letter-spacing:1.6px;margin-bottom:5px\">BLACK UNICORN RECORDS</div>\r\n<div style=\"font-size:21px;font-weight:bold;line-height:1.2\">Larry Lush</div>\r\n<div style=\"margin:5px 0 11px\"><a href=\"mailto:blackunirecords@gmail.com\" style=\"color:#ffffff;text-decoration:underline\" target=\"_blank\">blackunirecords@gmail.com</a></div>\r\n<div style=\"font-weight:bold\"><a href=\"https://larrylush.github.io/Blackunicornmusic/\" style=\"color:#ffffff;text-decoration:underline\" target=\"_blank\">Website</a>  ·  <a href=\"https://larrylush.github.io/Blackunicornmusic/catalogue.html\" style=\"color:#ffffff;text-decoration:underline\" target=\"_blank\">Catalogue</a>  ·  <a href=\"https://larrylush.bandcamp.com/\" style=\"color:#ffffff;text-decoration:underline\" target=\"_blank\">Bandcamp</a></div>\r\n<div style=\"margin-top:12px;font-size:12px;font-style:italic\">Independent music. Without boundaries.</div>\r\n</td></tr><tr><td style=\"padding:12px 0 0;color:#515151;font:11px/1.5 Arial,sans-serif\">This email and any attachments are intended for the named recipient and may contain confidential information. If you received it in error, please reply to let us know and delete the message and any attachments. Please do not copy, forward or share its contents.</td></tr></tbody></table></td></tr></tbody></table>",
     body: 'Thanks for signing up to test our plug-ins. Download the builds available for your platform below.\n\n' +
       sections.join('\n\n') +
       '\n\nOpen these links using the email address you signed up with. Reply to this email with any feedback.\n\nBlack Unicorn Audio'
   });
   return true;
+}
+
+function escapeBetaHtml(value) {
+  return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function bounded(value, limit) {
