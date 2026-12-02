@@ -2,6 +2,14 @@
   const site = new URL('./', document.currentScript.src);
   const selector = 'a[href], area[href]';
 
+  const audioLink = document.querySelector('#bu-panel a[href*="BlackUnicornAudio.html"]');
+  if (audioLink && !document.querySelector('#bu-panel a[href="downloads.html"]')) {
+    const downloads = document.createElement('a');
+    downloads.href = 'downloads.html';
+    downloads.textContent = 'Downloads';
+    audioLink.after(downloads);
+  }
+
   function setExternalTarget(link) {
     const url = new URL(link.href);
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
