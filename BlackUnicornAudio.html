@@ -61,6 +61,36 @@
     .zen-arp-image img{display:block;width:100%;height:auto;border-radius:.6rem}
     @media(max-width:760px){.zen-arp-inner{grid-template-columns:1fr}}
   </style>
+<style>
+    #features028-1v {
+      background: #17131d;
+      color: #f5f2ed;
+      padding: clamp(2.5rem, 6vw, 5rem) 1.25rem;
+      scroll-margin-top: 5rem;
+    }
+    #features028-1v h2 {
+      color: #f5f2ed;
+      font-size: clamp(2rem, 5vw, 4rem);
+      line-height: 1.08;
+      margin: 0 0 .75rem;
+    }
+    #features028-1v p { margin: 0 0 1.25rem; }
+    #features028-1v .pixelmorph-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+    #features028-1v .pixelmorph-actions a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: .5rem .85rem;
+      border: 1px solid #e8bb77;
+      border-radius: .35rem;
+      color: #f2cf99;
+      font-weight: 700;
+    }
+    #features028-1v .pixelmorph-actions a:first-child { background: #e8bb77; color: #17131d; }
+    #features028-1v .pixelmorph-actions a:hover { text-decoration: underline; }
+    #features028-1v .pixelmorph-actions a:focus-visible { outline: 2px solid #f5f2ed; outline-offset: 3px; }
+    #features028-1v img { display: block; width: 100%; height: auto; border-radius: .6rem; }
+</style>
 </head>
 <body><div id="bu-nav"><div class="bu-bar"><a class="bu-brand" href="./">BLACK UNICORN</a><div class="bu-links"><a href="catalogue.html">Music</a><a href="merch.html">Shop</a><a href="BlackUnicornAudio.html">Audio</a><a href="Profile.html">About</a></div><button type="button" id="bu-toggle" aria-expanded="false" aria-controls="bu-panel">Explore ☰</button></div><div id="bu-panel" hidden><div><h3>Music</h3><a href="index.html#header13-2o">About Us</a><a href="index.html#article02-1k">Featured release</a><a href="catalogue.html">Full catalogue &amp; radio</a><details class="bu-artist-picker"><summary>Artists</summary><div><a href="artists.html#quietman">Quietman</a><a href="artists.html#friends-lovers-and-family">Friends, Lovers &amp; Family</a><a href="artists.html#larry-lush">Larry Lush</a><a href="artists.html#new-london-school-of-electronics">New London School of Electronics</a><a href="artists.html#mark-sinclair">Mark Sinclair</a><a href="artists.html">All artists</a></div></details><a href="support.html">Become a supporter</a></div><div><h3>Shop</h3><a href="catalogue.html">Digital music</a><a href="merch.html">Merchandise</a></div><div><h3>Audio</h3><a href="BlackUnicornAudio.html">Black Unicorn Audio</a><a href="BlackUnicornAudio.html#features03-21">Unicorn Art Collection</a><a href="BlackUnicornAudio.html#features027-2f">Ear &amp; Gear Protection</a><a href="BlackUnicornAudio.html#zen-arp">Zen Arp</a><a href="BlackUnicornAudio.html#bobulator">BOBULATOR</a><a href="pixelmorph-v2.html">PixelMorph V2</a><a href="BlackUnicornAudio.html#form02-2p">Beta testing</a></div><div><h3>Studio &amp; community</h3><a href="Profile.html">Profile</a><a href="studio-stories.html">Studio Stories</a><a href="BlackUnicornAudio.html#form01-22">Sign up</a></div></div></div>
   
@@ -347,11 +377,19 @@
   </div>
 </section>
 
-<section id="features028-1v" class="zen-arp" aria-labelledby="pixelmorph-v2-title">
+<section id="features028-1v" aria-labelledby="pixelmorph-v2-title">
   <div class="zen-arp-inner">
-    <h2 id="pixelmorph-v2-title">PixelMorph V2 Liza is here</h2>
-    <p>Our inverse visualiser turns moving images into sound and MIDI. Explore final-frame FFT scanning, 3D ribbons, shader patching and the new MIDI controls, then apply for an invitation to test it.</p>
-    <p><a href="pixelmorph-v2.html">Explore PixelMorph V2 Liza</a> · <a href="#form02-2p">Apply to beta test</a></p>
+    <div>
+      <h2 id="pixelmorph-v2-title">PixelMorph V2 Liza is here</h2>
+      <p>Our inverse visualiser turns moving images into sound and MIDI. Explore final-frame FFT scanning, 3D ribbons, shader patching and the new MIDI controls.</p>
+      <div class="pixelmorph-actions">
+        <a href="pixelmorph-v2.html">Explore PixelMorph V2 Liza</a>
+        <a href="#form02-2p">Apply to beta test</a>
+      </div>
+    </div>
+    <a href="pixelmorph-v2.html" aria-label="Explore the PixelMorph V2 Liza interface">
+      <img src="assets/images/pixelmorph-v2/main.webp" alt="PixelMorph V2 Liza interface with a blue voxel shader" width="1800" height="1300" loading="lazy" decoding="async">
+    </a>
   </div>
 </section>
 
