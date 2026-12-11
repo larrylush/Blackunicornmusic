@@ -31,6 +31,16 @@
     <a class="pm-button" href="BlackUnicornAudio.html#form02-2p">Apply to beta test</a>
     <img class="pm-screen" src="assets/images/pixelmorph-v2/main.webp" alt="PixelMorph V2 main panel with a blue voxel shader and the final-output scan line" width="1800" height="1300" fetchpriority="high">
   </header>
+  <section class="pm-intro" id="pixelmorph-in-action" aria-labelledby="demo-heading">
+    <p class="pm-brand">PixelMorph in action</p>
+    <h2 id="demo-heading">Visual to MIDI &amp; Audio Manipulation</h2>
+    <p>See and hear how Liza transforms moving images into MIDI and manipulates audio in real time. Explore a different approach to synthesis, where colour, shape and movement become part of the music.</p>
+    <div style="position:relative;aspect-ratio:16/9;background:#111;border:1px solid #444;border-radius:8px;overflow:hidden">
+      <button type="button" id="pm-demo-play" aria-label="Play PixelMorph V2 video demonstration" style="position:absolute;inset:0;width:100%;height:100%;border:0;cursor:pointer;background:linear-gradient(0deg,rgba(0,0,0,.65),rgba(0,0,0,.15)),url('https://i.ytimg.com/vi/HGY3-8d_tbk/hqdefault.jpg') center/cover;color:white;font:inherit;display:grid;place-items:center"><span style="background:#111d;border:1px solid #e8bb77;border-radius:8px;padding:14px 22px;font-weight:600">▶ Play demonstration</span></button>
+    </div>
+    <p><a href="https://youtu.be/HGY3-8d_tbk" target="_blank" rel="noopener noreferrer" style="color:#e8bb77">Watch on YouTube</a></p>
+    <script>document.getElementById('pm-demo-play').addEventListener('click',function(){const f=document.createElement('iframe');f.src='https://www.youtube-nocookie.com/embed/HGY3-8d_tbk?autoplay=1';f.title='PixelMorph V2 — Visual to MIDI and Audio Manipulation';f.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0';f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.allowFullscreen=true;f.referrerPolicy='strict-origin-when-cross-origin';this.replaceWith(f);f.focus();});</script>
+  </section>
   <section class="pm-intro" aria-labelledby="inverse-heading">
     <h2 id="inverse-heading">How an inverse visualiser works</h2>
     <p>A conventional visualiser turns sound into a picture. PixelMorph starts with a picture. Build one with its three RGB ribbon oscillators or bring in an image, video or shader. A vertical scan line reads the <strong>final rendered picture</strong>, after the video effects and transforms. Move the scan or change the picture and you change the data driving the sound.</p>
