@@ -20,7 +20,7 @@
   header img { width: 100%; height: auto; }
   h1 { font-size: 23px; font-weight: 500; letter-spacing: .12em; color: #f0aadd; margin: 0; }
   header p { margin: 3px 0 0; font-size: 13px; color: #c9c1d3; }
-  .deck { flex: 1; width: 100%; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 18px 0 8px; }
+  .deck { flex: 1; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; gap: 12px; padding: 18px 0 8px; }
   .art { display: block; width: auto; height: auto; max-width: min(76vw, 290px); max-height: min(48vh, 408px); max-height: min(48svh, 408px); border-radius: 9px; box-shadow: 0 12px 30px #0008; }
   .card-label { margin: 0; font-size: 16px; text-align: center; }
   .controls { display: flex; width: min(100%, 340px); gap: 8px; align-items: stretch; }
@@ -46,7 +46,16 @@
     background: linear-gradient(115deg, transparent 36%, #fff5ed1c 43%, #fff9ee83 50%, #ffe4f02e 54%, transparent 65%); }
   #shuffle { background: #241e31; color: inherit; padding: 0 10px; }
   #draw { flex: 1.3; }
-  .card-label { min-height: 1.4em; }
+  .card-label { min-height: 1.4em; max-width: 100%; overflow-wrap: anywhere; }
+  .scene { position: relative; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+  .stack-card { z-index: 1; }
+  #card { z-index: 2; min-width: 0; min-height: 0; }
+  .returning-card {
+    position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none;
+    border-radius: 9px; border: 1px solid #625772; background: #09070d;
+    box-shadow: 0 12px 30px #0008;
+  }
+  .returning-card img { display: block; width: 100%; height: 100%; object-fit: contain; }
 </style>
 </head>
 <body>
@@ -181,12 +190,36 @@
     byId('exercise').textContent = selected.exercise;
   }
 
-  function tuck() {
-    return animate(card, [
-      { transform: 'none' },
-      { transform: 'translate3d(15px,12px,-16px) rotateX(12deg) rotateZ(9deg) scale(.92)', offset: .5 },
-      { transform: 'none' }
-    ], 280);
+  async function returnToPack() {
+    if (motion.matches || typeof card.animate !== 'function') return;
+
+    var outgoing = document.createElement('span');
+    outgoing.className = 'returning-card';
+    outgoing.setAttribute('aria-hidden', 'true');
+    var image = art.cloneNode();
+    image.removeAttribute('id');
+    image.alt = '';
+    outgoing.appendChild(image);
+    card.parentElement.appendChild(outgoing);
+
+    var edge = 'translate3d(calc(-50% - 24px),-5px,-32px) rotateY(-90deg) rotateZ(-10deg)';
+    try {
+      await animate(outgoing, [
+        { transform: 'none' },
+        { transform: 'translate3d(-28%,-18px,24px) rotateY(-24deg) rotateZ(-12deg)', offset: .52 },
+        { transform: edge }
+      ], 320, function () {
+        outgoing.style.zIndex = '0';
+        outgoing.style.transform = edge;
+      });
+      await animate(outgoing, [
+        { transform: edge },
+        { transform: 'translate3d(-29%,17px,-45px) rotateY(-28deg) rotateZ(-10deg)', offset: .48 },
+        { transform: 'translate3d(-3px,8px,-32px) rotateZ(-3deg)', opacity: 0 }
+      ], 390);
+    } finally {
+      outgoing.remove();
+    }
   }
 
   function shuffleMotion() {
@@ -220,7 +253,7 @@
       if (faceUp) {
         guidance.hidden = true;
         await turn(false);
-        await tuck();
+        await returnToPack();
         current = takeNext(current);
         void prepare(current);
       } else {
