@@ -715,8 +715,29 @@ body.finding{height:auto;min-height:100vh;overflow:visible}
 #gallery-title{font:600 clamp(14px,2.4vw,20px)/1.2 system-ui,sans-serif}
 #gallery-room{--radius:clamp(170px,42vw,380px);--lens:clamp(145px,36vw,410px);position:relative;flex:1;min-height:0;overflow:hidden;perspective:var(--lens);touch-action:none;cursor:grab;background:#342e28;isolation:isolate}
 #gallery-room[data-dragging]{cursor:grabbing}
-#gallery-cube{position:absolute;top:50%;left:50%;width:0;height:0;transform-style:preserve-3d;transform:translateZ(var(--lens)) rotateY(var(--gallery-angle,0deg));transition:transform 300ms ease-out}
-#gallery-room[data-dragging] #gallery-cube{transition:none}
+#gallery-cube{position:absolute;top:50%;left:50%;width:0;height:0;transform-style:preserve-3d;transform:translateZ(var(--lens)) rotateX(var(--gallery-pitch,0deg)) rotateY(var(--gallery-angle,0deg));transition:transform 300ms ease-out}
+#gallery-room:is([data-dragging],[data-motion]) #gallery-cube{transition:none}
+.gallery-wing{display:contents}
+.gallery-wing[hidden]{display:none!important}
+#gallery-dialog .gallery-nav button{min-height:36px;padding:4px 8px}
+.gallery-nav .gallery-room-label{display:flex;gap:6px;align-items:center;color:#e8dfd3}
+#gallery-motion-status{flex-basis:100%;text-align:center}
+#gallery-motion-status:empty{display:none}
+.gallery-wall[data-door]{gap:3%;padding-inline:7%}
+.gallery-wall[data-door] .gallery-piece{width:32%}
+.gallery-passage{position:relative;width:28%;height:62%;align-self:end;margin-bottom:12%;display:flex;align-items:end;justify-content:center}
+.gallery-passage.has-guard{width:53%;justify-content:start;padding-left:4%}
+#gallery-room .gallery-door{display:flex;justify-content:center;align-items:flex-start;width:78%;height:100%;min-height:0;padding:9% 4%;border:5px solid #6b5340;border-bottom:0;border-radius:4px 4px 0 0;background:linear-gradient(90deg,#28221e 0%,#554235 42%,#3b2e25 75%,#211b18 100%);box-shadow:inset 0 2px 3px #be9b69a0,4px 3px 14px #2c201a80;color:#fff4db;cursor:pointer;touch-action:none}
+#gallery-room .has-guard .gallery-door{width:57%}
+.gallery-door span{padding:4px 6px;border:1px solid #d5af75;background:#1a1715;font:600 clamp(12px,1.8vw,16px)/1.2 system-ui,sans-serif}
+.gallery-guard{position:absolute;height:84%;width:auto;right:-5%;bottom:0;pointer-events:none;transform-origin:50% 96%;filter:drop-shadow(5px 5px 7px #3521167d);animation:guard-idle 9s ease-in-out infinite}
+@keyframes guard-idle{
+  0%,100%{transform:translateX(0) scaleY(1)}
+  22%{transform:translateX(-1%) rotate(-1deg) scaleY(1.012)}
+  50%{transform:translateX(1.2%) rotate(.8deg) scaleY(.998)}
+  71%{transform:translateX(.5%) rotateY(6deg) scaleY(1.009)}
+}
+@media (prefers-reduced-motion:reduce){.gallery-guard{animation:none}}
 .gallery-wall,.gallery-plane{position:absolute;width:calc(var(--radius) * 2);height:calc(var(--radius) * 2);backface-visibility:hidden}
 .gallery-wall{transform:translate(-50%,-50%) rotateY(var(--wall-angle)) translateZ(calc(1px - var(--radius)));display:flex;align-items:center;justify-content:center;gap:6%;padding:0 10%;background:radial-gradient(ellipse at 50% 43%,#f2e7d4 5%,#c6af8e 66%,#8f765d 100%);box-shadow:inset 0 0 0 1px #7f6852,inset 0 0 35px #4937214a}
 .gallery-plane{pointer-events:none}
@@ -1014,18 +1035,33 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <div id="gallery-room" tabindex="0" aria-label="360° gallery. Use the left and right arrow keys to turn.">
       <div id="gallery-cube">
         <div class="gallery-plane gallery-floor"></div><div class="gallery-plane gallery-ceiling"></div>
-        <div class="gallery-wall" style="--wall-angle:0deg"><button type="button" class="gallery-piece" data-title="Happy in Our Skins" data-source="https://skylarkgalleries.com/products/happy-in-our-skins-by-wilf-frost" data-ratio="0.750000"><img src="sonic-deck-mobile-assets/wilf-01.webp" alt="" loading="lazy" decoding="async"><span>Happy in Our Skins</span></button><button type="button" class="gallery-piece" data-title="Love Bomb" data-source="https://skylarkgalleries.com/products/love-bomb-by-wilf-frost" data-ratio="0.698487"><img src="sonic-deck-mobile-assets/wilf-02.webp" alt="" loading="lazy" decoding="async"><span>Love Bomb</span></button></div>
-<div class="gallery-wall" style="--wall-angle:90deg" inert><button type="button" class="gallery-piece" data-title="Tree Huggers" data-source="https://skylarkgalleries.com/products/tree-huggers-by-wilf-frost" data-ratio="0.750000"><img src="sonic-deck-mobile-assets/wilf-03.webp" alt="" loading="lazy" decoding="async"><span>Tree Huggers</span></button><button type="button" class="gallery-piece" data-title="Me Myself and I" data-source="https://skylarkgalleries.com/products/me-myself-and-i-by-wilf-frost" data-ratio="1.000000"><img src="sonic-deck-mobile-assets/wilf-07.webp" alt="" loading="lazy" decoding="async"><span>Me Myself and I</span></button></div>
-<div class="gallery-wall" style="--wall-angle:180deg" inert><button type="button" class="gallery-piece" data-title="Tattooed Angel" data-source="https://skylarkgalleries.com/products/tattoed-angel-by-wilf-frost" data-ratio="0.750000"><img src="sonic-deck-mobile-assets/wilf-05.webp" alt="" loading="lazy" decoding="async"><span>Tattooed Angel</span></button><button type="button" class="gallery-piece" data-title="Bread of Heaven" data-source="https://skylarkgalleries.com/products/bread-of-heaven-by-wilf-frost" data-ratio="1.000000"><img src="sonic-deck-mobile-assets/wilf-06.webp" alt="" loading="lazy" decoding="async"><span>Bread of Heaven</span></button></div>
+        <div class="gallery-wing" data-gallery-room="paintings">
+<div class="gallery-wall" style="--wall-angle:0deg"><button type="button" class="gallery-piece" data-title="Happy in Our Skins" data-source="https://skylarkgalleries.com/products/happy-in-our-skins-by-wilf-frost" data-ratio="0.750000"><img src="sonic-deck-mobile-assets/wilf-01.webp" alt="" loading="lazy" decoding="async"><span>Happy in Our Skins</span></button><button type="button" class="gallery-piece" data-title="Love Bomb" data-source="https://skylarkgalleries.com/products/love-bomb-by-wilf-frost" data-ratio="0.698487"><img src="sonic-deck-mobile-assets/wilf-02.webp" alt="" loading="lazy" decoding="async"><span>Love Bomb</span></button></div>
+<div class="gallery-wall" style="--wall-angle:90deg" inert data-door><button type="button" class="gallery-piece" data-title="Tree Huggers" data-source="https://skylarkgalleries.com/products/tree-huggers-by-wilf-frost" data-ratio="0.750000"><img src="sonic-deck-mobile-assets/wilf-03.webp" alt="" loading="lazy" decoding="async"><span>Tree Huggers</span></button><div class="gallery-passage has-guard"><button type="button" class="gallery-door" data-room="cards"><span>Card Artwork</span></button><img class="gallery-guard" src="sonic-deck-mobile-assets/gallery-guard.webp" alt="Larry Lush, the gallery guard" width="400" height="800" loading="eager" decoding="async"></div></div>
+<div class="gallery-wall" style="--wall-angle:180deg" inert><button type="button" class="gallery-piece" data-title="Tattooed Angel" data-source="https://skylarkgalleries.com/products/tattoed-angel-by-wilf-frost" data-ratio="0.750000"><img src="sonic-deck-mobile-assets/wilf-05.webp" alt="" loading="lazy" decoding="async"><span>Tattooed Angel</span></button><button type="button" class="gallery-piece" data-title="Bread of Heaven" data-source="https://skylarkgalleries.com/products/bread-of-heaven-by-wilf-frost" data-ratio="1.000000"><img src="sonic-deck-mobile-assets/wilf-06.webp" alt="" loading="lazy" decoding="async"><span>Bread of Heaven</span></button><button type="button" class="gallery-piece" data-title="Me Myself and I" data-source="https://skylarkgalleries.com/products/me-myself-and-i-by-wilf-frost" data-ratio="1.000000"><img src="sonic-deck-mobile-assets/wilf-07.webp" alt="" loading="lazy" decoding="async"><span>Me Myself and I</span></button></div>
 <div class="gallery-wall" style="--wall-angle:270deg" inert><button type="button" class="gallery-piece" data-title="Tree Hugger" data-source="https://skylarkgalleries.com/products/tree-hugger-by-wilf-frost-1" data-ratio="0.750000"><img src="sonic-deck-mobile-assets/wilf-04.webp" alt="" loading="lazy" decoding="async"><span>Tree Hugger</span></button><button type="button" class="gallery-piece" data-title="Tree Hugger" data-source="https://skylarkgalleries.com/products/tree-hugger-by-wilf-frost" data-ratio="0.495000"><img src="sonic-deck-mobile-assets/wilf-08.webp" alt="" loading="lazy" decoding="async"><span>Tree Hugger</span></button></div>
-
+</div>
+<div class="gallery-wing" data-gallery-room="cards" hidden>
+<div class="gallery-wall" style="--wall-angle:0deg"><button type="button" class="gallery-piece" data-collection="deck" data-title="Remove the best sound" data-ratio="0.711" data-number="1"><img src="mps/assets/card-01.jpg" alt="" loading="lazy" decoding="async"><span>Remove the best sound</span></button><button type="button" class="gallery-piece" data-collection="deck" data-title="Make a lead from a drum" data-ratio="0.711" data-number="4"><img src="mps/assets/card-04.jpg" alt="" loading="lazy" decoding="async"><span>Make a lead from a drum</span></button></div>
+<div class="gallery-wall" style="--wall-angle:90deg" inert data-door><button type="button" class="gallery-piece" data-collection="deck" data-title="Turn noise into a pitched voice" data-ratio="0.711" data-number="8"><img src="mps/assets/card-08.jpg" alt="" loading="lazy" decoding="async"><span>Turn noise into a pitched voice</span></button><button type="button" class="gallery-piece" data-collection="deck" data-title="Make one note sound like many" data-ratio="0.711" data-number="13"><img src="mps/assets/card-13.jpg" alt="" loading="lazy" decoding="async"><span>Make one note sound like many</span></button><div class="gallery-passage"><button type="button" class="gallery-door" data-room="paintings"><span>Paintings</span></button></div></div>
+<div class="gallery-wall" style="--wall-angle:180deg" inert><button type="button" class="gallery-piece" data-collection="deck" data-title="Strategy 022" data-ratio="0.711" data-number="22"><img src="mps/assets/card-22.jpg" alt="" loading="lazy" decoding="async"><span>Strategy 022</span></button><button type="button" class="gallery-piece" data-collection="deck" data-title="Strategy 032" data-ratio="0.711" data-number="32"><img src="mps/assets/card-32.jpg" alt="" loading="lazy" decoding="async"><span>Strategy 032</span></button></div>
+<div class="gallery-wall" style="--wall-angle:270deg" inert><button type="button" class="gallery-piece" data-collection="deck" data-title="Strategy 041" data-ratio="0.711" data-number="41"><img src="mps/assets/card-41.jpg" alt="" loading="lazy" decoding="async"><span>Strategy 041</span></button><button type="button" class="gallery-piece" data-collection="deck" data-title="Strategy 048" data-ratio="0.711" data-number="48"><img src="mps/assets/card-48.jpg" alt="" loading="lazy" decoding="async"><span>Strategy 048</span></button></div>
+</div>
       </div>
     </div>
     <div class="gallery-nav">
       <button id="gallery-left" type="button">Turn left</button>
       <button id="gallery-right" type="button">Turn right</button>
-      <p>Drag to look around. Tap a frame to take a closer look.</p>
+      <label class="gallery-room-label">Room
+        <select id="gallery-room-select">
+          <option value="paintings">Paintings</option>
+          <option value="cards">Card Artwork</option>
+        </select>
+      </label>
+      <button id="gallery-motion" type="button" aria-pressed="false">Use phone motion</button>
+      <button id="gallery-centre" type="button">Centre view</button>
       <a href="https://www.wilfisms.com/" target="_blank" rel="noopener noreferrer">Wilfisms.com</a>
+      <p id="gallery-motion-status" role="status"></p>
     </div>
   </div>
   <div id="gallery-detail" hidden>
@@ -1033,6 +1069,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <button id="gallery-detail-back" type="button">Back to gallery</button>
       <h3 id="gallery-detail-title"></h3>
       <a id="gallery-art-source" target="_blank" rel="noopener noreferrer">Artwork source</a>
+      <button id="gallery-find-card" type="button" hidden>Reveal in deck</button>
     </div>
     <div id="gallery-zoom-frame" tabindex="0" aria-label="Artwork detail"><img id="gallery-image" alt=""></div>
     <div class="gallery-art-nav">
@@ -3160,7 +3197,10 @@ function closeViewOverlay() {
   view.hidden=true;
   delete stage.dataset.overlay;
   projectedTable.inert=false;
-  if(view===$('gallery-dialog') && !$('gallery-detail').hidden) closeGalleryArtwork();
+  if(view===$('gallery-dialog')){
+    stopGalleryMotion();
+    if(!$('gallery-detail').hidden) closeGalleryArtwork();
+  }
   if(view===$('gameDialog')){
 
     closeMazeMap();
@@ -3195,24 +3235,39 @@ $('stage').addEventListener('click',e=>{
 const gallery = $('gallery-dialog');
 const galleryRoom = $('gallery-room');
 const galleryCube = $('gallery-cube');
-const galleryWalls = Array.from(galleryCube.querySelectorAll('.gallery-wall'));
+const galleryWings = Array.from(galleryCube.querySelectorAll('.gallery-wing'));
 const galleryDetail = $('gallery-detail');
 const galleryImage = $('gallery-image');
 const galleryZoomFrame = $('gallery-zoom-frame');
 let galleryAngle = 0;
-let galleryWallIndex = 0;
 let galleryPointer = null;
 let galleryArtwork = null;
 let galleryZoom = 1;
 
-function turnGallery(angle) {
+function turnGallery(angle, pitch = galleryPitch) {
   galleryAngle = angle;
+  galleryPitch = restrict(pitch, -75, 75);
   galleryCube.style.setProperty('--gallery-angle', angle + 'deg');
+  galleryCube.style.setProperty('--gallery-pitch', galleryPitch + 'deg');
   const index = ((-Math.round(angle / 90) % 4) + 4) % 4;
-  if (index !== galleryWallIndex) {
-    galleryWallIndex = index;
-    galleryWalls.forEach((wall, wallIndex) => { wall.inert = wallIndex !== index; });
-  }
+  const wing = galleryWings.find(room => !room.hidden);
+  wing.querySelectorAll('.gallery-wall').forEach((wall, wallIndex) => {
+    const inert = wallIndex !== index;
+    if (wall.inert !== inert) wall.inert = inert;
+  });
+}
+
+function enterGalleryWing(name, focus = false) {
+  galleryWings.forEach(room => { room.hidden = room.dataset.galleryRoom !== name; });
+  $('gallery-room-select').value = name;
+  turnGallery(0, 0);
+  resetMotionReference();
+  if (focus) galleryRoom.focus({preventScroll:true});
+}
+
+function turnGalleryWall(direction) {
+  turnGallery(Math.round(galleryAngle / 90) * 90 + direction * 90);
+  resetMotionReference();
 }
 
 function openGallery() {
@@ -3236,9 +3291,12 @@ function openGalleryArtwork(button) {
   galleryArtwork = button;
   galleryZoom = 1;
   galleryImage.src = button.querySelector('img').src;
-  galleryImage.alt = button.dataset.title + ' by Wilf Frost';
+  const deckArtwork = button.dataset.collection === 'deck';
+  galleryImage.alt = button.dataset.title + (deckArtwork ? ' · Sonic Deck card' : ' by Wilf Frost');
   $('gallery-detail-title').textContent = button.dataset.title;
-  $('gallery-art-source').href = button.dataset.source;
+  $('gallery-art-source').hidden = deckArtwork;
+  $('gallery-find-card').hidden = !deckArtwork;
+  if (!deckArtwork) $('gallery-art-source').href = button.dataset.source;
   galleryDetail.hidden = false;
   $('gallery-tour').inert = true;
   sizeGalleryArtwork(true);
@@ -3247,14 +3305,27 @@ function openGalleryArtwork(button) {
 
 function closeGalleryArtwork() {
   galleryDetail.hidden = true;
+  resetMotionReference();
   $('gallery-tour').inert = false;
   galleryArtwork?.focus({preventScroll:true});
 }
 
 $('studio-view').onclick = openGallery;
 $('gallery-close').onclick = closeViewOverlay;
-$('gallery-left').onclick = () => turnGallery(Math.round(galleryAngle / 90) * 90 + 90);
-$('gallery-right').onclick = () => turnGallery(Math.round(galleryAngle / 90) * 90 - 90);
+$('gallery-left').onclick = () => turnGalleryWall(1);
+$('gallery-right').onclick = () => turnGalleryWall(-1);
+$('gallery-centre').onclick = () => {
+  turnGallery(Math.round(galleryAngle / 90) * 90, 0);
+  resetMotionReference();
+};
+$('gallery-room-select').onchange = event => enterGalleryWing(event.target.value);
+$('gallery-find-card').onclick = () => {
+  const number = Number(galleryArtwork.dataset.number);
+  closeViewOverlay();
+  if (stage.dataset.mode === 'solitaire') setSolitaireMode(false);
+  if (roomTarget || roomAmount) centerCamera();
+  dealCards(1, cards.findIndex(card => card.n === number));
+};
 $('gallery-detail-back').onclick = closeGalleryArtwork;
 $('gallery-zoom-in').onclick = () => { galleryZoom = Math.min(3, galleryZoom + .5); sizeGalleryArtwork(false); };
 $('gallery-zoom-out').onclick = () => { galleryZoom = Math.max(1, galleryZoom - .5); sizeGalleryArtwork(false); };
@@ -3266,24 +3337,26 @@ galleryRoom.addEventListener('keydown', event => {
 });
 galleryRoom.addEventListener('pointerdown', event => {
   if (!event.isPrimary || event.button !== 0) return;
-  galleryPointer = {id:event.pointerId, x:event.clientX, angle:galleryAngle, moved:false};
+  galleryPointer = {id:event.pointerId, x:event.clientX, y:event.clientY, angle:galleryAngle, pitch:galleryPitch, moved:false};
 });
 galleryRoom.addEventListener('pointermove', event => {
   if (!galleryPointer || event.pointerId !== galleryPointer.id) return;
   const distance = event.clientX - galleryPointer.x;
-  if (!galleryPointer.moved && Math.abs(distance) < 8) return;
+  const vertical = event.clientY - galleryPointer.y;
+  if (!galleryPointer.moved && Math.hypot(distance, vertical) < 8) return;
   if (!galleryPointer.moved) {
     galleryPointer.moved = true;
     galleryRoom.dataset.dragging = '';
     galleryRoom.setPointerCapture(event.pointerId);
   }
-  turnGallery(galleryPointer.angle + distance * 190 / Math.max(galleryRoom.clientWidth, 240));
+  turnGallery(galleryPointer.angle + distance * 190 / Math.max(galleryRoom.clientWidth, 240), galleryPointer.pitch + vertical * .25);
 });
 function endGalleryDrag(event) {
   if (!galleryPointer || event.pointerId !== galleryPointer.id) return;
   if (galleryPointer.moved) {
     delete galleryRoom.dataset.dragging;
     turnGallery(Math.round(galleryAngle / 90) * 90);
+    resetMotionReference();
   }
   galleryPointer = null;
 }
@@ -3294,8 +3367,109 @@ galleryRoom.addEventListener('pointerleave', event => {
   if (galleryPointer && !galleryPointer.moved) endGalleryDrag(event);
 });
 galleryRoom.addEventListener('click', event => {
+  const door = event.target.closest('.gallery-door');
   const button = event.target.closest('.gallery-piece');
+  if (door) enterGalleryWing(door.dataset.room, true);
   if (button) openGalleryArtwork(button);
 });
+
+const galleryMotionButton = $('gallery-motion');
+const galleryMotionStatus = $('gallery-motion-status');
+let galleryPitch = 0;
+let trackingGallery = false;
+let galleryMotionRequest = 0;
+let galleryMotionTimer;
+let galleryMotionSample;
+
+function galleryCamera(alpha, beta, gamma) {
+  const rad = Math.PI / 180;
+  const a = alpha * rad, b = beta * rad, c = gamma * rad;
+  // The phone's rear-facing normal after the device's Z, X, Y rotations.
+  const x = Math.cos(a) * Math.sin(c) + Math.sin(a) * Math.sin(b) * Math.cos(c);
+  const y = Math.sin(a) * Math.sin(c) - Math.cos(a) * Math.sin(b) * Math.cos(c);
+  const z = Math.cos(b) * Math.cos(c);
+  return {
+    heading: Math.hypot(x, y) < .16 ? null : Math.atan2(x, -y) / rad,
+    pitch: Math.asin(Math.max(-1, Math.min(1, -z))) / rad
+  };
+}
+
+function galleryAngleDelta(next, previous) {
+  return ((next - previous + 540) % 360) - 180;
+}
+
+function trackGalleryOrientation(event) {
+  if (gallery.hidden || !galleryDetail.hidden || galleryPointer) return;
+  if (![event.alpha, event.beta, event.gamma].every(Number.isFinite)) return;
+  const view = galleryCamera(event.alpha, event.beta, event.gamma);
+  if (!galleryMotionSample) {
+    galleryMotionSample = {heading:view.heading, angle:galleryAngle, sensorPitch:view.pitch, pitch:galleryPitch};
+    clearTimeout(galleryMotionTimer);
+    galleryMotionStatus.textContent = 'Motion on. Turn or tilt your phone to look around.';
+    return;
+  }
+  const sample = galleryMotionSample;
+  if (view.heading !== null) {
+    if (sample.heading !== null) sample.angle += galleryAngleDelta(view.heading, sample.heading);
+    sample.heading = view.heading;
+  } else sample.heading = null;
+  const pitch = restrict(sample.pitch + view.pitch - sample.sensorPitch, -75, 75);
+  turnGallery(mix(galleryAngle, sample.angle, .28), mix(galleryPitch, pitch, .28));
+}
+
+function resetMotionReference() { galleryMotionSample = null; }
+
+function stopGalleryMotion(message = '') {
+  ++galleryMotionRequest;
+  clearTimeout(galleryMotionTimer);
+  window.removeEventListener('deviceorientation', trackGalleryOrientation);
+  window.removeEventListener('orientationchange', resetMotionReference);
+  window.screen.orientation?.removeEventListener('change', resetMotionReference);
+  trackingGallery = false;
+  resetMotionReference();
+  delete galleryRoom.dataset.motion;
+  galleryMotionButton.disabled = false;
+  galleryMotionButton.setAttribute('aria-pressed', 'false');
+  galleryMotionButton.textContent = 'Use phone motion';
+  galleryMotionStatus.textContent = message;
+}
+
+galleryMotionButton.onclick = async () => {
+  if (trackingGallery) {
+    stopGalleryMotion();
+    return;
+  }
+  const sensor = window.DeviceOrientationEvent;
+  if (!sensor) {
+    stopGalleryMotion('Phone motion is unavailable here. Drag to look around.');
+    return;
+  }
+  const request = ++galleryMotionRequest;
+  galleryMotionButton.disabled = true;
+  try {
+    if (typeof sensor.requestPermission === 'function' && await sensor.requestPermission() !== 'granted') {
+      if (request === galleryMotionRequest) stopGalleryMotion('Motion access was declined. Drag to look around.');
+      return;
+    }
+  } catch {
+    if (request === galleryMotionRequest) stopGalleryMotion('Motion access is unavailable here. Drag to look around.');
+    return;
+  }
+  if (request !== galleryMotionRequest || gallery.hidden) return;
+  trackingGallery = true;
+  galleryRoom.dataset.motion = '';
+  galleryMotionButton.disabled = false;
+  galleryMotionButton.setAttribute('aria-pressed', 'true');
+  galleryMotionButton.textContent = 'Turn motion off';
+  galleryMotionStatus.textContent = 'Hold your phone up and turn it gently to begin.';
+  window.addEventListener('deviceorientation', trackGalleryOrientation);
+  window.addEventListener('orientationchange', resetMotionReference);
+  window.screen.orientation?.addEventListener('change', resetMotionReference);
+  galleryMotionTimer = setTimeout(() => {
+    if (galleryDetail.hidden && !galleryMotionSample) {
+      stopGalleryMotion('No motion signal. You can still drag or use the turn buttons.');
+    }
+  }, 4500);
+};
 </script>
 </html>
