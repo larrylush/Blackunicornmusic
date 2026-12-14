@@ -720,17 +720,22 @@ body.finding{height:auto;min-height:100vh;overflow:visible}
 #gallery-dialog .gallery-nav button{min-height:36px;padding:4px 8px}
 #gallery-motion-status{flex-basis:100%;text-align:center}
 #gallery-motion-status:empty{display:none}
-.gallery-guard{position:absolute;bottom:1px;right:9%;height:43%;width:auto;pointer-events:none;transform-origin:50% 100%;filter:brightness(.78) drop-shadow(4px 2px 6px #000b);animation:guard-idle 9s ease-in-out infinite}
-@keyframes guard-idle{0%,100%{transform:skewX(-.6deg)}50%{transform:skewX(.7deg) scaleY(1.007)}}
+.gallery-guard{position:absolute;bottom:1px;right:7%;height:76%;width:auto;pointer-events:none;transform-origin:50% 100%;filter:brightness(.78) drop-shadow(4px 2px 6px #000b);animation:guard-idle 8s ease-in-out infinite}
+@keyframes guard-idle{
+  0%,100%{transform:skewX(-1.1deg)}
+  30%{transform:skewX(-.6deg) scaleY(1.008)}
+  62%{transform:skewX(1.6deg) scaleY(1.003)}
+  82%{transform:skewX(.9deg)}
+}
 @media (prefers-reduced-motion:reduce){.gallery-guard{animation:none}}
 .gallery-wall,.gallery-plane{position:absolute;width:calc(var(--radius) * 2);height:calc(var(--radius) * 2);backface-visibility:hidden}
 .gallery-wall{transform:translate(-50%,-50%) rotateY(var(--wall-angle)) translateZ(calc(1px - var(--radius)));display:flex;align-items:center;justify-content:center;gap:6%;padding:0 10%;background:radial-gradient(ellipse at 50% 37%,#35302d,#25211f 66%,#191615);box-shadow:inset 0 0 0 1px #151211}
 .gallery-plane{pointer-events:none}
 .gallery-floor{transform:translate(-50%,-50%) rotateX(90deg) translateZ(calc(1px - var(--radius)));background:repeating-linear-gradient(90deg,#33271f 0 36px,#211915 37px 39px,#3c2d22 40px 72px)}
 .gallery-ceiling{transform:translate(-50%,-50%) rotateX(-90deg) translateZ(calc(1px - var(--radius)));background:radial-gradient(circle,#35302a,#1b1816 70%)}
-#gallery-room .gallery-piece{position:relative;width:45%;height:44%;display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;align-items:center;gap:8px;min-height:0;padding:0;border:0;border-radius:0;background:none;color:#292017;cursor:zoom-in;touch-action:none}
-.gallery-piece::before{content:"";position:absolute;inset:-48% -14% -24%;pointer-events:none;background:radial-gradient(ellipse at 50% 43%,#ffd18780 0%,#dba36446 27%,#c7915020 49%,transparent 72%);clip-path:polygon(47% 0,53% 0,100% 85%,100% 100%,0 100%,0 85%)}
-.gallery-piece::after{content:"";position:absolute;left:50%;top:-23%;width:14px;height:7px;transform:translateX(-50%);border-radius:3px;background:linear-gradient(#191715 44%,#ffe4b2 85%);box-shadow:0 6px 12px #ffc7728c;pointer-events:none}
+#gallery-room .gallery-piece{--lamp-top:-23%;--lamp-height:7px;position:relative;width:45%;height:44%;display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;align-items:center;gap:8px;min-height:0;padding:0;border:0;border-radius:0;background:none;color:#292017;cursor:zoom-in;touch-action:none}
+.gallery-piece::before{content:"";position:absolute;inset:calc(var(--lamp-top) + var(--lamp-height) - 1px) -14% -24%;pointer-events:none;background:radial-gradient(ellipse at 50% 32%,#ffd18780 0%,#dba36446 27%,#c7915020 49%,transparent 72%);clip-path:polygon(calc(50% - 5px) 0,calc(50% + 5px) 0,100% 93%,100% 100%,0 100%,0 93%)}
+.gallery-piece::after{content:"";position:absolute;left:50%;top:var(--lamp-top);width:14px;height:var(--lamp-height);transform:translateX(-50%);border-radius:3px;background:linear-gradient(#191715 44%,#ffe4b2 85%);box-shadow:0 6px 12px #ffc7728c;pointer-events:none}
 .gallery-piece img{position:relative;display:block;width:auto;height:auto;max-width:100%;max-height:100%;box-sizing:border-box;object-fit:contain;pointer-events:none;border:clamp(5px,1vw,10px) ridge var(--frame,#493228);padding:clamp(2px,.55vw,5px);background:#f7ecd9;box-shadow:2px 6px 12px #291b1380}
 .gallery-piece:nth-child(even){--frame:#a37a44}
 .gallery-wall:nth-child(even) .gallery-piece:nth-child(odd){--frame:#3b4246}
@@ -3211,7 +3216,8 @@ const galleryWalls = galleryCube.querySelectorAll('.gallery-wall');
 const galleryDetail = $('gallery-detail');
 const galleryImage = $('gallery-image');
 const galleryZoomFrame = $('gallery-zoom-frame');
-let galleryAngle = 0;
+const GALLERY_OPENING_ANGLE = -90;
+let galleryAngle = GALLERY_OPENING_ANGLE;
 let galleryPointer = null;
 let galleryArtwork = null;
 let galleryZoom = 1;
@@ -3236,6 +3242,7 @@ function turnGalleryWall(direction) {
 function openGallery() {
   $('extras').open = false;
   $('extras').querySelector('summary').focus({preventScroll:true});
+  turnGallery(GALLERY_OPENING_ANGLE, 0);
   showViewOverlay(gallery);
 }
 
