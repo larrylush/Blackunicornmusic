@@ -735,7 +735,7 @@ body.finding{height:auto;min-height:100vh;overflow:visible}
 .gallery-guard-part{transform-style:preserve-3d}
 .gallery-guard-body{animation:guard-idle 9s ease-in-out infinite}
 .gallery-guard-head{animation:guard-look 12s ease-in-out infinite}
-.gallery-guard-face{width:100px;height:100px;clip-path:polygon(0 0,100% 0,0 100%)}
+.gallery-guard-face{backface-visibility:hidden}
 .gallery-guard-photo{width:23px;height:33px;border-radius:35% 36% 45% 45%;background:url(sonic-deck-mobile-assets/gallery-guard.webp) -38px -8px / 100px 200px;transform:translate3d(-11.5px,-33px,10.3px)}
 .gallery-guard-shadow{width:62px;height:41px;border-radius:50%;background:radial-gradient(ellipse,#271b1588,transparent 70%);transform:translate3d(-31px,-.5px,-14px) rotateX(90deg)}
 #gallery-dialog[hidden] .gallery-guard-part,.gallery-wing[hidden] .gallery-guard-part{animation:none}
@@ -3257,31 +3257,48 @@ function guardMesh(parent, rings, palette) {
   const profile = [[-.65,1],[.65,1],[1,.55],[1,-.55],[.65,-1],[-.65,-1],[-1,-.55],[-1,.55]];
   const sections = rings.map(([x,y,z,width,depth]) =>
     profile.map(([u,v]) => [x + u * width,y,z + v * depth]));
-  function face(a,b,c,color) {
-    const triangle = document.createElement('i');
-    triangle.className = 'gallery-guard-face';
-    const u = b.map((coordinate,index) => (coordinate - a[index]) / 100);
-    const v = c.map((coordinate,index) => (coordinate - a[index]) / 100);
-    const normal = [u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
-    const length = Math.hypot(...normal);
+  function face(vertices, color) {
+    const [origin, next, third] = vertices;
+    const axis = next.map((coordinate,index) => coordinate - origin[index]);
+    const length = Math.hypot(...axis);
     if (!length) return;
-    triangle.style.transform = 'matrix3d(' + [...u,0,...v,0,...normal.map(value => value / length),0,...a,1].join(',') + ')';
-    triangle.style.backgroundColor = color;
-    parent.append(triangle);
+    const u = axis.map(value => value / length);
+    const difference = third.map((coordinate,index) => coordinate - origin[index]);
+    const cross = [u[1]*difference[2]-u[2]*difference[1],
+      u[2]*difference[0]-u[0]*difference[2],u[0]*difference[1]-u[1]*difference[0]];
+    const area = Math.hypot(...cross);
+    if (!area) return;
+    const normal = cross.map(value => value / area);
+    const v = [normal[1]*u[2]-normal[2]*u[1],normal[2]*u[0]-normal[0]*u[2],normal[0]*u[1]-normal[1]*u[0]];
+    const points = vertices.map(vertex => {
+      const offset = vertex.map((coordinate,index) => coordinate - origin[index]);
+      return [u.reduce((sum,value,index) => sum + value * offset[index],0),
+        v.reduce((sum,value,index) => sum + value * offset[index],0)];
+    });
+    const left = Math.min(...points.map(point => point[0]));
+    const top = Math.min(...points.map(point => point[1]));
+    const width = Math.max(...points.map(point => point[0])) - left;
+    const height = Math.max(...points.map(point => point[1])) - top;
+    const position = origin.map((coordinate,index) => coordinate + left * u[index] + top * v[index]);
+    const polygon = document.createElement('i');
+    polygon.className = 'gallery-guard-face';
+    polygon.style.width = width + 'px';
+    polygon.style.height = height + 'px';
+    polygon.style.clipPath = 'polygon(' + points.map(([x,y]) =>
+      ((x-left)/width*100) + '% ' + ((y-top)/height*100) + '%').join(',') + ')';
+    polygon.style.transform = 'matrix3d(' + [...u,0,...v,0,...normal,0,...position,1].join(',') + ')';
+    polygon.style.backgroundColor = color;
+    parent.append(polygon);
   }
   for (let ring = 1; ring < sections.length; ring++) {
     const upper = sections[ring - 1], lower = sections[ring];
     profile.forEach((point,index) => {
       const next = (index + 1) % profile.length;
-      const color = palette[index % palette.length];
-      face(upper[index],upper[next],lower[index],color);
-      face(lower[next],lower[index],upper[next],color);
+      face([upper[index],upper[next],lower[next],lower[index]],palette[index % palette.length]);
     });
   }
-  for (const section of [sections[0],sections.at(-1)]) {
-    for (let index = 1; index < section.length - 1; index++)
-      face(section[0],section[index],section[index + 1],palette[1]);
-  }
+  face([...sections[0]].reverse(),palette[1]);
+  face(sections.at(-1),palette[1]);
 }
 
 function buildGalleryGuard() {
