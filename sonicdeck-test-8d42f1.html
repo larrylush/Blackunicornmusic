@@ -725,19 +725,23 @@ body.finding{height:auto;min-height:100vh;overflow:visible}
 #gallery-motion-status:empty{display:none}
 .gallery-wall[data-door]{gap:3%;padding-inline:7%}
 .gallery-wall[data-door] .gallery-piece{width:32%}
-.gallery-passage{position:relative;width:28%;height:62%;align-self:end;margin-bottom:12%;display:flex;align-items:end;justify-content:center}
+.gallery-passage{position:relative;width:28%;height:62%;align-self:end;margin-bottom:1px;display:flex;align-items:end;justify-content:center}
 .gallery-passage.has-guard{width:53%;justify-content:start;padding-left:4%}
 #gallery-room .gallery-door{display:flex;justify-content:center;align-items:flex-start;width:78%;height:100%;min-height:0;padding:9% 4%;border:5px solid #6b5340;border-bottom:0;border-radius:4px 4px 0 0;background:linear-gradient(90deg,#28221e 0%,#554235 42%,#3b2e25 75%,#211b18 100%);box-shadow:inset 0 2px 3px #be9b69a0,4px 3px 14px #2c201a80;color:#fff4db;cursor:pointer;touch-action:none}
 #gallery-room .has-guard .gallery-door{width:57%}
 .gallery-door span{padding:4px 6px;border:1px solid #d5af75;background:#1a1715;font:600 clamp(12px,1.8vw,16px)/1.2 system-ui,sans-serif}
-.gallery-guard{position:absolute;height:84%;width:auto;right:-5%;bottom:0;pointer-events:none;transform-origin:50% 96%;filter:drop-shadow(5px 5px 7px #3521167d);animation:guard-idle 9s ease-in-out infinite}
-@keyframes guard-idle{
-  0%,100%{transform:translateX(0) scaleY(1)}
-  22%{transform:translateX(-1%) rotate(-1deg) scaleY(1.012)}
-  50%{transform:translateX(1.2%) rotate(.8deg) scaleY(.998)}
-  71%{transform:translateX(.5%) rotateY(6deg) scaleY(1.009)}
-}
-@media (prefers-reduced-motion:reduce){.gallery-guard{animation:none}}
+.gallery-guard{position:absolute;width:0;height:0;pointer-events:none;transform-style:preserve-3d;transform:translate3d(calc(var(--radius) * -.84),calc(var(--radius) - 1px),0) rotateY(90deg) translateX(calc(var(--radius) * .67)) rotateY(-36deg) scale(var(--guard-scale,1))}
+.gallery-guard-part,.gallery-guard-face,.gallery-guard-shadow,.gallery-guard-photo{position:absolute;top:0;left:0;transform-origin:0 0}
+.gallery-guard-part{transform-style:preserve-3d}
+.gallery-guard-body{animation:guard-idle 9s ease-in-out infinite}
+.gallery-guard-head{animation:guard-look 12s ease-in-out infinite}
+.gallery-guard-face{width:100px;height:100px;clip-path:polygon(0 0,100% 0,0 100%)}
+.gallery-guard-photo{width:23px;height:33px;border-radius:35% 36% 45% 45%;background:url(sonic-deck-mobile-assets/gallery-guard.webp) -38px -8px / 100px 200px;transform:translate3d(-11.5px,-33px,10.3px)}
+.gallery-guard-shadow{width:62px;height:41px;border-radius:50%;background:radial-gradient(ellipse,#271b1588,transparent 70%);transform:translate3d(-31px,-.5px,-14px) rotateX(90deg)}
+#gallery-dialog[hidden] .gallery-guard-part,.gallery-wing[hidden] .gallery-guard-part{animation:none}
+@keyframes guard-idle{0%,100%{transform:translateY(-83px) rotateZ(-.7deg)}50%{transform:translateY(-83px) rotateZ(.9deg)}}
+@keyframes guard-look{0%,100%{transform:translateY(-79px) rotateY(2deg)}35%{transform:translateY(-79px) rotateY(-13deg)}70%{transform:translateY(-79px) rotateY(9deg)}}
+@media (prefers-reduced-motion:reduce){.gallery-guard-body{animation:none;transform:translateY(-83px)}.gallery-guard-head{animation:none;transform:translateY(-79px)}}
 .gallery-wall,.gallery-plane{position:absolute;width:calc(var(--radius) * 2);height:calc(var(--radius) * 2);backface-visibility:hidden}
 .gallery-wall{transform:translate(-50%,-50%) rotateY(var(--wall-angle)) translateZ(calc(1px - var(--radius)));display:flex;align-items:center;justify-content:center;gap:6%;padding:0 10%;background:radial-gradient(ellipse at 50% 43%,#f2e7d4 5%,#c6af8e 66%,#8f765d 100%);box-shadow:inset 0 0 0 1px #7f6852,inset 0 0 35px #4937214a}
 .gallery-plane{pointer-events:none}
@@ -1037,7 +1041,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <div class="gallery-plane gallery-floor"></div><div class="gallery-plane gallery-ceiling"></div>
         <div class="gallery-wing" data-gallery-room="paintings">
 <div class="gallery-wall" style="--wall-angle:0deg"><button type="button" class="gallery-piece" data-title="Happy in Our Skins" data-source="https://skylarkgalleries.com/products/happy-in-our-skins-by-wilf-frost" data-ratio="0.750000"><img src="sonic-deck-mobile-assets/wilf-01.webp" alt="" loading="lazy" decoding="async"><span>Happy in Our Skins</span></button><button type="button" class="gallery-piece" data-title="Love Bomb" data-source="https://skylarkgalleries.com/products/love-bomb-by-wilf-frost" data-ratio="0.698487"><img src="sonic-deck-mobile-assets/wilf-02.webp" alt="" loading="lazy" decoding="async"><span>Love Bomb</span></button></div>
-<div class="gallery-wall" style="--wall-angle:90deg" inert data-door><button type="button" class="gallery-piece" data-title="Tree Huggers" data-source="https://skylarkgalleries.com/products/tree-huggers-by-wilf-frost" data-ratio="0.750000"><img src="sonic-deck-mobile-assets/wilf-03.webp" alt="" loading="lazy" decoding="async"><span>Tree Huggers</span></button><div class="gallery-passage has-guard"><button type="button" class="gallery-door" data-room="cards"><span>Card Artwork</span></button><img class="gallery-guard" src="sonic-deck-mobile-assets/gallery-guard.webp" alt="Larry Lush, the gallery guard" width="400" height="800" loading="eager" decoding="async"></div></div>
+<div class="gallery-wall" style="--wall-angle:90deg" inert data-door><button type="button" class="gallery-piece" data-title="Tree Huggers" data-source="https://skylarkgalleries.com/products/tree-huggers-by-wilf-frost" data-ratio="0.750000"><img src="sonic-deck-mobile-assets/wilf-03.webp" alt="" loading="lazy" decoding="async"><span>Tree Huggers</span></button><div class="gallery-passage has-guard"><button type="button" class="gallery-door" data-room="cards"><span>Card Artwork</span></button></div></div><div class="gallery-guard" role="img" aria-label="Larry Lush, the gallery guard"></div>
 <div class="gallery-wall" style="--wall-angle:180deg" inert><button type="button" class="gallery-piece" data-title="Tattooed Angel" data-source="https://skylarkgalleries.com/products/tattoed-angel-by-wilf-frost" data-ratio="0.750000"><img src="sonic-deck-mobile-assets/wilf-05.webp" alt="" loading="lazy" decoding="async"><span>Tattooed Angel</span></button><button type="button" class="gallery-piece" data-title="Bread of Heaven" data-source="https://skylarkgalleries.com/products/bread-of-heaven-by-wilf-frost" data-ratio="1.000000"><img src="sonic-deck-mobile-assets/wilf-06.webp" alt="" loading="lazy" decoding="async"><span>Bread of Heaven</span></button><button type="button" class="gallery-piece" data-title="Me Myself and I" data-source="https://skylarkgalleries.com/products/me-myself-and-i-by-wilf-frost" data-ratio="1.000000"><img src="sonic-deck-mobile-assets/wilf-07.webp" alt="" loading="lazy" decoding="async"><span>Me Myself and I</span></button></div>
 <div class="gallery-wall" style="--wall-angle:270deg" inert><button type="button" class="gallery-piece" data-title="Tree Hugger" data-source="https://skylarkgalleries.com/products/tree-hugger-by-wilf-frost-1" data-ratio="0.750000"><img src="sonic-deck-mobile-assets/wilf-04.webp" alt="" loading="lazy" decoding="async"><span>Tree Hugger</span></button><button type="button" class="gallery-piece" data-title="Tree Hugger" data-source="https://skylarkgalleries.com/products/tree-hugger-by-wilf-frost" data-ratio="0.495000"><img src="sonic-deck-mobile-assets/wilf-08.webp" alt="" loading="lazy" decoding="async"><span>Tree Hugger</span></button></div>
 </div>
@@ -3239,6 +3243,86 @@ const galleryWings = Array.from(galleryCube.querySelectorAll('.gallery-wing'));
 const galleryDetail = $('gallery-detail');
 const galleryImage = $('gallery-image');
 const galleryZoomFrame = $('gallery-zoom-frame');
+const galleryGuard = galleryCube.querySelector('.gallery-guard');
+
+function guardPart(parent, className = '') {
+  const part = document.createElement('div');
+  part.className = 'gallery-guard-part ' + className;
+  parent.append(part);
+  return part;
+}
+
+function guardMesh(parent, rings, palette) {
+  // Octagonal cross-sections give each part front, side and bevel surfaces.
+  const profile = [[-.65,1],[.65,1],[1,.55],[1,-.55],[.65,-1],[-.65,-1],[-1,-.55],[-1,.55]];
+  const sections = rings.map(([x,y,z,width,depth]) =>
+    profile.map(([u,v]) => [x + u * width,y,z + v * depth]));
+  function face(a,b,c,color) {
+    const triangle = document.createElement('i');
+    triangle.className = 'gallery-guard-face';
+    const u = b.map((coordinate,index) => (coordinate - a[index]) / 100);
+    const v = c.map((coordinate,index) => (coordinate - a[index]) / 100);
+    const normal = [u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+    const length = Math.hypot(...normal);
+    if (!length) return;
+    triangle.style.transform = 'matrix3d(' + [...u,0,...v,0,...normal.map(value => value / length),0,...a,1].join(',') + ')';
+    triangle.style.backgroundColor = color;
+    parent.append(triangle);
+  }
+  for (let ring = 1; ring < sections.length; ring++) {
+    const upper = sections[ring - 1], lower = sections[ring];
+    profile.forEach((point,index) => {
+      const next = (index + 1) % profile.length;
+      const color = palette[index % palette.length];
+      face(upper[index],upper[next],lower[index],color);
+      face(lower[next],lower[index],upper[next],color);
+    });
+  }
+  for (const section of [sections[0],sections.at(-1)]) {
+    for (let index = 1; index < section.length - 1; index++)
+      face(section[0],section[index],section[index + 1],palette[1]);
+  }
+}
+
+function buildGalleryGuard() {
+  const suit = ['#26344a','#313c50','#222938','#1d2636','#192231','#232c3d','#303b4e','#354359'];
+  const trousers = ['#252830','#30323a','#23252b','#1c1e24'];
+  const leather = ['#242226','#343138','#201e23','#181619'];
+  const skin = ['#af8069','#997058','#805d4f','#785649'];
+  const hair = ['#716258','#857468','#675b53','#564b45'];
+  const shadow = document.createElement('div');
+  shadow.className = 'gallery-guard-shadow';
+  galleryGuard.append(shadow);
+
+  for (const side of [-1,1]) {
+    const x = side * 11;
+    guardMesh(galleryGuard, [[x,-88,-1,11,11],[x,-50,0,9,8],[x,-8,-1,7,6]],trousers);
+    guardMesh(galleryGuard, [[x,-12,-1,6,6],[x,-6,3,8,12],[x,0,3,8,13]],leather);
+  }
+
+  const body = guardPart(galleryGuard,'gallery-guard-body');
+  guardMesh(body, [[0,-65,-1,21,10],[0,-30,0,17,11],[0,5,-1,23,11]],suit);
+  guardMesh(body, [[0,-66,10,9,1],[0,-33,11,2,1]],['#e1dcd3','#b7b5af']);
+  guardMesh(body, [[0,-84,0,6,6],[0,-62,0,8,8]],skin);
+  for (const side of [-1,1]) {
+    guardMesh(body, [[side * 21,-62,0,8,8],[side * 24,-31,5,7,7],[side * 7,-16,16,6,6]],suit);
+    guardMesh(body, [[side * 5,-20,17,5,4],[side * 3,-10,17,5,4]],skin);
+  }
+
+  const head = guardPart(body,'gallery-guard-head');
+  guardMesh(head, [[0,-34,0,10,9],[0,-27,0,13,10],[0,-11,0,12,10],[0,-1,1,7,7]],skin);
+  guardMesh(head, [[-2,-39,-1,8,8],[0,-33,-2,14,11],[0,-29,-3,13,10]],hair);
+  const photo = document.createElement('div');
+  photo.className = 'gallery-guard-photo';
+  head.append(photo);
+}
+
+buildGalleryGuard();
+new ResizeObserver(() => {
+  const radius = Math.max(170,Math.min(window.innerWidth * .42,380));
+  galleryGuard.style.setProperty('--guard-scale',radius / 170);
+}).observe(galleryRoom);
+
 let galleryAngle = 0;
 let galleryPointer = null;
 let galleryArtwork = null;
