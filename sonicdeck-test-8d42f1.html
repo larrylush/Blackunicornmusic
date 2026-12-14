@@ -56,6 +56,8 @@
     box-shadow: 0 12px 30px #0008;
   }
   .returning-card img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  html.finder-open { overflow: hidden; overscroll-behavior: none; }
+  html.finder-open body { position: fixed; top: var(--finder-page-top); inset-inline: 0; width: 100%; }
   #finder {
     width: min(calc(100% - 32px), 420px); max-height: 80vh; max-height: 80dvh;
     padding: 16px; overflow: hidden; color: inherit; background: #241e31;
@@ -70,7 +72,12 @@
     width: 100%; min-height: 44px; padding: 8px 12px; font: inherit; font-size: 16px;
     color: inherit; background: #111019; border: 1px solid #625772; border-radius: 8px;
   }
-  #card-results { min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0; list-style: none; }
+  #card-results {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch; touch-action: pan-y pinch-zoom;
+    margin: 0; padding: 0; list-style: none;
+  }
+  #card-results button { touch-action: pan-y pinch-zoom; }
   #card-results li + li { margin-top: 6px; }
   #card-results button { display: block; width: 100%; text-align: left; }
   #no-cards { margin: 4px 0; }
@@ -128,6 +135,7 @@
   var finder = byId('finder');
   var cardSearch = byId('card-search');
   var results = byId('card-results');
+  var pageScrollY = 0;
   var card = byId('card');
   var art = byId('art');
   var back = art.getAttribute('src');
@@ -335,7 +343,15 @@
   pick.addEventListener('click', function () {
     cardSearch.value = '';
     filterCards();
+    pageScrollY = window.scrollY;
+    document.body.style.setProperty('--finder-page-top', -pageScrollY + 'px');
+    document.documentElement.classList.add('finder-open');
     finder.showModal();
+  });
+  finder.addEventListener('close', function () {
+    document.documentElement.classList.remove('finder-open');
+    document.body.style.removeProperty('--finder-page-top');
+    window.scrollTo(0, pageScrollY);
   });
   byId('close-finder').addEventListener('click', function () { finder.close(); });
   cardSearch.addEventListener('input', filterCards);
