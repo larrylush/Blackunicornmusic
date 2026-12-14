@@ -59,8 +59,6 @@ details input[type=range]{width:100%;accent-color:var(--gold)}
 #guidance{padding:14px 0 0;border-top:1px solid var(--line);line-height:1.55}
 #guidance p + p{margin-top:8px}
 #guidance strong,.spread-role{color:var(--gold)}
-#spread-guide ol{padding-left:1.35rem}
-#spread-guide p{margin-top:10px}
 #spread-reading{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
 #spread-reading button{text-align:left;padding:.6em;overflow-wrap:anywhere}
 #spread-reading button[aria-pressed=true]{border-color:var(--gold)}
@@ -290,7 +288,7 @@ main{width:min(100%,1120px);height:min(100vh,630px);min-height:320px;grid-templa
 .overlay-head .icon-button{width:26px;min-width:26px;height:24px}
 .overlay-body{overflow:auto;overscroll-behavior:contain;padding:0 9px 7px;min-height:0}
 #reading-panel[data-panel=guidance] #audio{display:none}
-#reading-panel[data-panel=audio] :is(#spread-reading,#selection,#guidance,#arcade,#spread-guide){display:none}
+#reading-panel[data-panel=audio] :is(#spread-reading,#selection,#guidance,#arcade){display:none}
 #reading-panel .selection h2{line-height:1.15}
 #reading-panel #guidance{padding-top:4px}
 #reading-panel details{border-color:#e8bb7745;border-radius:5px}
@@ -527,8 +525,15 @@ main{background:linear-gradient(145deg,#141c25,#0a1018 58%,#090c12);border-color
 @media(prefers-reduced-motion:reduce){
   #reading-panel :is(#interpretation,#exercise,#title){animation:none;background-image:none;color:var(--signal-ink,#e7edee)}
 }
-#reading-panel:not([data-panel=help]) #spread-guide{display:none}
-#reading-panel[data-panel=help] :is(#guidance,#selection,#spread-reading,#arcade,#audio){display:none}
+#reading-panel:not([data-panel=help]) #deck-guide{display:none}
+#reading-panel[data-panel=help] :is(#strategy-reading,#spread-reading,#solitaire-tools){display:none}
+#reading-panel[data-panel=help]{max-height:calc(100% - 12px);height:min(78%,520px)}
+#deck-guide{font:400 14px/1.5 system-ui,sans-serif;max-width:62ch;margin:0 auto;padding:10px 0}
+#deck-guide h2{font:650 16px/1.25 system-ui,sans-serif;margin:16px 0 6px;color:#edcf96}
+#deck-guide h2:first-child{margin-top:0}
+#deck-guide p+p{margin-top:8px}
+#deck-guide :is(ul,ol){padding-left:1.35rem;margin:6px 0 0}
+#deck-guide li+li{margin-top:4px}
 #reading-panel #spread-help{
   width:24px;min-width:24px;height:24px;border-radius:12px;border-color:#78999e;background:#152733;
   color:#d5e9ec;font-size:15px
@@ -705,6 +710,34 @@ body.finding{height:auto;min-height:100vh;overflow:visible}
 #finder-results button{min-height:48px;width:100%;text-align:left}
 #deck-loading{position:absolute;z-index:10;bottom:12px;left:50%;width:min(70%,280px);transform:translateX(-50%);padding:8px 12px;text-align:center;border-radius:6px;background:#151515;pointer-events:none}
 #deck-loading progress{display:block;width:100%;accent-color:var(--gold)}
+#gallery-dialog{overflow:hidden;padding:0;background:#171516;gap:0}
+#gallery-dialog .overlay-head{padding:4px 10px;justify-content:space-between}
+#gallery-title{font:600 clamp(14px,2.4vw,20px)/1.2 system-ui,sans-serif}
+#gallery-room{--radius:clamp(170px,42vw,380px);--lens:clamp(145px,36vw,410px);position:relative;flex:1;min-height:0;overflow:hidden;perspective:var(--lens);touch-action:none;cursor:grab;background:#342e28;isolation:isolate}
+#gallery-room[data-dragging]{cursor:grabbing}
+#gallery-cube{position:absolute;top:50%;left:50%;width:0;height:0;transform-style:preserve-3d;transform:translateZ(var(--lens)) rotateY(var(--gallery-angle,0deg));transition:transform 300ms ease-out}
+#gallery-room[data-dragging] #gallery-cube{transition:none}
+.gallery-wall,.gallery-plane{position:absolute;width:calc(var(--radius) * 2);height:calc(var(--radius) * 2);backface-visibility:hidden}
+.gallery-wall{transform:translate(-50%,-50%) rotateY(var(--wall-angle)) translateZ(calc(1px - var(--radius)));display:flex;align-items:center;justify-content:center;gap:6%;padding:0 10%;background:radial-gradient(ellipse at 50% 43%,#f2e7d4 5%,#c6af8e 66%,#8f765d 100%);box-shadow:inset 0 0 0 1px #7f6852,inset 0 0 35px #4937214a}
+.gallery-plane{pointer-events:none}
+.gallery-floor{transform:translate(-50%,-50%) rotateX(90deg) translateZ(calc(1px - var(--radius)));background:repeating-linear-gradient(90deg,#795735 0 36px,#5e3d25 37px 39px,#977047 40px 72px)}
+.gallery-ceiling{transform:translate(-50%,-50%) rotateX(-90deg) translateZ(calc(1px - var(--radius)));background:radial-gradient(circle,#fff3d3,#baa385 70%)}
+#gallery-room .gallery-piece{width:45%;height:44%;display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;align-items:center;gap:8px;min-height:0;padding:0;border:0;border-radius:0;background:none;color:#292017;cursor:zoom-in;touch-action:none}
+.gallery-piece img{display:block;width:auto;height:auto;max-width:100%;max-height:100%;box-sizing:border-box;object-fit:contain;pointer-events:none;border:clamp(5px,1vw,10px) ridge var(--frame,#493228);padding:clamp(2px,.55vw,5px);background:#f7ecd9;box-shadow:2px 6px 12px #291b1380}
+.gallery-piece:nth-child(even){--frame:#a37a44}
+.gallery-wall:nth-child(even) .gallery-piece:nth-child(odd){--frame:#3b4246}
+.gallery-piece span{font:600 clamp(12px,2vw,17px)/1.2 system-ui,sans-serif;text-align:center;padding:3px 6px;background:#efe3d0}
+.gallery-nav,.gallery-art-nav{display:flex;justify-content:center;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 10px;background:#1e1b19}
+.gallery-nav button,.gallery-art-nav button,#gallery-close{min-height:42px}
+.gallery-nav a,.gallery-art-nav a{color:#f1d29a}
+.gallery-nav p{font-size:12px;margin:0;color:#e8dfd3}
+#gallery-detail{position:absolute;inset:42px 0 0;z-index:2;display:flex;flex-direction:column;background:#181514}
+#gallery-detail-title{font:600 15px/1.2 system-ui,sans-serif;margin:0}
+#gallery-zoom-frame{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:grid;justify-items:center;align-items:start;padding:8px;background:#100e0d}
+#gallery-zoom-frame img{display:block;max-width:none;object-fit:contain;height:auto}
+@media (prefers-reduced-motion:reduce){#gallery-cube{transition:none}}
+#gallery-tour{display:flex;flex-direction:column;flex:1;min-height:0}
+.plugin-toolbar #studio-view{width:auto;padding-inline:8px}
 </style>
 <script type="text/plain" id="space-grotesk-license">
 Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
@@ -908,15 +941,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 </div>
 <details id="extras">
   <summary class="icon-button" aria-label="More options" title="More options"><svg class="toolbar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/></svg></summary>
-  <div class="extras-body"><button id="solitaire-mode" aria-pressed="false" class="icon-button" aria-label="Play solitaire" title="Play solitaire"><span aria-hidden="true">♠</span></button><button id="studio-view" class="icon-button" aria-label="Look around" title="Look around"><span aria-hidden="true">⦿</span></button>
+  <div class="extras-body"><button id="solitaire-mode" aria-pressed="false" class="icon-button" aria-label="Play solitaire" title="Play solitaire"><span aria-hidden="true">♠</span></button><button id="studio-view" class="icon-button" aria-label="Gallery" title="Gallery">Gallery</button>
   <button type="button" id="arcade-shortcut">Arcade</button><label id="location-picker"><span class="visually-hidden">Location</span>
     <select id="studio-location" aria-label="Location" title="Location">
       <option value="pixelmorph" selected>PixelMorph Helix</option>
       <option value="depot">Old Depot</option>
       <option value="berlin">Teufelsberg</option>
       <option value="forest">Schachen Forest</option>
-      <option value="theater">Theatre</option>
-      <option value="studio">Original Studio</option>
     </select>
   </label>
   </div>
@@ -929,7 +960,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   <span id="draw-label" class="pile-label">Draw pile</span><span id="discard-label" class="pile-label"></span>
   </div>
 <div class="plugin-inspector vector-overlay" id="reading-panel" role="region" aria-label="Card guidance" hidden>
-  <div class="overlay-head"><span id="reading-caption">What If · Guidance</span><div id="spread-reading" aria-label="Cards in your spread" hidden></div><button id="spread-help" class="icon-button" aria-label="How to read a three-card spread" title="How to read a three-card spread"><span aria-hidden="true">?</span></button><button id="close-info" class="icon-button" aria-label="Close guidance" title="Close guidance"><span aria-hidden="true">×</span></button></div>
+  <div class="overlay-head"><span id="reading-caption">What If · Guidance</span><div id="spread-reading" aria-label="Cards in your spread" hidden></div><button id="spread-help" class="icon-button" aria-label="How to use the deck" title="How to use the deck"><span aria-hidden="true">?</span></button><button id="close-info" class="icon-button" aria-label="Close guidance" title="Close guidance"><span aria-hidden="true">×</span></button></div>
   <div class="overlay-body"><div id="solitaire-tools" hidden>
   <p id="solitaire-status" aria-live="polite"></p>
   <details id="solitaire-rules"><summary>How to play Klondike</summary>
@@ -952,20 +983,65 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <button data-game="maze">Switchback Maze</button>
   </div>
 </section>
-<details id="spread-guide"><summary>How to read a three-card spread</summary>
-  <p>Start with one question about your track, such as “Why does the second half lose momentum?” Deal three cards and read them from left to right.</p>
-  <ol>
-    <li><strong>Listen.</strong> Use the first card to notice something in the track. Identify a specific sound, phrase or habit.</li>
-    <li><strong>Change.</strong> Use the second card to make one temporary change based on what you heard.</li>
-    <li><strong>Test.</strong> Use the third card as a way to audition the result or a constraint on one more pass. Compare both versions and decide what to keep.</li>
-  </ol>
-  <p>For example, <em>Remove the kick</em> shows you which parts carry the pulse. <em>Move nothing, change the groove</em> suggests shifting their accents. <em>Listen without editing</em> tells you to play the result all the way through and see where your attention holds.</p>
-</details>
-<details hidden></details>
 </div>
-
-
+<article id="deck-guide" aria-label="Sonic Deck guide">
+  <h2>About the deck</h2>
+  <p>Black Unicorn Audio developed <em>What If..? Modern Producer Strategies</em> for music producers, particularly those who have settled into familiar ways of working. The 51 cards give you practical experiments for getting unstuck, hearing a track differently, and trying ideas you might usually dismiss. The artwork is by Wilf Frost.</p>
+  <h2>Use one card</h2>
+  <p>Think of a track or a decision you’re stuck on. Tap the deck or <strong>Draw card</strong>. Tap the revealed card for its interpretation and a <strong>Try it</strong> exercise. Make one temporary change, listen in context, then decide what to keep. For example, <em>Remove the best sound</em> can show you which parts are already carrying the track. Use <strong>Find a card</strong> to revisit a prompt by name or number.</p>
+  <h2>Use a three-card spread</h2>
+  <p>Start with one question, such as “Why does the second half lose momentum?” Deal three cards and read them from left to right.</p>
+  <ol>
+    <li><strong>Listen.</strong> Use the first card to notice something specific in the track.</li>
+    <li><strong>Change.</strong> Use the second card to make one temporary change based on what you heard.</li>
+    <li><strong>Test.</strong> Use the third card to audition the result or set a constraint for one more pass. Compare both versions and decide what to keep.</li>
+  </ol>
+  <h2>Arcade</h2>
+  <p>Open <strong>More options → Arcade</strong>, or draw card <strong>050 · Take a break</strong> and tap it. Pick a game and use the on-screen controls or your keyboard. Set the difficulty in the game and use Restart to begin again.</p>
+  <ul>
+    <li><strong>Brick Bounce.</strong> Move the paddle left and right to keep the ball in play and clear the advancing targets.</li>
+    <li><strong>Star Drift.</strong> Steer left, right, up and down to dodge debris through three sectors.</li>
+    <li><strong>Switchback Maze.</strong> Use the arrows to turn and tumble, and the forward button or Space to move. Reach the pulsing white square. Tap the map button or press M for a ten-second view of the cube.</li>
+  </ul>
+  <h2>Solitaire</h2>
+  <p>Open <strong>More options → Play solitaire</strong> to deal Klondike. Build the four foundations from Ace to King in matching suits. On the table, build down in alternating colours. Tap a face-up card or run, then tap its destination. Only a King can fill an empty column.</p>
+  <p>Tap the stock to draw one card. When it runs out, tap it again to turn the waste pile over. Use Undo to take back a move or New game for a fresh deal.</p>
+</article>
 </div></div>
+<section id="gallery-dialog" class="view-overlay" role="dialog" aria-labelledby="gallery-title" hidden>
+  <div class="overlay-head"><h2 id="gallery-title">Gallery · Wilf Frost</h2><button id="gallery-close" type="button" aria-label="Close gallery">×</button></div>
+  <div id="gallery-tour">
+    <div id="gallery-room" tabindex="0" aria-label="360° gallery. Use the left and right arrow keys to turn.">
+      <div id="gallery-cube">
+        <div class="gallery-plane gallery-floor"></div><div class="gallery-plane gallery-ceiling"></div>
+        <div class="gallery-wall" style="--wall-angle:0deg"><button type="button" class="gallery-piece" data-title="Happy in Our Skins" data-source="https://skylarkgalleries.com/products/happy-in-our-skins-by-wilf-frost" data-ratio="0.750000"><img src="sonic-deck-mobile-assets/wilf-01.webp" alt="" loading="lazy" decoding="async"><span>Happy in Our Skins</span></button><button type="button" class="gallery-piece" data-title="Love Bomb" data-source="https://skylarkgalleries.com/products/love-bomb-by-wilf-frost" data-ratio="0.698487"><img src="sonic-deck-mobile-assets/wilf-02.webp" alt="" loading="lazy" decoding="async"><span>Love Bomb</span></button></div>
+<div class="gallery-wall" style="--wall-angle:90deg" inert><button type="button" class="gallery-piece" data-title="Tree Huggers" data-source="https://skylarkgalleries.com/products/tree-huggers-by-wilf-frost" data-ratio="0.750000"><img src="sonic-deck-mobile-assets/wilf-03.webp" alt="" loading="lazy" decoding="async"><span>Tree Huggers</span></button><button type="button" class="gallery-piece" data-title="Me Myself and I" data-source="https://skylarkgalleries.com/products/me-myself-and-i-by-wilf-frost" data-ratio="1.000000"><img src="sonic-deck-mobile-assets/wilf-07.webp" alt="" loading="lazy" decoding="async"><span>Me Myself and I</span></button></div>
+<div class="gallery-wall" style="--wall-angle:180deg" inert><button type="button" class="gallery-piece" data-title="Tattooed Angel" data-source="https://skylarkgalleries.com/products/tattoed-angel-by-wilf-frost" data-ratio="0.750000"><img src="sonic-deck-mobile-assets/wilf-05.webp" alt="" loading="lazy" decoding="async"><span>Tattooed Angel</span></button><button type="button" class="gallery-piece" data-title="Bread of Heaven" data-source="https://skylarkgalleries.com/products/bread-of-heaven-by-wilf-frost" data-ratio="1.000000"><img src="sonic-deck-mobile-assets/wilf-06.webp" alt="" loading="lazy" decoding="async"><span>Bread of Heaven</span></button></div>
+<div class="gallery-wall" style="--wall-angle:270deg" inert><button type="button" class="gallery-piece" data-title="Tree Hugger" data-source="https://skylarkgalleries.com/products/tree-hugger-by-wilf-frost-1" data-ratio="0.750000"><img src="sonic-deck-mobile-assets/wilf-04.webp" alt="" loading="lazy" decoding="async"><span>Tree Hugger</span></button><button type="button" class="gallery-piece" data-title="Tree Hugger" data-source="https://skylarkgalleries.com/products/tree-hugger-by-wilf-frost" data-ratio="0.495000"><img src="sonic-deck-mobile-assets/wilf-08.webp" alt="" loading="lazy" decoding="async"><span>Tree Hugger</span></button></div>
+
+      </div>
+    </div>
+    <div class="gallery-nav">
+      <button id="gallery-left" type="button">Turn left</button>
+      <button id="gallery-right" type="button">Turn right</button>
+      <p>Drag to look around. Tap a frame to take a closer look.</p>
+      <a href="https://wilfisms.com/" target="_blank" rel="noopener noreferrer">Wilfisms.com</a>
+    </div>
+  </div>
+  <div id="gallery-detail" hidden>
+    <div class="gallery-art-nav">
+      <button id="gallery-detail-back" type="button">Back to gallery</button>
+      <h3 id="gallery-detail-title"></h3>
+      <a id="gallery-art-source" target="_blank" rel="noopener noreferrer">Artwork source</a>
+    </div>
+    <div id="gallery-zoom-frame" tabindex="0" aria-label="Artwork detail"><img id="gallery-image" alt=""></div>
+    <div class="gallery-art-nav">
+      <button id="gallery-zoom-out" type="button" aria-label="Zoom out">−</button>
+      <output id="gallery-zoom-level" aria-live="polite">100%</output>
+      <button id="gallery-zoom-in" type="button" aria-label="Zoom in">+</button>
+    </div>
+  </div>
+</section>
 <section id="cardDialog" class="view-overlay" role="dialog" aria-label="Card artwork" hidden>
   <div class="overlay-head"><button id="close-art" class="icon-button" aria-label="Close card" title="Close card"><span aria-hidden="true">×</span></button></div>
   <div id="artCrop"><img id="largeArt" alt=""></div>
@@ -1522,8 +1598,7 @@ const locations = {
   pixelmorph:{ title:'PixelMorph Helix', credit:'Black Unicorn Audio', asset:'sonic-deck-mobile-assets/2884f8c9f6fe12808047.webp', heading:0 },
   depot:{ title:'Old Depot', credit:'Sergej Majboroda', url:'https://polyhaven.com/a/old_depot', asset:'sonic-deck-mobile-assets/8f6923f7c6d55d3b50c9.webp', heading:-.14 },
   berlin:{ title:'Teufelsberg Inner', credit:'Greg Zaal', url:'https://polyhaven.com/a/teufelsberg_inner', asset:'sonic-deck-mobile-assets/4fbc7c990f262b5a17b6.webp', heading:.36 },
-  forest:{ title:'Schachen Forest', credit:'Adrian Kubasa', url:'https://polyhaven.com/a/schachen_forest', asset:'sonic-deck-mobile-assets/a8211ebb89fb79be7bd3.webp', heading:0 },
-  theater:{ title:'Theater 01', credit:'Oliksiy Yakovlyev', url:'https://polyhaven.com/a/theater_01', asset:'sonic-deck-mobile-assets/ba6a1a17fcfa4c79a3f1.webp', heading:0 }
+  forest:{ title:'Schachen Forest', credit:'Adrian Kubasa', url:'https://polyhaven.com/a/schachen_forest', asset:'sonic-deck-mobile-assets/a8211ebb89fb79be7bd3.webp', heading:0 }
 };
 let panoramaImage, panoramaRender, locationLoad=0;
 
@@ -1660,8 +1735,10 @@ function chooseLocation() {
   };
   image.onerror=()=>{
     if(generation!==locationLoad) return;
-    scenePicker.value='studio';
-    chooseLocation();
+    if (scenePicker.value !== 'pixelmorph') {
+      scenePicker.value='pixelmorph';
+      chooseLocation();
+    } else queueStudio();
   };
   image.src=location.asset;
   queueStudio();
@@ -1841,7 +1918,6 @@ function setRoom(target) {
   const room=roomTarget>.14;
   stage.dataset.view=room ? 'room' : 'table';
   updateControls();
-  $('studio-view').disabled=roomTarget===1;
   queueStudio();
 }
 
@@ -1854,7 +1930,7 @@ function centerCamera() {
 shufflePile(); updateStack(); measureDeck();
 if (studioPaint) {
   buildStudio();
-  scenePicker.onchange=()=>{ chooseLocation(); $('extras').open=false; };
+  scenePicker.onchange=()=>{ chooseLocation(); $('extras').open=false; setRoom(1); };
   chooseLocation();
   new ResizeObserver(()=>{
     const scale=Math.min(devicePixelRatio||1,1.4);
@@ -1862,7 +1938,6 @@ if (studioPaint) {
     studioCanvas.height=Math.max(1,Math.round(stage.clientHeight*scale));
     queueStudio();
   }).observe(stage);
-  $('studio-view').onclick=()=>{ $('extras').open=false; setRoom(1); };
   projectedTable.addEventListener('click',event=>{
     if(event.target.closest('button:not(:disabled)') && (roomTarget || roomAmount || yaw || pitch)) centerCamera();
   },true);
@@ -1898,7 +1973,6 @@ if (studioPaint) {
     queueStudio();
   });
 } else {
-  $('studio-view').hidden=true;
   $('location-picker').hidden=true;
 }
 
@@ -3039,13 +3113,12 @@ function displayPanel(mode, visible) {
   panel.hidden=!visible;
   stage.dataset.guidanceOpen=String(visible && mode==='guidance');
   $('reading-caption').textContent=
-    stage.dataset.mode==='solitaire' ? 'Klondike' : mode==='help' ? 'Three-card spread' : 'What If · Guidance';
+    mode==='help' ? 'What If · Deck guide' : stage.dataset.mode==='solitaire' ? 'Klondike' : 'What If · Guidance';
   $('spread-help').hidden=mode!=='guidance' || stage.dataset.mode==='solitaire';
 
-  $('show-guidance').setAttribute('aria-pressed',String(visible && (mode==='help' || stage.dataset.mode==='solitaire')));
+  $('show-guidance').setAttribute('aria-pressed',String(visible && mode==='help'));
 
   if (!visible) return;
-  $('spread-guide').open=mode==='help';
   const scroll=panel.querySelector('.overlay-body');
   if(scroll) scroll.scrollTop=0;
   if(mode==='guidance') requestAnimationFrame(fitGuidance);
@@ -3087,6 +3160,7 @@ function closeViewOverlay() {
   view.hidden=true;
   delete stage.dataset.overlay;
   projectedTable.inert=false;
+  if(view===$('gallery-dialog') && !$('gallery-detail').hidden) closeGalleryArtwork();
   if(view===$('gameDialog')){
 
     closeMazeMap();
@@ -3096,7 +3170,7 @@ function closeViewOverlay() {
   lastOverlayFocus?.focus({preventScroll:true});
 }
 
-$('show-guidance').onclick=()=>togglePanel(stage.dataset.mode==='solitaire' ? 'guidance' : 'help');
+$('show-guidance').onclick=()=>togglePanel('help');
 $('spread-help').onclick=()=>displayPanel('help',true);
 
 $('close-info').onclick=()=>{
@@ -3109,12 +3183,119 @@ $('close-game').onclick=closeViewOverlay;
 stage.addEventListener('keydown',event=>{
   if(event.key==='Escape' && activeView){
     event.stopPropagation();
-    closeViewOverlay();
+    if(activeView===$('gallery-dialog') && !$('gallery-detail').hidden) closeGalleryArtwork();
+    else closeViewOverlay();
   }
 },true);
 
 $('stage').addEventListener('click',e=>{
   if(e.target===studioCanvas && stage.dataset.view==='room' && e.detail===2)centerCamera();
+});
+
+const gallery = $('gallery-dialog');
+const galleryRoom = $('gallery-room');
+const galleryCube = $('gallery-cube');
+const galleryWalls = Array.from(galleryCube.querySelectorAll('.gallery-wall'));
+const galleryDetail = $('gallery-detail');
+const galleryImage = $('gallery-image');
+const galleryZoomFrame = $('gallery-zoom-frame');
+let galleryAngle = 0;
+let galleryWallIndex = 0;
+let galleryPointer = null;
+let galleryArtwork = null;
+let galleryZoom = 1;
+
+function turnGallery(angle) {
+  galleryAngle = angle;
+  galleryCube.style.setProperty('--gallery-angle', angle + 'deg');
+  const index = ((-Math.round(angle / 90) % 4) + 4) % 4;
+  if (index !== galleryWallIndex) {
+    galleryWallIndex = index;
+    galleryWalls.forEach((wall, wallIndex) => { wall.inert = wallIndex !== index; });
+  }
+}
+
+function openGallery() {
+  $('extras').open = false;
+  $('extras').querySelector('summary').focus({preventScroll:true});
+  showViewOverlay(gallery);
+}
+
+function sizeGalleryArtwork(reset) {
+  if (!galleryArtwork || galleryDetail.hidden) return;
+  const ratio = Number(galleryArtwork.dataset.ratio);
+  const fittingWidth = Math.min(galleryZoomFrame.clientWidth - 16, (galleryZoomFrame.clientHeight - 16) * ratio);
+  galleryImage.style.width = Math.max(1, fittingWidth * galleryZoom) + 'px';
+  $('gallery-zoom-out').disabled = galleryZoom <= 1;
+  $('gallery-zoom-in').disabled = galleryZoom >= 3;
+  $('gallery-zoom-level').textContent = Math.round(galleryZoom * 100) + '%';
+  if (reset) galleryZoomFrame.scrollTo(0, 0);
+}
+
+function openGalleryArtwork(button) {
+  galleryArtwork = button;
+  galleryZoom = 1;
+  galleryImage.src = button.querySelector('img').src;
+  galleryImage.alt = button.dataset.title + ' by Wilf Frost';
+  $('gallery-detail-title').textContent = button.dataset.title;
+  $('gallery-art-source').href = button.dataset.source;
+  galleryDetail.hidden = false;
+  $('gallery-tour').inert = true;
+  sizeGalleryArtwork(true);
+  $('gallery-detail-back').focus({preventScroll:true});
+}
+
+function closeGalleryArtwork() {
+  galleryDetail.hidden = true;
+  $('gallery-tour').inert = false;
+  galleryArtwork?.focus({preventScroll:true});
+}
+
+$('studio-view').onclick = openGallery;
+$('gallery-close').onclick = closeViewOverlay;
+$('gallery-left').onclick = () => turnGallery(Math.round(galleryAngle / 90) * 90 + 90);
+$('gallery-right').onclick = () => turnGallery(Math.round(galleryAngle / 90) * 90 - 90);
+$('gallery-detail-back').onclick = closeGalleryArtwork;
+$('gallery-zoom-in').onclick = () => { galleryZoom = Math.min(3, galleryZoom + .5); sizeGalleryArtwork(false); };
+$('gallery-zoom-out').onclick = () => { galleryZoom = Math.max(1, galleryZoom - .5); sizeGalleryArtwork(false); };
+new ResizeObserver(() => sizeGalleryArtwork(false)).observe(galleryZoomFrame);
+galleryRoom.addEventListener('keydown', event => {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  event.preventDefault();
+  (event.key === 'ArrowLeft' ? $('gallery-left') : $('gallery-right')).click();
+});
+galleryRoom.addEventListener('pointerdown', event => {
+  if (!event.isPrimary || event.button !== 0) return;
+  galleryPointer = {id:event.pointerId, x:event.clientX, angle:galleryAngle, moved:false};
+});
+galleryRoom.addEventListener('pointermove', event => {
+  if (!galleryPointer || event.pointerId !== galleryPointer.id) return;
+  const distance = event.clientX - galleryPointer.x;
+  if (!galleryPointer.moved && Math.abs(distance) < 8) return;
+  if (!galleryPointer.moved) {
+    galleryPointer.moved = true;
+    galleryRoom.dataset.dragging = '';
+    galleryRoom.setPointerCapture(event.pointerId);
+  }
+  turnGallery(galleryPointer.angle + distance * 190 / Math.max(galleryRoom.clientWidth, 240));
+});
+function endGalleryDrag(event) {
+  if (!galleryPointer || event.pointerId !== galleryPointer.id) return;
+  if (galleryPointer.moved) {
+    delete galleryRoom.dataset.dragging;
+    turnGallery(Math.round(galleryAngle / 90) * 90);
+  }
+  galleryPointer = null;
+}
+galleryRoom.addEventListener('pointerup', endGalleryDrag);
+galleryRoom.addEventListener('pointercancel', endGalleryDrag);
+galleryRoom.addEventListener('lostpointercapture', endGalleryDrag);
+galleryRoom.addEventListener('pointerleave', event => {
+  if (galleryPointer && !galleryPointer.moved) endGalleryDrag(event);
+});
+galleryRoom.addEventListener('click', event => {
+  const button = event.target.closest('.gallery-piece');
+  if (button) openGalleryArtwork(button);
 });
 </script>
 </html>
