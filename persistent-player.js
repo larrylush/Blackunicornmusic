@@ -58,26 +58,26 @@ extras.innerHTML=`
 $('bu-player-controls').prepend(extras);
 const radioCSS=document.createElement('style');
 radioCSS.textContent=`
-#bu-radio-actions{display:none}
-#bu-global-player.bu-on-air #bu-radio-actions{display:contents}
-#bu-global-player.bu-on-air #bu-player-controls{padding:10px 6px!important;gap:6px!important}
+#bu-radio-actions{display:contents}
+#bu-global-player:not(.bu-on-air) #bu-popout{display:none!important}
+#bu-global-player #bu-player-controls{padding:10px 6px!important;gap:6px!important}
 #bu-radio-brand{display:flex;align-items:center;gap:6px;color:white!important;text-decoration:none!important;margin-right:8px;font:900 11px/.94 Arial,sans-serif;letter-spacing:-.4px;text-align:left}
 #bu-radio-brand i{font-style:normal;font-weight:400;letter-spacing:1.6px}
 #bu-radio-brand img{display:block;width:34px!important;height:34px!important;object-fit:contain}
 #bu-radio-actions button{cursor:pointer;color:#eee;background:#191919;border-radius:5px;border:1px solid #666;padding:5px 12px;font:inherit}
-#bu-global-player.bu-on-air #bu-player-controls button:hover{border-color:#e8bb77!important;color:#e8bb77!important}
-html[data-bu-radio] #bu-global-player.bu-on-air #bu-player-controls{padding:8px 6px!important}
+#bu-global-player #bu-player-controls button:hover{border-color:#e8bb77!important;color:#e8bb77!important}
+html[data-bu-radio] #bu-global-player #bu-player-controls{padding:8px 6px!important}
 #bu-radio-dialog{box-sizing:border-box;width:min(400px,94vw);padding:14px 16px;color:#eee;background:#202020;border:1px solid #555;border-radius:10px;font:14px system-ui}
 #bu-radio-dialog::backdrop{background:#0009}
 #bu-radio-dialog textarea{display:block;width:100%;margin:10px 0;box-sizing:border-box;padding:8px;background:#111;color:#fff;resize:none;font:12px monospace;border:1px solid #666}
 #bu-radio-dialog button{font:inherit;padding:5px 10px;cursor:pointer;border:none;border-radius:4px;background:#e8bb77;color:#111}
 #bu-radio-dialog button:last-child{float:right;background:#444;color:white}
 @media(max-width:680px){
- #bu-global-player.bu-on-air #bu-radio-brand{width:100%;justify-content:center;margin:0}
- #bu-global-player.bu-on-air #bu-player-controls{gap:4px!important}
- #bu-global-player.bu-on-air #bu-player-controls button{font-size:12px!important;padding:5px 6px!important}
+ #bu-global-player #bu-radio-brand{width:100%;justify-content:center;margin:0}
+ #bu-global-player #bu-player-controls{gap:4px!important}
+ #bu-global-player #bu-player-controls button{font-size:12px!important;padding:5px 6px!important}
 }
-@media(max-width:390px){#bu-global-player.bu-on-air #bu-player-controls button{padding:5px 4px!important;font-size:11px!important}}
+@media(max-width:390px){#bu-global-player #bu-player-controls button{padding:5px 4px!important;font-size:11px!important}}
 `;
 document.head.append(radioCSS);
 const dialog=document.createElement('dialog');
@@ -102,14 +102,26 @@ function radioLink(){
  return link;
 }
 $('bu-share').onclick=async()=>{
- const url=radioLink().href;
+ const url=isRadio()?radioLink().href:current.url;
+ const name=isRadio()?'Black Unicorn Music Radio':'Black Unicorn Music';
+ const caption=isRadio()?radioEl('title').textContent:[current.artist,current.title].filter(Boolean).join(' — ');
  if(navigator.share){
-   try{await navigator.share({title:'Black Unicorn Music Radio',text:radioEl('title').textContent,url});return}
+   try{await navigator.share({title:name,text:caption,url});return}
    catch(e){if(e.name==='AbortError')return}
  }
- offer('Share Black Unicorn Music Radio',url);
+ offer(isRadio()?'Share Black Unicorn Music Radio':'Share '+caption,url);
 };
 $('bu-embed').onclick=()=>{
+ if(!isRadio()){
+   const source=$('bu-frame').querySelector('iframe');
+   const embed=document.createElement('iframe');
+   embed.title=['Black Unicorn Music',current.artist,current.title].filter(Boolean).join(' — ');
+   embed.src=source.src.replace('/autoplay=true/','/');
+   embed.width='100%';embed.height=expanded?'350':'120';
+   embed.style.cssText='border:0;max-width:700px';
+   offer('Embed '+current.title,embed.outerHTML);
+   return;
+ }
  const link=radioLink();link.searchParams.set('embed','1');
  const src=link.href.replaceAll('&','&amp;');
  offer('Embed Black Unicorn Music Radio',`<iframe title="Black Unicorn Music Radio" src="${src}" width="100%" height="220" style="border:0;max-width:700px" allow="autoplay; clipboard-write; web-share"></iframe>`);
