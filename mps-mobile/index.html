@@ -747,6 +747,11 @@ button{touch-action:manipulation}
 #gameCanvas{width:100%;height:100%;max-width:100%;margin:0;box-sizing:border-box}
 #gameTools{width:100%;justify-content:center;flex-wrap:wrap;margin:0}
 #gameTools button{min-width:32px;min-height:32px}
+#gameDialog{grid-template-rows:auto auto auto minmax(0,1fr) auto;min-height:0;padding-bottom:env(safe-area-inset-bottom,0px)}
+#gameViewport{min-height:0;overflow:hidden}
+#gameTools{position:relative;z-index:5;align-self:end;padding:4px 6px;flex-shrink:0}
+#gameCanvas{touch-action:none}
+
 @media(max-width:620px){.view-overlay:not(#gameDialog){max-height:90vh;overflow:auto}}
 </style>
 <script type="text/plain" id="space-grotesk-license">
@@ -1974,6 +1979,24 @@ function pressGameKey(key){
   gameKeys.add(key);
 }
 function clearGameInput(){gameKeys.clear();pendingMazeKey='';}
+
+let mazeTouch=null;
+canvas.addEventListener('pointerdown',e=>{
+  if(gameType!=='maze'||e.pointerType==='mouse')return;
+  mazeTouch={id:e.pointerId,x:e.clientX,y:e.clientY};
+  canvas.setPointerCapture(e.pointerId);
+  e.preventDefault();
+});
+canvas.addEventListener('pointerup',e=>{
+  if(!mazeTouch||mazeTouch.id!==e.pointerId)return;
+  const dx=e.clientX-mazeTouch.x,dy=e.clientY-mazeTouch.y;
+  mazeTouch=null;
+  if(gameType!=='maze')return;
+  pendingMazeKey=Math.max(Math.abs(dx),Math.abs(dy))<24?' ':
+    Math.abs(dx)>Math.abs(dy)?(dx>0?'ArrowRight':'ArrowLeft'):(dy>0?'ArrowDown':'ArrowUp');
+  e.preventDefault();
+});
+canvas.addEventListener('pointercancel',()=>{mazeTouch=null;});
 const moves = ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '];
 const cyan = '#77ffdc', pink = '#ff74c8', amber = '#ffe382';
 let game, gameType, gameFrame, lastTick, result;
