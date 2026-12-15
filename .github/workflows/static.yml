@@ -1,10 +1,10 @@
-# Simple workflow for deploying static content to GitHub Pages
+# The website lives on nov26. Only the player library comes from main.
 name: Deploy static content to Pages
 
 on:
-  # Runs on pushes targeting the default branch
   push:
     branches: ["main"]
+    paths: ["arcade-music/**", ".github/workflows/static.yml"]
 
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
@@ -29,15 +29,30 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Check out the production website
         uses: actions/checkout@v4
+        with:
+          ref: nov26
+          path: site
+          persist-credentials: false
+      - name: Check out the music library
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: library
+          sparse-checkout: arcade-music
+          persist-credentials: false
+      - name: Add only the player library
+        run: |
+          test -s site/index.html
+          test -s library/arcade-music/games.json
+          rsync -a --delete library/arcade-music/ site/arcade-music/
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          # Upload entire repository
-          path: '.'
+          path: site
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
