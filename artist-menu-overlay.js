@@ -47,3 +47,28 @@ dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoun
 dialog.addEventListener('close',()=>{if(!panel.hidden)summary.focus()});
 new MutationObserver(()=>{if(panel.hidden&&dialog.open)dialog.close()}).observe(panel,{attributes:true,attributeFilter:['hidden']});
 })();
+
+// Keep catalogue navigation separate from the persistent radio transport.
+(()=>{
+ const catalogue=document.querySelector('#bu-panel a[href="catalogue.html"]');
+ if(!catalogue)return;
+ catalogue.textContent='Full catalogue';
+ const link=document.createElement('a');
+ link.href='#bu-radio';link.textContent='Radio';
+ catalogue.after(link);
+ function install(){
+   if(window.BUPlayer?.openRadio)return;
+   const script=document.createElement('script');
+   script.src='persistent-player.js?v=51';
+   script.onload=()=>window.BUPlayer?.loadRadio();
+   document.head.append(script);
+ }
+ if(!document.querySelector('script[src*="persistent-player.js"]'))install();
+ const prepare=()=>{if(!window.BUPlayer?.isPlaying())window.BUPlayer?.loadRadio()};
+ document.getElementById('bu-toggle')?.addEventListener('click',prepare);
+ link.onclick=e=>{
+   e.preventDefault();
+   if(window.BUPlayer?.openRadio)window.BUPlayer.openRadio();
+   else link.textContent='Radio · try again';
+ };
+})();
