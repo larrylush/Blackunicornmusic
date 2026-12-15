@@ -68,6 +68,9 @@ radioCSS.textContent=`
 #bu-global-player #bu-player-controls button:hover{border-color:#e8bb77!important;color:#e8bb77!important}
 html[data-bu-radio] #bu-global-player #bu-player-controls{padding:8px 6px!important}
 #bu-radio-dialog{box-sizing:border-box;width:min(400px,94vw);padding:14px 16px;color:#eee;background:#202020;border:1px solid #555;border-radius:10px;font:14px system-ui}
+#bu-social:not(:empty){display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:12px}
+#bu-social a{padding:9px 3px;text-align:center;border:1px solid #806944;border-radius:5px;color:#edc58b;background:#141414;font:600 14px system-ui;text-decoration:none}
+#bu-social a:hover,#bu-social a:focus-visible{background:#e8bb77;color:#111}
 #bu-radio-dialog::backdrop{background:#0009}
 #bu-radio-dialog textarea{display:block;width:100%;margin:10px 0;box-sizing:border-box;padding:8px;background:#111;color:#fff;resize:none;font:12px monospace;border:1px solid #666}
 #bu-radio-dialog button{font:inherit;padding:5px 10px;cursor:pointer;border:none;border-radius:4px;background:#e8bb77;color:#111}
@@ -83,7 +86,7 @@ document.head.append(radioCSS);
 const dialog=document.createElement('dialog');
 dialog.id='bu-radio-dialog';
 dialog.setAttribute('aria-labelledby','bu-share-heading');
-dialog.innerHTML='<strong id="bu-share-heading"></strong><textarea readonly rows="3" aria-label="Share link or embed code"></textarea><button>Copy</button><button>Close</button>';
+dialog.innerHTML='<strong id="bu-share-heading"></strong><div id="bu-social"></div><textarea readonly rows="3" aria-label="Share link or embed code"></textarea><button>Copy</button><button>Close</button>';
 document.body.append(dialog);
 const code=dialog.querySelector('textarea'),copy=dialog.querySelector('button');
 dialog.lastElementChild.onclick=()=>dialog.close();
@@ -92,24 +95,37 @@ copy.onclick=async()=>{
  try{await navigator.clipboard.writeText(code.value);copy.textContent='Copied'}
  catch{copy.textContent='Select and copy';code.focus();code.select()}
 };
-function offer(label,text){
+function offer(label,text,links=[]){
+ const menu=dialog.querySelector('#bu-social');
+ menu.replaceChildren();
+ for(const [title,href] of links){
+   const a=document.createElement('a');
+   a.textContent=title;a.href=href;a.target='_blank';a.rel='noopener noreferrer';
+   menu.append(a);
+ }
  dialog.firstElementChild.textContent=label;
- code.value=text;copy.textContent='Copy';dialog.showModal();code.select();
+ code.value=text;copy.textContent=links.length?'Copy Link':'Copy';
+ dialog.showModal();
+ if(links.length)menu.firstChild.focus();else code.select();
 }
 function radioLink(){
  const link=new URL('radio.html',root);
  if(playlist[radioIndex])link.searchParams.set('track',playlist[radioIndex]);
  return link;
 }
-$('bu-share').onclick=async()=>{
+$('bu-share').onclick=()=>{
  const url=isRadio()?radioLink().href:current.url;
  const name=isRadio()?'Black Unicorn Music Radio':'Black Unicorn Music';
  const caption=isRadio()?radioEl('title').textContent:[current.artist,current.title].filter(Boolean).join(' — ');
- if(navigator.share){
-   try{await navigator.share({title:name,text:caption,url});return}
-   catch(e){if(e.name==='AbortError')return}
- }
- offer(isRadio()?'Share Black Unicorn Music Radio':'Share '+caption,url);
+ const link=encodeURIComponent(url);
+ const title=encodeURIComponent(caption+' · '+name);
+ const post=title+'%20'+link;
+ offer(isRadio()?'Share Black Unicorn Music Radio':'Share '+caption,url,[
+   ['Facebook','https://www.facebook.com/sharer/sharer.php?u='+link],
+   ['X','https://twitter.com/intent/tweet?text='+title+'&url='+link],
+   ['WhatsApp','https://wa.me/?text='+post],
+   ['Bluesky','https://bsky.app/intent/compose?text='+post]
+ ]);
 };
 $('bu-embed').onclick=()=>{
  if(!isRadio()){
