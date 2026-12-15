@@ -164,7 +164,8 @@ function loadRadio(){
  if(playlist.length)return Promise.resolve();
  loading=(async()=>{
    let names=[];
-   try{
+   try{const response=await fetch(new URL('tracks.json',musicRoot),{cache:'no-store'});if(response.ok){const data=await response.json();if(Array.isArray(data))names=data;}}catch{}
+   if(!names.length)try{
      const response=await fetch('https://api.github.com/repos/larrylush/Blackunicornmusic/contents/arcade-music?ref=nov26',{cache:'no-store'});
      if(response.ok)names=(await response.json()).filter(f=>f.type==='file').map(f=>f.name);
    }catch{}
