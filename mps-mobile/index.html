@@ -734,7 +734,17 @@ header img[role=link]:is(:focus-visible,:hover){filter:drop-shadow(0 0 5px #80f3
 .plugin-toolbar :is(#sfx,#music,#showPlayer){height:30px}
 .plugin-toolbar :is(#sfx,#music)[aria-pressed=false]{text-decoration:line-through;color:#f69aa9}
 body.soloMusic main{grid-template-rows:auto auto minmax(0,1fr) auto}
-</style><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#111522"><style>html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%}#fx-panel{display:none!important}
+</style><div id="mps-splash" role="status" aria-label="Loading Modern Producer Strategies"><span style="font-size:32px">△ Quietman</span><progress max="100" aria-label="Loading progress"></progress><footer>Loading Wilfisms artwork…</footer></div><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#111522"><style>html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%}#fx-panel{display:none!important}
+@media(orientation:landscape){
+#stage[data-mode=solitaire]{overflow-y:auto!important}
+#stage[data-mode=solitaire] #projected-table{overflow:visible}
+#stage[data-mode=solitaire] #solitaire-board{max-width:none;box-sizing:border-box}
+}
+#mps-splash{position:fixed;inset:0;z-index:2147483647;background:#10131e;color:#d4c3e8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;transition:opacity .45s ease;font:14px system-ui,sans-serif}
+#mps-splash img{width:min(36vw,180px);height:auto;object-fit:contain}
+#mps-splash progress{width:min(65vw,320px);height:5px;accent-color:#a66cdb}
+#mps-splash footer{position:absolute;bottom:calc(24px + env(safe-area-inset-bottom,0px));font-size:12px;letter-spacing:.08em}
+
 #solitaire-board .kl-card{container-type:inline-size;padding:0;line-height:1;-webkit-text-size-adjust:none;text-size-adjust:none}
 #solitaire-board .kl-corner,#solitaire-board .kl-column>.kl-face:not(:last-child) .kl-corner:not(.kl-bottom){font-size:19cqw!important;line-height:1;letter-spacing:-.04em}
 #solitaire-board .kl-pip{font-size:42cqw!important;line-height:1}
@@ -3088,13 +3098,13 @@ function emptySlot(text,label,ref,key) {
 function fanColumns(){
   const h=stage.clientHeight, board=solitaireBoard;
   if(!h||!board.offsetWidth||!board.children.length)return;
-  board.style.width=Math.floor(Math.min(stage.clientWidth*.95,h*1.48,690))+'px';
+  board.style.width=Math.floor(Math.min(stage.clientWidth*.97, matchMedia('(orientation: landscape)').matches ? stage.clientWidth : Math.min(h*1.48,690)))+'px';
   const lower=board.lastElementChild;
-  const room=Math.floor(h*.96-lower.offsetTop-8);
+  const room=Math.max(Math.floor(h*.96-lower.offsetTop-8), Math.ceil(lower.clientWidth/7*10/7)+100);
   for(const column of lower.children){
     column.style.height=room+'px';
     const cards=Array.from(column.children);
-    const available=Math.max(0,room-cards[0].offsetHeight);
+    if(!cards.length)continue; const available=Math.max(0,room-cards[0].offsetHeight);
     const under=cards.slice(0,-1);
     const backs=under.filter(c=>c.classList.contains('kl-back')).length;
     const faces=under.length-backs;
@@ -3354,5 +3364,15 @@ fxPanel.onclick=()=>{
   setPanel(open);
   window.__JUCE__?.backend?.emitEvent('fxPanel',open);
 };
+</script>
+
+<script>
+(()=>{const s=document.getElementById('mps-splash');if(!s)return;
+const p=s.querySelector('progress');
+function finish(){p.value=100;requestAnimationFrame(()=>{s.style.opacity='0';setTimeout(()=>s.remove(),450);});}
+async function ready(){p.value=65;const imgs=[...document.images].filter(i=>!s.contains(i)&&i.loading!=='lazy');let n=0;
+await Promise.race([Promise.allSettled(imgs.map(async i=>{try{if(i.decode)await i.decode();}finally{p.value=65+30*(++n/Math.max(1,imgs.length));}})),new Promise(r=>setTimeout(r,5000))]);finish();}
+if(document.readyState==='complete')ready();else window.addEventListener('load',ready,{once:true});
+})();
 </script>
 </html>
