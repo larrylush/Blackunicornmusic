@@ -734,7 +734,12 @@ header img[role=link]:is(:focus-visible,:hover){filter:drop-shadow(0 0 5px #80f3
 .plugin-toolbar :is(#sfx,#music,#showPlayer){height:30px}
 .plugin-toolbar :is(#sfx,#music)[aria-pressed=false]{text-decoration:line-through;color:#f69aa9}
 body.soloMusic main{grid-template-rows:auto auto minmax(0,1fr) auto}
-</style><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#111522"><style>#fx-panel{display:none!important}
+</style><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#111522"><style>html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%}#fx-panel{display:none!important}
+#solitaire-board .kl-card{container-type:inline-size;padding:0;line-height:1;-webkit-text-size-adjust:none;text-size-adjust:none}
+#solitaire-board .kl-corner,#solitaire-board .kl-column>.kl-face:not(:last-child) .kl-corner:not(.kl-bottom){font-size:19cqw!important;line-height:1;letter-spacing:-.04em}
+#solitaire-board .kl-pip{font-size:42cqw!important;line-height:1}
+#solitaire-board .kl-monogram{font-size:22cqw!important;line-height:1}
+
 button{touch-action:manipulation}
 #gameDialog{grid-template-columns:minmax(0,1fr);width:100%;max-width:100%;box-sizing:border-box}
 #gameDialog>*{min-width:0;max-width:100%;box-sizing:border-box}
