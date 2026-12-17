@@ -72,3 +72,6 @@ new MutationObserver(()=>{if(panel.hidden&&dialog.open)dialog.close()}).observe(
    else link.textContent='Radio · try again';
  };
 })();
+
+// Add the commercial product to existing Explore menus without changing page layouts.
+(()=>{const panel=document.getElementById('bu-panel');if(!panel||panel.querySelector('a[href="modern-producer-strategies.html"]'))return;const anchor=panel.querySelector('a[href="pixelmorph-v2.html"]')||panel.querySelector('a[href="BlackUnicornAudio.html"]');if(!anchor)return;const link=document.createElement('a');link.href='modern-producer-strategies.html';link.textContent='Modern Producer Strategies';anchor.after(link);})();
