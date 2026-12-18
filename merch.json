@@ -160,5 +160,21 @@
     "description": "Original artwork by Wilf Frost. Oil on canvas board, 60 × 80 cm.",
     "price": "£160",
     "seller": "Wilfisms"
+  },
+  {
+    "title": "The Black Unicorn Christmas Special Bundle from Black Unicorn Recordings",
+    "category": "Bundles",
+    "img": "https://f4.bcbits.com/img/0049282029_36.jpg",
+    "url": "https://larrylush.bandcamp.com/merch/the-black-unicorn-christmas-special-bundle",
+    "description": "The Black Unicorn Christmas Special Bundle from Black Unicorn Recordings",
+    "price": null
+  },
+  {
+    "title": "The Black Unicorn Christmas Special Bundle from Quietman",
+    "category": "Bundles",
+    "img": "https://f4.bcbits.com/img/0049281736_36.jpg",
+    "url": "https://quietmanmusic.bandcamp.com/merch/the-black-unicorn-christmas-special-bundle",
+    "description": "The Black Unicorn Christmas Special Bundle from Quietman",
+    "price": null
   }
 ]

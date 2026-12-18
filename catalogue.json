@@ -1262,28 +1262,217 @@
       "electronica"
     ],
     "kind": "album",
-    "img": "https://f4.bcbits.com/img/a4236162145_10.jpg",
+    "img": "https://f4.bcbits.com/img/a4236162145_5.jpg",
     "thumb": "https://f4.bcbits.com/img/a4236162145_2.jpg",
     "url": "https://newlondonschoolofelectronics.bandcamp.com/album/the-deepest-cut-21st-anniversary-producer-edition-new-london-school-of-electronics",
-    "embed": null,
+    "embed": 1497701207,
     "description": "21st Anniversary Producer Edition.",
     "release_date": "02 Nov 2025 00:00:00 GMT",
-    "metadata_checked": false
+    "metadata_checked": true
   },
   {
     "title": "Shhhh",
     "artist": "Quietman",
     "genre": "Trance",
-    "tags": [
-      "trance",
-      "ambient"
-    ],
+    "tags": [],
     "kind": "album",
-    "img": "https://f4.bcbits.com/img/a1017883510_10.jpg",
+    "img": "https://f4.bcbits.com/img/a1017883510_5.jpg",
     "url": "https://platipusmusic.bandcamp.com/album/shhhh",
-    "embed": null,
+    "embed": 2515553539,
     "description": "The original Quietman album, available through Platipus Music under licence. This edition contains 18 tracks.",
     "release_date": "08 Jun 2022 00:00:00 GMT",
-    "metadata_checked": false
+    "metadata_checked": true
+  },
+  {
+    "title": "Air Check",
+    "artist": "New London School of Electronics",
+    "genre": "Ambient",
+    "kind": "track",
+    "img": "https://f4.bcbits.com/img/a4236162145_5.jpg",
+    "url": "https://newlondonschoolofelectronics.bandcamp.com/track/air-check",
+    "embed": 774530588,
+    "description": "",
+    "tags": [
+      "ambient",
+      "electronica"
+    ],
+    "release_date": "02 Nov 2025 00:00:00 GMT",
+    "metadata_checked": true
+  },
+  {
+    "title": "Dream To Dawn",
+    "artist": "New London School of Electronics",
+    "genre": "Ambient",
+    "kind": "track",
+    "img": "https://f4.bcbits.com/img/a4236162145_5.jpg",
+    "url": "https://newlondonschoolofelectronics.bandcamp.com/track/dream-to-dawn",
+    "embed": 2546658386,
+    "description": "",
+    "tags": [
+      "ambient",
+      "electronica"
+    ],
+    "release_date": "02 Nov 2025 00:00:00 GMT",
+    "metadata_checked": true
+  },
+  {
+    "title": "Georgia",
+    "artist": "New London School of Electronics",
+    "genre": "Ambient",
+    "kind": "track",
+    "img": "https://f4.bcbits.com/img/a4236162145_5.jpg",
+    "url": "https://newlondonschoolofelectronics.bandcamp.com/track/georgia",
+    "embed": 3781388403,
+    "description": "",
+    "tags": [
+      "ambient",
+      "electronica"
+    ],
+    "release_date": "02 Nov 2025 00:00:00 GMT",
+    "metadata_checked": true
+  },
+  {
+    "title": "Mandella With The Golden Hair",
+    "artist": "New London School of Electronics",
+    "genre": "Ambient",
+    "kind": "track",
+    "img": "https://f4.bcbits.com/img/a4236162145_5.jpg",
+    "url": "https://newlondonschoolofelectronics.bandcamp.com/track/mandella-with-the-golden-hair",
+    "embed": 1967755668,
+    "description": "",
+    "tags": [
+      "ambient",
+      "electronica"
+    ],
+    "release_date": "02 Nov 2025 00:00:00 GMT",
+    "metadata_checked": true
+  },
+  {
+    "title": "Mistersorphine",
+    "artist": "New London School of Electronics",
+    "genre": "Ambient",
+    "kind": "track",
+    "img": "https://f4.bcbits.com/img/a4236162145_5.jpg",
+    "url": "https://newlondonschoolofelectronics.bandcamp.com/track/mistersorphine",
+    "embed": 612172356,
+    "description": "",
+    "tags": [
+      "ambient",
+      "electronica"
+    ],
+    "release_date": "02 Nov 2025 00:00:00 GMT",
+    "metadata_checked": true
+  },
+  {
+    "title": "Off",
+    "artist": "New London School of Electronics",
+    "genre": "Ambient",
+    "kind": "track",
+    "img": "https://f4.bcbits.com/img/a4236162145_5.jpg",
+    "url": "https://newlondonschoolofelectronics.bandcamp.com/track/off",
+    "embed": 2515895896,
+    "description": "",
+    "tags": [
+      "ambient",
+      "electronica"
+    ],
+    "release_date": "02 Nov 2025 00:00:00 GMT",
+    "metadata_checked": true
+  },
+  {
+    "title": "The Deepest Cut",
+    "artist": "New London School of Electronics",
+    "genre": "Ambient",
+    "kind": "track",
+    "img": "https://f4.bcbits.com/img/a4236162145_5.jpg",
+    "url": "https://newlondonschoolofelectronics.bandcamp.com/track/the-deepest-cut",
+    "embed": 3666929184,
+    "description": "",
+    "tags": [
+      "ambient",
+      "electronica"
+    ],
+    "release_date": "02 Nov 2025 00:00:00 GMT",
+    "metadata_checked": true
+  },
+  {
+    "title": "The Frenchman Remastered [BONUS]",
+    "artist": "New London School of Electronics",
+    "genre": "Ambient",
+    "kind": "track",
+    "img": "https://f4.bcbits.com/img/a4236162145_5.jpg",
+    "url": "https://newlondonschoolofelectronics.bandcamp.com/track/the-frenchman-remastered-bonus",
+    "embed": 526532292,
+    "description": "",
+    "tags": [
+      "ambient",
+      "electronica"
+    ],
+    "release_date": "02 Nov 2025 00:00:00 GMT",
+    "metadata_checked": true
+  },
+  {
+    "title": "The Queen And The Eclipse",
+    "artist": "New London School of Electronics",
+    "genre": "Ambient",
+    "kind": "track",
+    "img": "https://f4.bcbits.com/img/a4236162145_5.jpg",
+    "url": "https://newlondonschoolofelectronics.bandcamp.com/track/the-queen-and-the-eclipse",
+    "embed": 2301543411,
+    "description": "",
+    "tags": [
+      "ambient",
+      "electronica"
+    ],
+    "release_date": "02 Nov 2025 00:00:00 GMT",
+    "metadata_checked": true
+  },
+  {
+    "title": "Voices of the Rainforest - Blackout Mix (Live at Erotica Paris) Unedited Remaster [BONUS]",
+    "artist": "New London School of Electronics",
+    "genre": "Ambient",
+    "kind": "track",
+    "img": "https://f4.bcbits.com/img/a4236162145_5.jpg",
+    "url": "https://newlondonschoolofelectronics.bandcamp.com/track/voices-of-the-rainforest-blackout-mix-live-at-erotica-paris-unedited-remaster-bonus",
+    "embed": 2286789470,
+    "description": "",
+    "tags": [
+      "ambient",
+      "electronica"
+    ],
+    "release_date": "02 Nov 2025 00:00:00 GMT",
+    "metadata_checked": true
+  },
+  {
+    "title": "Voices of the Rainforest Full Mix (Remastered) [BONUS]",
+    "artist": "New London School of Electronics",
+    "genre": "Ambient",
+    "kind": "track",
+    "img": "https://f4.bcbits.com/img/a4236162145_5.jpg",
+    "url": "https://newlondonschoolofelectronics.bandcamp.com/track/voices-of-the-rainforest-full-mix-remastered-bonus",
+    "embed": 977556380,
+    "description": "",
+    "tags": [
+      "ambient",
+      "electronica"
+    ],
+    "release_date": "02 Nov 2025 00:00:00 GMT",
+    "metadata_checked": true
+  },
+  {
+    "title": "Trancestors",
+    "artist": "Black Unicorn Recordings",
+    "genre": "Unclassified",
+    "kind": "album",
+    "img": "https://f4.bcbits.com/img/a1811352690_5.jpg",
+    "url": "https://quietmanmusic.bandcamp.com/album/trancestors",
+    "embed": 224412714,
+    "description": "",
+    "tags": [
+      "ambient",
+      "experimental"
+    ],
+    "release_date": "18 Oct 2025 00:00:00 GMT",
+    "metadata_checked": true
   }
 ]
