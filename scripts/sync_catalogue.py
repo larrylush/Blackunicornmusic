@@ -158,6 +158,11 @@ if len(unique)!=len(records):
 mp=Path('merch.json')
 merch=json.loads(mp.read_text())
 products={r['url'] if r.get('seller') else canonical(r['url']):r for r in merch}
+# Keep the dedicated Vintage Producer Pack listing; its page offers both sellers.
+legacy_vintage_url='https://larrylush.bandcamp.com/merch/bootleg-producer-vintage-house-sample-pack'
+has_vintage_page='vintage-producer-pack.html' in products
+if has_vintage_page:
+    products.pop(legacy_vintage_url,None)
 wilfisms = [record for record in merch if record.get('seller') == 'Wilfisms']
 try:
     scanned_art = scan_wilfisms(wilfisms)
@@ -192,6 +197,7 @@ for host in hosts:
         print('Merch discovery:',host,len(found))
         for url in sorted(found):
             if time.monotonic()>DEADLINE: break
+            if has_vintage_page and url == legacy_vintage_url: continue
             if url in products and not FULL_REFRESH: continue
             try:
                 q=get(url)

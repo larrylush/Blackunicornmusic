@@ -1,5 +1,15 @@
 [
   {
+    "title": "Vintage Producer Pack — The Archive Edition",
+    "category": "Sample packs",
+    "img": "assets/images/vintage-producer-pack.webp",
+    "url": "vintage-producer-pack.html",
+    "description": "30 years of digging, sampling and production. Over 1,000 files, 1 GB of classic house and disco breaks, loops, hits and one-shots, plus nine multi-zone Logic Sampler instruments.",
+    "price": "€10.99",
+    "seller": "Black Unicorn Audio",
+    "productPage": true
+  },
+  {
     "title": "Quietman [RE]LOVE – Double CD Collector’s Edition",
     "category": "CDs",
     "img": "assets/images/relove20art20vibrant-3000x3000.webp",
@@ -29,14 +39,6 @@
     "img": "https://f4.bcbits.com/img/0047512813_36.jpg",
     "url": "https://larrylush.bandcamp.com/merch/be-bold-be-brave-its-art-fuck-cool-quietman-re-love-teeshirt",
     "description": "Be Bold, Be Brave, Its Art, Fuck Cool. Quietman [RE]LOVE Teeshirt from Black Unicorn Recordings",
-    "price": null
-  },
-  {
-    "title": "Bootleg Producer Vintage House Sample Pack from Black Unicorn Recordings",
-    "category": "Other",
-    "img": "https://f4.bcbits.com/img/0047832106_36.jpg",
-    "url": "https://larrylush.bandcamp.com/merch/bootleg-producer-vintage-house-sample-pack",
-    "description": "Bootleg Producer Vintage House Sample Pack from Black Unicorn Recordings",
     "price": null
   },
   {
