@@ -1,6 +1,12 @@
 name: Catalogue - New and unclassified
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * *'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sync-catalogue.yml'
 
 permissions:
   contents: write
