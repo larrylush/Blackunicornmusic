@@ -3,7 +3,6 @@ if (downloadEndpoint) {
   for (const section of document.querySelectorAll('[data-product]')) {
     const form = document.querySelector('#download-form').content.firstElementChild.cloneNode(true);
     const product = section.dataset.product;
-    if (product === 'ear') form.elements.platform.querySelector('[value=windows]').remove();
     section.querySelector('.delivery').replaceChildren(form);
     form.addEventListener('submit', async event => {
       event.preventDefault();
