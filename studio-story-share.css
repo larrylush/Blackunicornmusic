@@ -60,3 +60,35 @@
 .story-share-status:empty {
   padding: 0;
 }
+
+/* Explicit social sharing on every device; no native OS share sheet. */
+.story-social-dialog {
+  color: #f5f2ed;
+  background: #191919;
+  border: 1px solid #6f5939;
+  border-radius: 12px;
+  width: min(440px, calc(100vw - 32px));
+  max-width: 100%;
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  margin: auto;
+  z-index: 12000;
+  box-shadow: 0 16px 70px #000b;
+  font: 15px/1.45 system-ui, sans-serif;
+  overflow: auto;
+}
+.story-social-dialog:not([open]) { display: none; }
+.story-social-dialog::backdrop { background: #000a; }
+.story-social-panel { padding: 22px; }
+.story-social-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.story-social-head h2 { font: 600 21px/1.2 system-ui, sans-serif; margin: 0; color: #f5f2ed; }
+.story-social-close { display: grid; place-items: center; flex: 0 0 38px; height: 38px; padding: 0; font: 27px/1 system-ui,sans-serif; color: #ddd; background: transparent; border: 1px solid #555; border-radius: 6px; cursor: pointer; }
+.story-social-title { color: #c9ab7c; font: 15px/1.45 system-ui,sans-serif; margin: 10px 0 18px; }
+.story-social-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.story-social-links a, .story-social-links button { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 12px; color: #f5f2ed; font: 500 14px/1.2 system-ui,sans-serif; text-decoration: none; background: #242424; border: 1px solid #46403a; border-radius: 6px; cursor: pointer; text-align: left; }
+.story-social-links a:hover, .story-social-links button:hover, .story-social-close:hover { background: #332c23; border-color: #e8bb77; color: #e8bb77; }
+.story-social-links a:focus-visible, .story-social-links button:focus-visible, .story-social-close:focus-visible { outline: 2px solid #e8bb77; outline-offset: 3px; }
+.share-network-mark { font: 700 16px/1 system-ui,sans-serif; display: grid; place-items: center; width: 23px; flex: 0 0 23px; color: #e8bb77; }
+@media (max-width: 350px) { .story-social-links { grid-template-columns: 1fr; } }
+#christmas-story .bu-christmas-actions.story-share-row { align-items: center; flex-wrap: wrap; gap: .6rem; }
+#christmas-story .story-share-button { margin-left: 0; border: 1px solid #6f5939; color: #e8bb77; }
