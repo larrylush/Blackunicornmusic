@@ -78,3 +78,6 @@ new MutationObserver(()=>{if(panel.hidden&&dialog.open)dialog.close()}).observe(
 
 // Add PixelSpace to the shared Explore menu, without duplicating static links.
 (()=>{const panel=document.getElementById('bu-panel');if(!panel||panel.querySelector('a[href="PixelSpace.html"]'))return;const anchor=panel.querySelector('a[href="pixelmorph-v2.html"]')||panel.querySelector('a[href="BlackUnicornAudio.html"]');if(!anchor)return;const link=document.createElement('a');link.href='PixelSpace.html';link.textContent='PixelSpace';anchor.after(link);})();
+
+// Dedicated pages replace old product-section anchors in every Explore menu.
+(()=>{const panel=document.getElementById('bu-panel');if(!panel)return;for(const [oldHref,newHref,label] of [['BlackUnicornAudio.html#features03-21','unicorn-art-collection.html','Unicorn Art Collection'],['BlackUnicornAudio.html#features027-2f','ear-and-gear-protection.html','Ear & Gear Protection']]){const existing=panel.querySelector('a[href="'+oldHref+'"]');if(existing){existing.href=newHref;continue}if(panel.querySelector('a[href="'+newHref+'"]'))continue;const anchor=panel.querySelector('a[href="BlackUnicornAudio.html"]');if(anchor){const link=document.createElement('a');link.href=newHref;link.textContent=label;anchor.after(link)}}})();
