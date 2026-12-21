@@ -75,3 +75,6 @@ new MutationObserver(()=>{if(panel.hidden&&dialog.open)dialog.close()}).observe(
 
 // Add the commercial product to existing Explore menus without changing page layouts.
 (()=>{const panel=document.getElementById('bu-panel');if(!panel||panel.querySelector('a[href="modern-producer-strategies.html"]'))return;const anchor=panel.querySelector('a[href="pixelmorph-v2.html"]')||panel.querySelector('a[href="BlackUnicornAudio.html"]');if(!anchor)return;const link=document.createElement('a');link.href='modern-producer-strategies.html';link.textContent='Modern Producer Strategies';anchor.after(link);})();
+
+// Add PixelSpace to the shared Explore menu, without duplicating static links.
+(()=>{const panel=document.getElementById('bu-panel');if(!panel||panel.querySelector('a[href="PixelSpace.html"]'))return;const anchor=panel.querySelector('a[href="pixelmorph-v2.html"]')||panel.querySelector('a[href="BlackUnicornAudio.html"]');if(!anchor)return;const link=document.createElement('a');link.href='PixelSpace.html';link.textContent='PixelSpace';anchor.after(link);})();
