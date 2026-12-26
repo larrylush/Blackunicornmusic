@@ -29,7 +29,7 @@
 .worlds button[aria-pressed=true]{background:#d7eee3;color:#132b29;border-color:#d7eee3;font-weight:650}
 .scene-meta{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;color:#c6d9d4;font-size:12px;min-height:30px}.drift-speed{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}.drift-speed input{width:85px}
 .scene-next{min-height:28px;padding:3px 10px}
-body.lounge .scene::before{background:linear-gradient(0deg,#091219e8 0%,#09121988 21%,#09121912 52%,#09121966),linear-gradient(90deg,#09121950,transparent 62%)}
+body.lounge .scene::before{background:linear-gradient(0deg,#091219e8 0%,#09121988 21%,#0912190c 52%,#09121925),linear-gradient(90deg,#09121950,transparent 62%)}
 body.lounge .hero h1{font-size:clamp(38px,5vw,67px)!important;margin:0 0 7px!important;opacity:.82}
 body.lounge .hero{padding-block:26px 20px;align-content:end}
 body.lounge .hero-controls{gap:12px}
@@ -70,10 +70,10 @@ body.lounge .scene{min-height:100svh}body.lounge .content,body.lounge .bottom,bo
 <button type="button" data-world="landscape" aria-pressed="false">Landscapes</button>
 <button type="button" data-world="interior" aria-pressed="false">Interiors</button>
 <button type="button" data-world="abstract" aria-pressed="false">Abstract spaces</button>
-<button type="button" data-world="infinite" aria-pressed="false">Infinite zoom</button>
+<button type="button" data-world="infinite" aria-pressed="false">Dream zoom</button>
 <button type="button" data-world="wilf" aria-pressed="false">Wilf’s art</button>
 </div>
-<div class="scene-meta"><span id="scene-name">Valley of moons</span><button type="button" class="scene-next" id="scene-next" aria-label="Next visual scene">Next scene →</button><label class="drift-speed">Drift speed <input id="visual-speed" type="range" min=".15" max="1.25" step=".05" value=".50" aria-label="Visual travel speed"></label></div>
+<div class="scene-meta"><span id="scene-name">Drifting landscapes</span><button type="button" class="scene-next" id="scene-next" aria-label="Next visual scene">Next scene →</button><label class="drift-speed">Drift speed <input id="visual-speed" type="range" min=".15" max="1.25" step=".05" value=".50" aria-label="Visual travel speed"></label></div>
 </div>
 </div>
 <div class="wrap radio-wrap">
@@ -113,8 +113,8 @@ body.lounge .scene{min-height:100svh}body.lounge .content,body.lounge .bottom,bo
 </main>
 <footer class="wrap bottom"><a href="index.html">← Back to Black Unicorn Music</a><span>© 2026 Black Unicorn Records &amp; Audio</span></footer>
 <audio id="audio" preload="none"></audio>
-<script src="elsewhere-visuals.js?v=4"></script>
-<script src="elsewhere-canvas.js?v=4"></script>
+<script src="elsewhere-visuals.js?v=5"></script>
+<script src="elsewhere-canvas.js?v=5"></script>
 <script>
 (()=>{
 'use strict';
@@ -194,10 +194,10 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.class
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let motionPaused=reduced.matches;
 const scenes=[
- {name:'Valley of moons',kind:'landscape',src:'assets/images/elsewhere-landscape.webp'},
- {name:'Endless vaults',kind:'interior',src:'assets/images/elsewhere-interior-1.webp'},
+ {name:'Drifting landscapes',kind:'landscape',src:'assets/images/elsewhere-landscape.webp'},
+ {name:'Otherworldly interiors',kind:'interior',src:'assets/images/elsewhere-interior-1.webp'},
  {name:'Luminous currents',kind:'abstract',src:'assets/images/elsewhere-abstract-1.webp'},
- {name:'Infinite bloom',kind:'infinite',src:'assets/images/elsewhere-abstract-2.webp'},
+ {name:'Dream passage',kind:'infinite',src:'assets/images/elsewhere-abstract-2.webp'},
  {name:'Through Wilf’s paintings',kind:'wilf',src:'sonic-deck-mobile-assets/wilf-01.webp'}
 ];
 const worldButtons=Array.from(document.querySelectorAll('[data-world]'));
@@ -208,10 +208,12 @@ function syncVisualStatus(){
  let status=scene.name;
  if(!available)status+=' · Still view';
  else if(sceneIndex===4&&!renderer.artReady)status+=renderer.artFailed?' · Artwork unavailable':' · Loading artwork…';
+ else if(sceneIndex!==4&&!renderer.photoReady)status+=renderer.photoFailed?' · Still view':' · Loading world…';
  $('scene-name').textContent=status;
  $('visual-stage').dataset.kind=scene.kind;
- $('visual-stage').classList.toggle('ready',available&&!(sceneIndex===4&&renderer.artFailed));
- $('visual-fallback').style.backgroundImage='url("'+(sceneIndex===4&&variant?'sonic-deck-mobile-assets/wilf-0'+(variant%8+1)+'.webp':scene.src)+'")';
+ $('visual-stage').classList.toggle('ready',available&&(sceneIndex===4?renderer.artReady:renderer.photoReady));
+ const alternative=sceneIndex===0?'assets/images/elsewhere-landscape-2.webp':sceneIndex===1?'assets/images/elsewhere-interior-2.webp':sceneIndex===2?'assets/images/elsewhere-abstract-2.webp':scene.src;
+ $('visual-fallback').style.backgroundImage='url("'+(sceneIndex===4&&variant?'sonic-deck-mobile-assets/wilf-0'+(variant%8+1)+'.webp':variant%2?alternative:scene.src)+'")';
  $('visual-speed').disabled=!available;
  $('motion').disabled=!available;
  $('motion').setAttribute('aria-pressed',String(motionPaused));
@@ -250,14 +252,15 @@ function activate(r,engine){
 }
 function canvasFallback(){
  try{
-  activate(new window.ElsewhereCanvas($('visual-canvas-2d'),{onArtwork:()=>{if(renderer)syncVisualStatus()}}),'canvas');
+  activate(new window.ElsewhereCanvas($('visual-canvas-2d'),{onArtwork:()=>{if(renderer)syncVisualStatus()},onPhotos:()=>{if(renderer)syncVisualStatus()}}),'canvas');
  }catch(e){console.warn('Elsewhere canvas:',e);available=false;syncVisualStatus();schedule()}
 }
 try{
  const primary=new window.ElsewhereVisuals($('visual-canvas'),{
   onLost:()=>{if(renderer===primary)canvasFallback()},
   onReady:()=>{if(renderer!==primary){primary.setPaused(true);return}available=true;renderer.change(sceneIndex,variant,true);renderer.setSpeed($('visual-speed').value);motion()},
-  onArtwork:()=>{if(renderer)syncVisualStatus()}
+  onArtwork:()=>{if(renderer)syncVisualStatus()},
+  onPhotos:()=>{if(renderer)syncVisualStatus()}
  });
  activate(primary,'webgl');
 }catch(e){console.info('Elsewhere: using Canvas visual engine');canvasFallback()}
