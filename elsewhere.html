@@ -10,27 +10,14 @@
 <style>
 :root{color-scheme:dark;--ink:#091219;--text:#eef2ec;--muted:#a3b8ba;--line:#c5e3df26;--accent:#cbede0;--serif:Georgia,'Times New Roman',serif}
 *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:20px}body{margin:0;color:var(--text);background:var(--ink);font:15px/1.6 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button,a,input,select{-webkit-tap-highlight-color:transparent}a{color:inherit;text-decoration:none}button,select{font:inherit;color:inherit;cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #e4f9ef;outline-offset:5px}button:disabled{opacity:.5;cursor:not-allowed}[hidden]{display:none!important}.wrap{max-width:1220px;margin:auto;padding-inline:clamp(20px,5vw,72px)}
-.scene{min-height:100svh;position:relative;display:flex;flex-direction:column;isolation:isolate;overflow:hidden;background:#142b36}/* Two full-screen image layers keep scene crossfades independent of the radio. */
+.scene{min-height:100svh;position:relative;display:flex;flex-direction:column;isolation:isolate;overflow:hidden;background:#142b36}/* A live, procedural WebGL world. Static fallback only if graphics are unavailable. */
 .visual-stage{position:absolute;inset:0;z-index:-3;overflow:hidden;background:#142b36;pointer-events:none}
-.scene-image{position:absolute;inset:-9%;background-position:center;background-size:cover;background-repeat:no-repeat;opacity:0;isolation:isolate;transition:opacity 4s ease-in-out;transform-origin:50% 50%;will-change:opacity,transform;animation:scene-drift 26s ease-in-out infinite alternate}
-.scene-image:first-child{background-image:url('assets/images/elsewhere-landscape.webp');opacity:1}
-.scene-image.is-active{opacity:1}
-.scene-image.is-inactive{opacity:0}
-.scene-image.drift-reverse{animation-name:scene-drift-reverse;animation-duration:30s}
-.scene-image.abstract{animation-name:abstract-drift;animation-duration:24s}
-.visual-light{position:absolute;inset:-30%;background:radial-gradient(ellipse at 38% 50%,#d1e9dd23 0%,transparent 42%),radial-gradient(ellipse at 67% 33%,#e0c3ff15 0%,transparent 39%);mix-blend-mode:screen;opacity:.65;animation:light-wander 17s ease-in-out infinite alternate;pointer-events:none}
-.visual-stage[data-kind="abstract"] .visual-light{background:radial-gradient(ellipse at 28% 42%,#9bd9ff36 0%,transparent 32%),radial-gradient(ellipse at 72% 60%,#d1a2ed2c 0%,transparent 35%),radial-gradient(ellipse at 50% 20%,#f8e4ba26 0%,transparent 36%);animation-duration:13s;opacity:.9}
-.scene::before{content:"";position:absolute;inset:0;z-index:-2;background:linear-gradient(90deg,rgba(5,14,21,.78),rgba(7,18,24,.34) 57%,rgba(7,18,24,.04)),linear-gradient(0deg,#091219,rgba(9,18,25,.15) 48%,rgba(9,18,25,.38));transition:background .3s}
-.scene::after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 68% 42%,#c6ebdb12,transparent 58%);pointer-events:none;animation:glow 20s ease-in-out infinite alternate}
-@keyframes scene-drift{0%{transform:scale(1.015) translate(-2.2%,-.9%)}100%{transform:scale(1.17) translate(2.4%,1.2%)}}
-@keyframes scene-drift-reverse{0%{transform:scale(1.18) translate(2.5%,-1.2%)}100%{transform:scale(1.025) translate(-2.4%,1.2%)}}
-@keyframes abstract-drift{0%{transform:scale(1.08) translate(-3%,1%) rotate(-2.5deg)}100%{transform:scale(1.24) translate(2%,-2%) rotate(2.5deg)}}
-@keyframes light-wander{0%{transform:translate(-12%,-8%) scale(.91) rotate(-8deg);opacity:.28}55%{opacity:.72}100%{transform:translate(12%,8%) scale(1.15) rotate(8deg);opacity:.9}}
-@keyframes glow{from{opacity:.28}to{opacity:.85}}
-.motion-off .scene-image,.motion-off .visual-light,.motion-off .scene::after{animation-play-state:paused}
-.motion-off .scene-image{transition:none!important}
-.scene-image.no-fade{transition:none!important}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.scene-image,.visual-light,.scene::after{animation:none!important;transition:none!important}}
+#visual-fallback{position:absolute;inset:0;background:url('assets/images/elsewhere-landscape.webp') center/cover no-repeat}
+#visual-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity 1s}
+.visual-stage.ready #visual-canvas{opacity:1}
+.scene::before{content:"";position:absolute;inset:0;z-index:-2;background:linear-gradient(90deg,rgba(5,14,21,.68),rgba(7,18,24,.22) 57%,rgba(7,18,24,.02)),linear-gradient(0deg,#091219,rgba(9,18,25,.07) 48%,rgba(9,18,25,.19));transition:background .3s}
+.scene::after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 68% 42%,#c6ebdb07,transparent 58%);pointer-events:none}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}#visual-canvas{transition:none!important}}
 .top{width:100%;display:flex;justify-content:space-between;align-items:center;padding-top:27px;padding-bottom:24px;gap:12px}.brand{display:inline-flex;align-items:center;gap:10px;font-size:10px;font-weight:650;line-height:1.15;letter-spacing:.16em}.brand img{height:34px;width:34px;object-fit:contain;filter:grayscale(1);border-radius:50%}.top nav{display:flex;align-items:center;gap:24px;font-size:12px;color:#e3e9e7;letter-spacing:.06em}.top nav a:hover,.text-button:hover{color:#fff;text-decoration:underline;text-underline-offset:5px}
 .hero{width:100%;flex:1;display:grid;align-content:center;justify-items:start;padding-block:clamp(48px,8vw,125px);padding-bottom:clamp(48px,6vw,82px)}.kicker{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:#d0dfda;margin:0 0 15px}.hero h1{font:400 clamp(68px,11vw,154px)/.93 var(--serif);letter-spacing:-.075em;margin:0 0 24px;text-shadow:0 3px 30px #04141855}.hero .sub{font:400 clamp(22px,3vw,34px)/1.2 var(--serif);margin:0 0 13px;color:#f4f4ec}.hero .intro{color:#c7d7d4;margin:0 0 30px;max-width:430px;font-size:16px}.primary{display:inline-flex;gap:13px;align-items:center;justify-content:center;min-height:50px;border:0;border-radius:100px;padding:12px 25px;background:#d7eee3;color:#132b29;font-weight:650}.primary:hover{background:#fff}.primary .triangle{font-size:16px}.hero-controls{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.text-button{background:none;border:0;padding:10px 0;color:#dce7e2;font-size:13px}.little-note{font-size:12px;color:#b9cccb;margin:12px 0 0}
 /* Scene chooser remains available in the listening view and the visual lounge. */
@@ -40,7 +27,7 @@
 .worlds button,.scene-next{border:1px solid #d5e7e53b;background:#0818207a;min-height:33px;padding:6px 12px;border-radius:100px;font-size:12px;line-height:1.35;color:#e3eeea;transition:background .2s,border-color .2s;white-space:nowrap;backdrop-filter:blur(8px)}
 .worlds button:hover,.scene-next:hover{background:#d7eee326;border-color:#d7eee3}
 .worlds button[aria-pressed=true]{background:#d7eee3;color:#132b29;border-color:#d7eee3;font-weight:650}
-.scene-meta{display:flex;gap:10px;align-items:center;color:#c6d9d4;font-size:12px;min-height:30px}
+.scene-meta{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;color:#c6d9d4;font-size:12px;min-height:30px}.drift-speed{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}.drift-speed input{width:85px}
 .scene-next{min-height:28px;padding:3px 10px}
 body.lounge .scene::before{background:linear-gradient(0deg,#091219e8 0%,#09121988 21%,#09121912 52%,#09121966),linear-gradient(90deg,#09121950,transparent 62%)}
 body.lounge .hero h1{font-size:clamp(38px,5vw,67px)!important;margin:0 0 7px!important;opacity:.82}
@@ -60,9 +47,8 @@ body.lounge .scene{min-height:100svh}body.lounge .content,body.lounge .bottom,bo
 <body>
 <section class="scene" id="station" aria-label="Elsewhere radio">
 <div class="visual-stage" id="visual-stage" data-kind="landscape" aria-hidden="true">
-<div class="scene-image is-active" id="scene-a"></div>
-<div class="scene-image is-inactive" id="scene-b"></div>
-<div class="visual-light"></div>
+<div id="visual-fallback"></div>
+<canvas id="visual-canvas"></canvas>
 </div>
 <header class="wrap top">
 <a class="brand" href="index.html"><img src="assets/images/black-unicorn-footer-300.png" alt="">BLACK UNICORN<br>MUSIC</a>
@@ -83,8 +69,10 @@ body.lounge .scene{min-height:100svh}body.lounge .content,body.lounge .bottom,bo
 <button type="button" data-world="landscape" aria-pressed="false">Landscapes</button>
 <button type="button" data-world="interior" aria-pressed="false">Interiors</button>
 <button type="button" data-world="abstract" aria-pressed="false">Abstract spaces</button>
+<button type="button" data-world="infinite" aria-pressed="false">Infinite zoom</button>
+<button type="button" data-world="wilf" aria-pressed="false">Wilf’s art</button>
 </div>
-<div class="scene-meta"><span id="scene-name">Moonlit lake</span><button type="button" class="scene-next" id="scene-next" aria-label="Next visual scene">Next scene →</button></div>
+<div class="scene-meta"><span id="scene-name">Valley of moons</span><button type="button" class="scene-next" id="scene-next" aria-label="Next visual scene">Next scene →</button><label class="drift-speed">Drift speed <input id="visual-speed" type="range" min=".15" max="1.25" step=".05" value=".50" aria-label="Visual travel speed"></label></div>
 </div>
 </div>
 <div class="wrap radio-wrap">
@@ -124,6 +112,7 @@ body.lounge .scene{min-height:100svh}body.lounge .content,body.lounge .bottom,bo
 </main>
 <footer class="wrap bottom"><a href="index.html">← Back to Black Unicorn Music</a><span>© 2026 Black Unicorn Records &amp; Audio</span></footer>
 <audio id="audio" preload="none"></audio>
+<script src="elsewhere-visuals.js?v=3"></script>
 <script>
 (()=>{
 'use strict';
@@ -199,70 +188,69 @@ document.addEventListener('visibilitychange',checkTimer);
 function lounge(on){document.body.classList.toggle('lounge',on);window.scrollTo(0,0);(on?$('close-lounge'):$('lounge')).focus()}
 $('lounge').onclick=()=>lounge(true);$('close-lounge').onclick=()=>lounge(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('lounge'))lounge(false)});
-/* Visual worlds have their own schedule, entirely independent of music playback. */
+/* Procedural worlds have a separate continuous clock, independent of music. */
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let motionPaused=reduced.matches;
 const scenes=[
- {name:'Moonlit lake',kind:'landscape',src:'assets/images/elsewhere-landscape.webp'},
- {name:'Forest listening room',kind:'interior',src:'assets/images/elsewhere-interior-1.webp'},
- {name:'Floating currents',kind:'abstract',src:'assets/images/elsewhere-abstract-1.webp'},
- {name:'Morning above the clouds',kind:'landscape',src:'assets/images/elsewhere-landscape-2.webp'},
- {name:'Rainlight retreat',kind:'interior',src:'assets/images/elsewhere-interior-2.webp'},
- {name:'Liquid light',kind:'abstract',src:'assets/images/elsewhere-abstract-2.webp'}
+ {name:'Valley of moons',kind:'landscape',src:'assets/images/elsewhere-landscape.webp'},
+ {name:'Endless vaults',kind:'interior',src:'assets/images/elsewhere-interior-1.webp'},
+ {name:'Luminous currents',kind:'abstract',src:'assets/images/elsewhere-abstract-1.webp'},
+ {name:'Infinite bloom',kind:'infinite',src:'assets/images/elsewhere-abstract-2.webp'},
+ {name:'Through Wilf’s paintings',kind:'wilf',src:'sonic-deck-mobile-assets/wilf-01.webp'}
 ];
-const layers=[$('scene-a'),$('scene-b')];
 const worldButtons=Array.from(document.querySelectorAll('[data-world]'));
-let world='mixed',sceneIndex=0,activeLayer=0,sceneTimer=0,request=0,requestedIndex=0;
-const interval=20000;
-function eligible(){return scenes.map((_,i)=>i).filter(i=>world==='mixed'||scenes[i].kind===world)}
-function nextIndex(){const list=eligible();const n=list.indexOf(requestedIndex);return list[(n+1)%list.length]}
-function schedule(){clearTimeout(sceneTimer);if(!motionPaused&&!document.hidden)sceneTimer=setTimeout(()=>showScene(nextIndex()),interval)}
-function showScene(index){
- if(index===sceneIndex&&requestedIndex===index){schedule();return}
- requestedIndex=index;const generation=++request;
- const asset=scenes[index];const image=new Image();
+let world='mixed',sceneIndex=0,variant=0,sceneTimer=0,renderer=null,available=false;
+const interval=120000;
+function syncVisualStatus(){
+ const scene=scenes[sceneIndex];
+ let status=scene.name;
+ if(!available)status+=' · Still view';
+ else if(sceneIndex===4&&!renderer.artReady)status+=renderer.artFailed?' · Artwork unavailable':' · Loading artwork…';
+ $('scene-name').textContent=status;
+ $('visual-stage').dataset.kind=scene.kind;
+ $('visual-stage').classList.toggle('ready',available&&!(sceneIndex===4&&renderer.artFailed));
+ $('visual-fallback').style.backgroundImage='url("'+(sceneIndex===4&&variant?'sonic-deck-mobile-assets/wilf-0'+(variant%8+1)+'.webp':scene.src)+'")';
+ $('visual-speed').disabled=!available;
+ $('motion').disabled=!available;
+ $('motion').setAttribute('aria-pressed',String(motionPaused));
+ $('motion').textContent=motionPaused?'Resume motion':'Pause motion';
+}
+function schedule(){
  clearTimeout(sceneTimer);
- image.onload=()=>{
-   if(request!==generation)return;
-   const incoming=1-activeLayer;
-   const next=layers[incoming],old=layers[activeLayer];
-   next.style.backgroundImage='url("'+asset.src+'")';
-   next.classList.toggle('drift-reverse',index%2===1);
-   next.classList.toggle('abstract',asset.kind==='abstract');
-   next.classList.remove('is-inactive');next.classList.add('is-active');
-   old.classList.remove('is-active');old.classList.add('is-inactive');
-   activeLayer=incoming;sceneIndex=index;
-   $('scene-name').textContent=asset.name;
-   $('visual-stage').dataset.kind=asset.kind;
-   schedule();
-   // Preload only the next still, avoiding needless media/network work.
-   if(!motionPaused){const upcoming=new Image();upcoming.src=scenes[nextIndex()].src}
- };
- image.onerror=()=>{
-   if(request!==generation)return;
-   $('scene-name').textContent=scenes[sceneIndex].name;
-   requestedIndex=sceneIndex;
-   // Continue displaying the available scene rather than flashing a blank screen.
-   schedule();
- };
- image.src=asset.src;
+ if(available&&!motionPaused&&!document.hidden&&world==='mixed')sceneTimer=setTimeout(()=>showScene((sceneIndex+1)%scenes.length),interval);
+}
+function showScene(index,seed=0,immediate=false){
+ sceneIndex=index;variant=seed;
+ if(available)renderer.change(index,seed,immediate);
+ syncVisualStatus();schedule();
 }
 worldButtons.forEach(button=>button.addEventListener('click',()=>{
  world=button.dataset.world;
  worldButtons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
- const list=eligible();
- if(!list.includes(requestedIndex))showScene(list[0]);
- else schedule();
+ if(world!=='mixed'){
+   const index=scenes.findIndex(s=>s.kind===world);
+   if(index!==sceneIndex)showScene(index);
+ }
+ schedule();
 }));
-$('scene-next').onclick=()=>showScene(nextIndex());
+$('scene-next').onclick=()=>world==='mixed'?showScene((sceneIndex+1)%scenes.length):showScene(sceneIndex,(variant+1)%8);
 function motion(){
  document.body.classList.toggle('motion-off',motionPaused);
- $('motion').setAttribute('aria-pressed',String(motionPaused));
- $('motion').textContent=motionPaused?'Resume motion':'Pause motion';
- schedule();
+ if(available)renderer.setPaused(motionPaused);
+ syncVisualStatus();schedule();
 }
-$('motion').onclick=()=>{motionPaused=!motionPaused;motion()};motion();
+$('motion').onclick=()=>{motionPaused=!motionPaused;motion()};
+$('visual-speed').oninput=()=>{if(available)renderer.setSpeed($('visual-speed').value)};
 document.addEventListener('visibilitychange',schedule);
+try{
+ renderer=new window.ElsewhereVisuals($('visual-canvas'),{
+  onLost:()=>{available=false;syncVisualStatus();schedule()},
+  onReady:()=>{available=true;renderer.change(sceneIndex,variant,true);renderer.setSpeed($('visual-speed').value);motion()},
+  onArtwork:()=>{if(renderer)syncVisualStatus()}
+ });
+ renderer.init();available=true;renderer.change(sceneIndex,variant,true);
+ renderer.setSpeed($('visual-speed').value);motion();renderer.start();
+}catch(e){console.warn('Elsewhere graphics:',e);available=false;syncVisualStatus()}
 if('mediaSession' in navigator){for(const [action,handler] of [['play',playAudio],['pause',()=>audio.pause()],['previoustrack',previous],['nexttrack',()=>next(true)]])try{navigator.mediaSession.setActionHandler(action,handler)}catch{}}
 render();syncButtons();
 })();
