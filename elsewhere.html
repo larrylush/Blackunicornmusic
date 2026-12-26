@@ -27,7 +27,7 @@
 .worlds button,.scene-next{border:1px solid #d5e7e53b;background:#0818207a;min-height:33px;padding:6px 12px;border-radius:100px;font-size:12px;line-height:1.35;color:#e3eeea;transition:background .2s,border-color .2s;white-space:nowrap;backdrop-filter:blur(8px)}
 .worlds button:hover,.scene-next:hover{background:#d7eee326;border-color:#d7eee3}
 .worlds button[aria-pressed=true]{background:#d7eee3;color:#132b29;border-color:#d7eee3;font-weight:650}
-.scene-meta{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;color:#c6d9d4;font-size:12px;min-height:30px}.drift-speed{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}.drift-speed input{width:85px}
+.scene-meta{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;color:#c6d9d4;font-size:12px;min-height:30px}.drift-speed{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}.drift-speed input{width:85px}.abstract-style{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.abstract-style select{border:1px solid #d5e7e53b;background:#102329;color:#e3eeea;border-radius:100px;padding:4px 9px;font-size:12px;max-width:155px}
 .scene-next{min-height:28px;padding:3px 10px}
 body.lounge .scene::before{background:linear-gradient(0deg,#091219e8 0%,#09121988 21%,#0912190c 52%,#09121925),linear-gradient(90deg,#09121950,transparent 62%)}
 body.lounge .hero h1{font-size:clamp(38px,5vw,67px)!important;margin:0 0 7px!important;opacity:.82}
@@ -73,7 +73,7 @@ body.lounge .scene{min-height:100svh}body.lounge .content,body.lounge .bottom,bo
 <button type="button" data-world="infinite" aria-pressed="false">Dream zoom</button>
 <button type="button" data-world="wilf" aria-pressed="false">Wilf’s art</button>
 </div>
-<div class="scene-meta"><span id="scene-name">Drifting landscapes</span><button type="button" class="scene-next" id="scene-next" aria-label="Next visual scene">Next scene →</button><label class="drift-speed">Drift speed <input id="visual-speed" type="range" min=".15" max="1.25" step=".05" value=".50" aria-label="Visual travel speed"></label></div>
+<div class="scene-meta"><span id="scene-name">Drifting landscapes</span><button type="button" class="scene-next" id="scene-next" aria-label="Next visual scene">Next scene →</button><label class="abstract-style" id="abstract-style-label" hidden>Style <select id="abstract-style" aria-label="Abstract visual style"><option value="0">Silk currents</option><option value="1">Liquid aurora</option><option value="2">Prismatic glass</option><option value="3">Reflected silk</option><option value="4">Nebula drift</option><option value="5">Chromatic tides</option></select></label><label class="drift-speed" id="drift-speed-label">Drift speed <input id="visual-speed" type="range" min=".15" max="1.25" step=".05" value=".50" aria-label="Visual travel speed"></label></div>
 </div>
 </div>
 <div class="wrap radio-wrap">
@@ -113,8 +113,8 @@ body.lounge .scene{min-height:100svh}body.lounge .content,body.lounge .bottom,bo
 </main>
 <footer class="wrap bottom"><a href="index.html">← Back to Black Unicorn Music</a><span>© 2026 Black Unicorn Records &amp; Audio</span></footer>
 <audio id="audio" preload="none"></audio>
-<script src="elsewhere-visuals.js?v=5"></script>
-<script src="elsewhere-canvas.js?v=5"></script>
+<script src="elsewhere-visuals.js?v=6"></script>
+<script src="elsewhere-canvas.js?v=6"></script>
 <script>
 (()=>{
 'use strict';
@@ -205,16 +205,21 @@ let world='mixed',sceneIndex=0,variant=0,sceneTimer=0,renderer=null,available=fa
 const interval=120000;
 function syncVisualStatus(){
  const scene=scenes[sceneIndex];
- let status=scene.name;
+ let status=sceneIndex===4?scene.name+' · Fixed slow drift':scene.name;
  if(!available)status+=' · Still view';
  else if(sceneIndex===4&&!renderer.artReady)status+=renderer.artFailed?' · Artwork unavailable':' · Loading artwork…';
  else if(sceneIndex!==4&&!renderer.photoReady)status+=renderer.photoFailed?' · Still view':' · Loading world…';
  $('scene-name').textContent=status;
+ $('scene-name').hidden=sceneIndex===2&&available&&renderer.photoReady;
+ $('abstract-style-label').hidden=sceneIndex!==2;
+ $('abstract-style').value=String(variant%6);
+ $('abstract-style').disabled=!available;
+ $('drift-speed-label').hidden=sceneIndex===4;
  $('visual-stage').dataset.kind=scene.kind;
  $('visual-stage').classList.toggle('ready',available&&(sceneIndex===4?renderer.artReady:renderer.photoReady));
  const alternative=sceneIndex===0?'assets/images/elsewhere-landscape-2.webp':sceneIndex===1?'assets/images/elsewhere-interior-2.webp':sceneIndex===2?'assets/images/elsewhere-abstract-2.webp':scene.src;
  $('visual-fallback').style.backgroundImage='url("'+(sceneIndex===4&&variant?'sonic-deck-mobile-assets/wilf-0'+(variant%8+1)+'.webp':variant%2?alternative:scene.src)+'")';
- $('visual-speed').disabled=!available;
+ $('visual-speed').disabled=!available||sceneIndex===4;
  $('motion').disabled=!available;
  $('motion').setAttribute('aria-pressed',String(motionPaused));
  $('motion').textContent=motionPaused?'Resume motion':'Pause motion';
@@ -237,7 +242,8 @@ worldButtons.forEach(button=>button.addEventListener('click',()=>{
  }
  schedule();
 }));
-$('scene-next').onclick=()=>world==='mixed'?showScene((sceneIndex+1)%scenes.length):showScene(sceneIndex,(variant+1)%8);
+$('scene-next').onclick=()=>world==='mixed'?showScene((sceneIndex+1)%scenes.length):showScene(sceneIndex,(variant+1)%[2,2,6,6,8][sceneIndex]);
+ $('abstract-style').onchange=()=>showScene(2,Number($('abstract-style').value));
 function motion(){
  document.body.classList.toggle('motion-off',motionPaused);
  if(available)renderer.setPaused(motionPaused);

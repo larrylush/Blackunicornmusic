@@ -6,7 +6,7 @@ const sin=Math.sin,cos=Math.cos;
 class CanvasWorlds{
  constructor(canvas,callbacks={}){
   this.canvas=canvas;this.onArtwork=callbacks.onArtwork||(()=>{});this.onPhotos=callbacks.onPhotos||(()=>{});
-  this.mode=0;this.seed=0;this.time=0;this.speed=.5;this.fade=1;this.paused=false;
+  this.mode=0;this.seed=0;this.time=0;this.zoomTime=0;this.speed=.5;this.fade=1;this.paused=false;
   this.quality=1;this.renderTotal=0;this.renderSamples=0;this.artReady=false;this.artFailed=false;this.photoReady=false;this.photoFailed=false;this.transition=null;this.raf=0;this.visible=true;
   this.loop=this.loop.bind(this);this.resize=this.resize.bind(this);
  }
@@ -54,14 +54,14 @@ class CanvasWorlds{
  }
  portalTexture(img,art=false,soft=false){
   const size=art?640:864,a=document.createElement('canvas');a.width=a.height=size;
-  const c=a.getContext('2d'),crop=Math.min(img.width,img.height)*(art?.89:1);
+  const c=a.getContext('2d'),crop=Math.min(img.width,img.height)*(art?.97:1);
   if(soft){ // Produce a true low-frequency, soft-focus version once, rather than tiny live images.
    const tiny=document.createElement('canvas');tiny.width=tiny.height=34;
    const tc=tiny.getContext('2d');tc.drawImage(img,(img.width-crop)/2,(img.height-crop)/2,crop,crop,0,0,34,34);
    c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.filter='blur(11px)';c.drawImage(tiny,0,0,size,size);c.filter='none'
   }else c.drawImage(img,(img.width-crop)/2,(img.height-crop)/2,crop,crop,0,0,size,size);
   c.globalCompositeOperation='destination-in';
-  const g=c.createRadialGradient(size/2,size/2,size*.31,size/2,size/2,size*.499);
+  const g=c.createRadialGradient(size/2,size/2,size*.365,size/2,size/2,size*.499);
   g.addColorStop(0,'#fff');g.addColorStop(1,'#ffffff00');c.fillStyle=g;c.fillRect(0,0,size,size);
   return a
  }
@@ -95,13 +95,14 @@ class CanvasWorlds{
   this.canvas.width=Math.max(2,Math.round(r.width*scale));this.canvas.height=Math.max(2,Math.round(r.height*scale));this.draw()
  }
  start(){if(this.raf||this.paused||document.hidden||!this.visible)return;this.last=0;this.lastDraw=0;this.raf=requestAnimationFrame(this.loop)}
- setPaused(value){this.paused=value;if(value){cancelAnimationFrame(this.raf);this.raf=0;if(this.transition){this.mode=this.transition.mode;this.seed=this.transition.seed;this.fade=1;this.transition=null;this.draw()}}else this.start()}
+ setPaused(value){this.paused=value;if(value){cancelAnimationFrame(this.raf);this.raf=0;if(this.transition){this.applyScene(this.transition.mode,this.transition.seed);this.fade=1;this.transition=null;this.draw()}}else this.start()}
  setSpeed(value){this.speed=clamp(Number(value)||.5,.15,1.5)}
- change(mode,seed=0,immediate=false){if(immediate||this.paused){this.mode=mode;this.seed=seed;this.transition=null;this.fade=1;this.draw()}else{this.transition={mode,seed,elapsed:0,from:this.fade,changed:false};this.start()}}
+ applyScene(mode,seed){if(mode>=3&&(this.mode!==mode||this.seed!==seed))this.zoomTime=0;this.mode=mode;this.seed=seed}
+ change(mode,seed=0,immediate=false){if(immediate||this.paused){this.applyScene(mode,seed);this.transition=null;this.fade=1;this.draw()}else{this.transition={mode,seed,elapsed:0,from:this.fade,changed:false};this.start()}}
  loop(ms){
   this.raf=0;if(this.paused||document.hidden||!this.visible)return;
-  const dt=this.last?Math.min(.13,(ms-this.last)/1000):0;this.last=ms;this.time+=dt*this.speed;
-  if(this.transition){const tr=this.transition;tr.elapsed+=dt;if(tr.elapsed<1.3)this.fade=tr.from*(1-tr.elapsed/1.3);else{if(!tr.changed){this.mode=tr.mode;this.seed=tr.seed;tr.changed=true}this.fade=Math.min(1,(tr.elapsed-1.3)/1.7);if(this.fade>=1)this.transition=null}}
+  const dt=this.last?Math.min(.13,(ms-this.last)/1000):0;this.last=ms;const rate=this.mode===4?.15:this.speed;this.time+=dt*rate;if(this.mode>=3)this.zoomTime+=dt*rate;
+  if(this.transition){const tr=this.transition;tr.elapsed+=dt;if(tr.elapsed<1.3)this.fade=tr.from*(1-tr.elapsed/1.3);else{if(!tr.changed){this.applyScene(tr.mode,tr.seed);tr.changed=true}this.fade=Math.min(1,(tr.elapsed-1.3)/1.7);if(this.fade>=1)this.transition=null}}
   if(ms-this.lastDraw>40){
    this.lastDraw=ms;const start=performance.now();this.draw();this.renderTotal+=performance.now()-start;this.renderSamples++;
    if(this.renderSamples>=32){if(this.renderTotal/this.renderSamples>37&&this.quality>.62){this.quality*=.85;this.resize()}this.renderSamples=0;this.renderTotal=0}
@@ -144,40 +145,75 @@ class CanvasWorlds{
   }
  }
  abstract(w,h,t){
-  const c=this.ctx,idx=this.seed%2,p=this.photos[4+idx],q=this.photos[5-idx],phase=t*.072;
+  const c=this.ctx,style=this.seed%6,idx=this.seed%2,p=this.photos[4+idx],q=this.photos[5-idx],phase=t*.072;
   c.fillStyle='#101e30';c.fillRect(0,0,w,h);
-  this.coverImage(p,w,h,1.14+.045*sin(phase*.44),w*.036*sin(phase*.37),h*.029*cos(phase*.39),.035*sin(phase*.67));
+  const energy=style===0?1:style===1?1.35:style===2?1.15:style===3?.7:1.55;
+  this.coverImage(p,w,h,1.14+.045*sin(phase*.44)*energy,w*.036*sin(phase*.37)*energy,h*.029*cos(phase*.39),.035*sin(phase*.67)*energy);
   c.save();c.globalCompositeOperation='screen';
-  this.coverImage(this.ribbonLayers[1-idx],w,h,1.18+.09*sin(phase*.48),w*.06*sin(phase*.37+1),h*.06*cos(phase*.39),.10*sin(phase*.53),.45+.13*sin(phase*.61));
-  this.coverImage(this.ribbonLayers[idx],w,h,1.20+.12*cos(phase*.46),-w*.055*cos(phase*.35),h*.035*sin(phase*.46),-.055*sin(phase*.89),.30);
+  if(style===2)c.filter='hue-rotate(25deg)';
+  this.coverImage(this.ribbonLayers[1-idx],w,h,1.18+.09*sin(phase*.48)*energy,w*.06*sin(phase*.37+1)*energy,h*.06*cos(phase*.39),.10*sin(phase*.53)*energy,.45+.13*sin(phase*.61));
+  if(style===2)c.filter='hue-rotate(-30deg)';
+  this.coverImage(this.ribbonLayers[idx],w,h,1.20+.12*cos(phase*.46),-w*.055*cos(phase*.35)*energy,h*.035*sin(phase*.46),-.055*sin(phase*.89)*energy,.30);
   c.restore();
   this.coverImage(q,w,h,1.18+.04*cos(phase*.44),w*.045*cos(phase*.35),-h*.035*sin(phase*.46),-.055*sin(phase*.81),.14);
+  if(style===1){
+   this.coverImage(this.photos[5],w,h,1.15+.09*sin(phase*.5),-w*.08*cos(phase*.39),h*.035*sin(phase*.46),.065*sin(phase*.58),.38+.10*sin(phase*.66));
+   this.glow(w*(.56+.21*sin(phase*.37)),h*.43,h*.53,'#d7a25429');
+  }else if(style===2){
+   c.save();c.globalCompositeOperation='screen';c.filter='hue-rotate(50deg) saturate(1.25)';
+   this.coverImage(this.ribbonLayers[0],w,h,1.18+.03*cos(phase*.54),w*.035*sin(phase*.27+.4),h*.025*cos(phase*.39),-.07*sin(phase*.51),.21);c.restore();
+  }else if(style===3){
+   c.save();c.translate(w,0);c.scale(-1,1);
+   this.coverImage(this.photos[5],w,h,1.12+.05*sin(phase*.36),w*.035*sin(phase*.4),-h*.04*cos(phase*.49),-.03*sin(phase*.45),.42+.12*sin(phase*.6));c.restore();
+  }else if(style===4){
+   c.save();c.globalCompositeOperation='screen';
+   this.coverImage(this.ribbonLayers[1],w,h,1.40+.13*cos(phase*.48),w*.10*sin(phase*.36),h*.07*cos(phase*.49),.17*sin(phase*.32),.34);c.restore();
+   this.glow(w*(.38+.16*sin(phase*.44)),h*.48,h*.51,'#8e5dc343');
+   this.glow(w*(.70+.08*cos(phase*.33)),h*.36,h*.34,'#457cc32c');
+   c.fillStyle='#160b382b';c.fillRect(0,0,w,h);
+   this.glow(w*(.43+.15*sin(phase*.29)),h*.65,h*.60,'#4e288b37');
+  }else if(style===5){
+   // Hand-drawn broad luminous waves, with different movement and colour on each plane.
+   c.fillStyle='#10162966';c.fillRect(0,0,w,h);
+   const hues=['rgba(49,135,174,.22)','rgba(155,76,151,.21)','rgba(206,139,63,.15)','rgba(64,175,148,.17)'];
+   c.save();c.globalCompositeOperation='screen';
+   for(let i=0;i<8;i++){
+    const y=h*(.12+i*.113+.15*sin(phase*.33+i*1.27)),wave=h*(.15+.04*sin(phase*.57+i));
+    const grad=c.createLinearGradient(0,y-h*.18,w,y+h*.18);
+    grad.addColorStop(0,'#00000000');grad.addColorStop(.28,hues[i%4]);grad.addColorStop(.75,hues[(i+1)%4]);grad.addColorStop(1,'#00000000');
+    c.strokeStyle=grad;c.lineWidth=h*(.075+.05*sin(i+phase*.47));c.lineCap='round';
+    c.beginPath();c.moveTo(-w*.1,y);c.bezierCurveTo(w*.18,y+wave,w*.42,y-wave,w*.62,y+wave*.72);c.bezierCurveTo(w*.8,y+wave*1.1,w*.94,y-wave*.9,w*1.1,y-wave*.4);c.stroke()
+   }
+   c.restore();
+  }
  }
  zoom(w,h,t,wilf){
   const images=wilf?this.art:this.dream,soft=wilf?this.artSoft:this.dreamSoft;
   if(!images||!soft){if(this.photoReady)this.abstract(w,h,t);return}
-  const c=this.ctx,x=w*.5+h*.041*sin(t*.032),y=h*.5+h*.031*cos(t*.027);
-  const maxR=Math.hypot(w/2+Math.abs(x-w/2),h/2+Math.abs(y-h/2))*1.65;
-  const travel=t*(wilf?.088:.064),period=Math.log(3);
+  const c=this.ctx,side=this.seed%2===0?-1:1,arrival=this.smooth(0,wilf?7.2:7.8,t);
+  const x=w/2+side*w/2*(1.09*(1-arrival)+.045*sin(t*.022)*arrival);
+  const y=h/2-h/2*((.29*(1-arrival)+.06*arrival)+.04*cos(t*.027)*arrival);
+  const maxR=Math.hypot(w/2+Math.abs(x-w/2),h/2+Math.abs(y-h/2))*1.40;
+  const travel=t*(wilf?.088:.064),period=Math.log(wilf?4.4:3.85);
   let layer=Math.ceil(Math.log(maxR/h)/period-travel);
   c.fillStyle='#111924';c.fillRect(0,0,w,h);
   for(let i=0;i<12;i++,layer--){
    const radius=h*Math.exp(period*(layer+travel));
-   if(radius<h*.075)break; // no subpixel layers; the vanishing point is intentionally soft.
+   if(radius<h*.052)break; // no subpixel layers; a smaller optical soft-focus region.
    const tile=((layer+this.seed)%images.length+images.length)%images.length;
    c.save();c.translate(x,y);c.rotate(.17*sin(layer*1.71)+t*.021);
-   const blur=1-this.smooth(.08,.27,radius/h);
+   const blur=1-this.smooth(.050,.19,radius/h);
    c.drawImage(images[tile],-radius,-radius,radius*2,radius*2);
    if(blur>0){c.globalAlpha=blur;c.drawImage(soft[tile],-radius,-radius,radius*2,radius*2)}
    c.restore()
   }
-  // Diffused centre field, fading gently into the focused image around it.
-  const g=c.createRadialGradient(x,y,0,x,y,h*.10);g.addColorStop(0,'#c4c9d326');g.addColorStop(1,'#c4c9d300');
-  c.fillStyle=g;c.fillRect(x-h*.1,y-h*.1,h*.2,h*.2);
+  const g=c.createRadialGradient(x,y,0,x,y,h*.052);g.addColorStop(0,'#c4c9d31a');g.addColorStop(1,'#c4c9d300');
+  c.fillStyle=g;c.fillRect(x-h*.052,y-h*.052,h*.104,h*.104);
+  c.fillStyle=wilf?'#07102128':'#07102117';c.fillRect(0,0,w,h);
  }
  draw(){
   if(!this.ctx)return;
-  const c=this.ctx,w=this.canvas.width,h=this.canvas.height,t=this.time;
+  const c=this.ctx,w=this.canvas.width,h=this.canvas.height,t=this.mode>=3?this.zoomTime:this.time;
   c.fillStyle='#111f32';c.fillRect(0,0,w,h);
   if(this.mode===4&&this.artReady)this.zoom(w,h,t,true);
   else if(this.photoReady){

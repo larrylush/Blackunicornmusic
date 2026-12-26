@@ -87,20 +87,54 @@ vec3 relief(float id,vec2 uv,float t){
  return c;
 }
 vec3 atmosphere(vec2 uv,float t){
- float t0=t*.072;
+ float t0=t*.072,style=mod(uSeed,6.);
  vec2 p=cover(uv);
- vec2 flow=vec2(.041*sin(p.y*8.+t0)+.025*sin(t0*.42+p.x*4.),
-                 .037*cos(p.x*7.-t0*.66));
+ float energy=style<.5?1.:style<1.5?1.35:style<2.5?1.15:style<3.5?.7:1.55;
+ vec2 flow=vec2(.041*sin(p.y*8.+t0)+.025*sin(t0*.42+p.x*4.),.037*cos(p.x*7.-t0*.66))*energy;
  vec2 q=.5+rot(.055*sin(t0*.8))*(p-.5)*(.87+.07*sin(t0*.44))+flow;
  vec2 q2=.5+rot(-.11*sin(t0*.53+.9))*(p-.5)*(.82+.07*cos(t0*.39))-flow*.8;
  q2+=vec2(.035*cos(t0*.31),.019*sin(t0*.5));
  float blend=.25+.22*sin(t0*.61+uSeed*.83);
  vec3 a=photo(4.+mod(uSeed,2.),q),b=photo(5.-mod(uSeed,2.),q2);
  vec3 c=mix(a,b,blend);
- // Soft luminous forms move with their own depth and refraction.
  float sweep=smoothstep(.42,.83,mistNoise(p*vec2(3.2,5.)+vec2(t0*.42,-t0*.09)));
  vec3 front=photo(4.,.5+rot(t0*.16)*(p-.5)*.78+flow*1.5);
  c=mix(c,front,.20*sweep);
+ if(style>.5&&style<1.5){
+  // Amber and turquoise currents slipping past one another like a liquid aurora.
+  vec2 v=.5+(p-.5)*.82+vec2(.065*sin(p.y*9.+t0*.74),.040*cos(p.x*7.-t0*.51));
+  vec3 warm=photo(5.,v);
+  c=mix(c,warm,.40+.23*sin(t0*.5+sweep*2.));
+  c+=vec3(.11,.055,.018)*sweep*.64;
+ }else if(style>1.5&&style<2.5){
+  // Subtle chromatic dispersion and organic refraction, without hard edges.
+  vec2 r=vec2(.006+.009*sweep,.004*cos(t0+p.x*4.));
+  vec3 prism=vec3(photo(4.,q+r).r,photo(4.,q).g,photo(4.,q-r).b);
+  c=mix(c,prism,.52);
+  c+=.11*photo(5.,q2+flow*.36);
+ }else if(style>2.5&&style<3.5){
+  // Reflected silk: a soft mirror plane moves through an asymmetrical field.
+  vec2 mirror=vec2(.5+sqrt(pow(q.x-.5-.035*sin(t0*.43),2.)+.0015),q.y);
+  vec3 m=photo(5.,mirror);
+  c=mix(c,m,.42+.17*sin(t0*.46));
+  c*=vec3(.91,.98,1.05);
+ }else if(style>3.5&&style<4.5){
+  // Nebula: overlapping distant colour clouds, foreground wisps and gently flowing light.
+  vec2 n=.5+rot(.22*sin(t0*.42))*(p-.5)*(.74+.12*cos(t0*.28))+flow*.86;
+  c=mix(photo(5.,n),c,.58);
+  float haze=smoothstep(.38,.72,mistNoise(p*vec2(4.,5.)+vec2(t0*.16,-t0*.1)));
+  c=mix(c,vec3(.17,.085,.31)+photo(4.,q2)*.48,.34*haze);
+  c*=vec3(.72,.76,1.04);
+ }else if(style>4.5){
+  // A fluid chromatic tide: ribbons of colour follow changing turbulent isosurfaces.
+  vec2 field=p*vec2(4.4,6.0)+vec2(t0*.2,-t0*.12);
+  float n=mistNoise(field+vec2(mistNoise(field*.6+t0*.13)*2.1,0.));
+  float folds=.5+.5*sin(n*14.+p.x*4.-t0*.38);
+  vec3 colour=mix(vec3(.055,.20,.27),vec3(.52,.20,.42),smoothstep(.15,.83,n));
+  colour=mix(colour,vec3(.80,.51,.22),smoothstep(.79,.99,folds)*.40);
+  colour*=.38+.78*smoothstep(.15,.88,folds);
+  c=mix(c,colour+photo(4.,q2)*.35,.61);
+ }
  return c*1.02;
 }
 vec3 photoSoft(float id,vec2 p,float b){
@@ -119,32 +153,37 @@ vec3 portalLevel(vec2 uv,float layer,float t,float blur,bool wilf){
  float id=mod(layer+uSeed,wilf?8.:6.);
  vec2 p=rot(.17*sin(layer*1.71)+.021*t)*uv;
  p+=.021*sin(p.yx*3.1+vec2(layer*.6,t*.035));
- vec2 local=.5+p*(wilf?vec2(.315,-.315):vec2(.35,-.49));
+ vec2 local=.5+p*(wilf?vec2(.405,-.405):vec2(.39,-.49));
  if(wilf)return artSoft(id,local,blur);
  return photoSoft(id,local,blur*.8);
 }
 vec3 dreamZoom(vec2 uv,float t,bool wilf){
- vec2 p=uv+vec2(.078*sin(t*.022),.06*cos(t*.027));
- p=rot(.045*sin(t*.031))*p;
- float realR=length(p);
- // Cap the minimum level, avoiding subpixel recursion. Depth-of-field increases toward the vanishing point.
- float r=max(realR,.095), travel=t*(wilf?.088:.064);
- float layer=ceil(log(r)/log(3.)-travel);
- float scale=pow(3.,layer+travel);
+ // A wider field of view, small distant portal, and a focus point gliding in from beyond the frame.
+ float aspect=uResolution.x/uResolution.y;
+ float side=mod(uSeed,2.)<.5?-1.:1.;
+ float eased=smoothstep(0.,wilf?7.2:7.8,t);
+ vec2 focus=vec2(side*aspect*(1.09*(1.-eased)+.045*sin(t*.022)*eased),
+                 mix(.29,.06,eased)+.04*cos(t*.027)*eased);
+ vec2 p=rot(.028*sin(t*.031))*(uv-focus);
+ float realR=length(p),ratio=wilf?4.4:3.85;
+ // Cap the minimum level, with smaller, progressive optical defocus rather than subpixel recursion.
+ float r=max(realR,.052),travel=t*(wilf?.088:.064);
+ float layer=ceil(log(r)/log(ratio)-travel);
+ float scale=pow(ratio,layer+travel);
  vec2 plane=p/scale;
  float depth=r/scale;
- float dof=1.-smoothstep(.075,.48,realR);
- float blur=.0015+.043*dof*dof;
+ float dof=1.-smoothstep(.043,.29,realR);
+ float blur=.0013+.048*dof*dof;
  vec3 outer=portalLevel(plane,layer,t,blur,wilf);
- vec3 inner=portalLevel(plane*3.,layer-1.,t,blur+.006*dof,wilf);
- float blend=smoothstep(.334,.54,depth);
+ vec3 inner=portalLevel(plane*ratio,layer-1.,t,blur+.006*dof,wilf);
+ float seam=1./ratio;
+ float blend=smoothstep(seam+.001,seam+.135,depth);
  vec3 c=mix(inner,outer,blend);
  vec3 centre=portalLevel(vec2(0.),layer,t,.105,wilf);
- // A gently glowing soft-focus vanishing point rather than tiny, aliased artwork.
- c=mix(c,centre,1.-smoothstep(.025,.155,realR));
- float rim=exp(-pow((depth-.44)*12.,2.))*smoothstep(.34,.39,depth);
- c=mix(c,c*.90+vec3(.055,.058,.068),rim*.27);
- return c;
+ c=mix(c,centre,1.-smoothstep(.015,.083,realR));
+ float rim=exp(-pow((depth-seam-.075)*18.,2.))*smoothstep(seam,seam+.045,depth);
+ c=mix(c,c*.90+vec3(.04,.045,.055),rim*.20);
+ return c*(wilf?.85:.91);
 }
 void main(){
  vec2 uv=(gl_FragCoord.xy-.5*uResolution)/uResolution.y*2.;
@@ -164,7 +203,7 @@ void main(){
   class Renderer {
     constructor(canvas, callbacks={}) {
       this.canvas=canvas; this.onLost=callbacks.onLost||(()=>{}); this.onReady=callbacks.onReady||(()=>{}); this.onArtwork=callbacks.onArtwork||(()=>{}); this.onPhotos=callbacks.onPhotos||(()=>{});
-      this.mode=0; this.seed=0; this.time=0; this.speed=.5; this.artReady=false; this.artLoading=false; this.artFailed=false; this.paused=false;
+      this.mode=0; this.seed=0; this.time=0; this.zoomTime=0; this.speed=.5; this.artReady=false; this.artLoading=false; this.artFailed=false; this.paused=false;
       this.maxFPS=24; this.pixelBudget=860000; this.scale=1; this.lastDraw=0; this.lastFrame=0;
       this.frameAverage=0;this.samples=0;this.raf=0;this.visible=true;this.alive=false;this.fade=1;this.transition=null;
       this.loop=this.loop.bind(this);
@@ -279,7 +318,7 @@ void main(){
       gl.useProgram(this.program);gl.uniform2f(u.uResolution,this.canvas.width,this.canvas.height);
       gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.artTexture);gl.uniform1i(u.uArtwork,0);gl.uniform1f(u.uArtReady,this.artReady?1:0);
       gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.photoTexture);gl.uniform1i(u.uPhotos,1);gl.uniform1f(u.uPhotoReady,this.photoReady?1:0);
-      gl.uniform1f(u.uTime,this.time);gl.uniform1i(u.uMode,this.mode);gl.uniform1f(u.uSeed,this.seed);gl.uniform1f(u.uFade,this.fade);
+      gl.uniform1f(u.uTime,this.mode>=3?this.zoomTime:this.time);gl.uniform1i(u.uMode,this.mode);gl.uniform1f(u.uSeed,this.seed);gl.uniform1f(u.uFade,this.fade);
       gl.drawArrays(gl.TRIANGLES,0,3);
     }
     start(){
@@ -294,13 +333,17 @@ void main(){
       this.paused=value;
       if(value){
         cancelAnimationFrame(this.raf);this.raf=0;this.lastFrame=0;
-        if(this.transition){this.mode=this.transition.mode;this.seed=this.transition.seed;this.transition=null;this.fade=1;this.draw()}
+        if(this.transition){this.applyScene(this.transition.mode,this.transition.seed);this.transition=null;this.fade=1;this.draw()}
       }else this.start();
     }
     setSpeed(speed){this.speed=Math.max(.15,Math.min(1.5,Number(speed)||.5))}
+    applyScene(mode,seed){
+      if(mode>=3&&(this.mode!==mode||this.seed!==seed))this.zoomTime=0;
+      this.mode=mode;this.seed=seed;
+    }
     change(mode,seed=0,immediate=false){
       if(!this.alive)return;
-      if(immediate||this.paused){this.mode=mode;this.seed=seed;this.transition=null;this.fade=1;this.draw();return}
+      if(immediate||this.paused){this.applyScene(mode,seed);this.transition=null;this.fade=1;this.draw();return}
       this.transition={mode,seed,elapsed:0,changed:false,from:this.fade};
       this.start();
     }
@@ -317,12 +360,12 @@ void main(){
           this.samples=0;this.frameAverage=0;
         }
       }
-      this.time+=dt*this.speed;
+      const rate=this.mode===4?.15:this.speed;this.time+=dt*rate;if(this.mode>=3)this.zoomTime+=dt*rate;
       if(this.transition){
         const tr=this.transition;tr.elapsed+=dt;
         if(tr.elapsed<1.3){this.fade=tr.from*(1-tr.elapsed/1.3)}
         else{
-          if(!tr.changed){this.mode=tr.mode;this.seed=tr.seed;tr.changed=true}
+          if(!tr.changed){this.applyScene(tr.mode,tr.seed);tr.changed=true}
           this.fade=Math.min(1,(tr.elapsed-1.3)/1.7);
           if(this.fade>=1)this.transition=null;
         }
