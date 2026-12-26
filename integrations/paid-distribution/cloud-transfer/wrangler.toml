@@ -1,0 +1,9 @@
+name = "black-unicorn-transfer-staging"
+main = "worker.mjs"
+compatibility_date = "2025-01-01"
+workers_dev = true
+preview_urls = false
+
+[[r2_buckets]]
+binding = "DOWNLOADS"
+bucket_name = "black-unicorn-paid-downloads"
