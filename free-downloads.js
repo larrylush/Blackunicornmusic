@@ -1,4 +1,4 @@
-const downloadEndpoint = 'https://script.google.com/macros/s/AKfycbysuIq7r__Y2bDh0yNqzf-qpSdAf5hKOJkFMO6wDAXYfVJc9FRuqDOMnbOX8RenZofUdA/exec';
+const downloadEndpoint = 'https://script.google.com/macros/s/AKfycbycrTRFKkYOgtAHeebRojDAosy2zNKkSyooHiSn6UCodhAEG-PTlALEMIULZgK9sIX8pg/exec';
 if (downloadEndpoint) {
   for (const section of document.querySelectorAll('[data-product]')) {
     const form = document.querySelector('#download-form').content.firstElementChild.cloneNode(true);
