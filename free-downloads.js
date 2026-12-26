@@ -9,21 +9,17 @@ if (downloadEndpoint) {
       const button = form.querySelector('button');
       const status = form.querySelector('[role=status]');
       button.disabled = true;
-      status.textContent = 'Preparing your download…';
+      status.textContent = 'Preparing your download email…';
       try {
         const data = new URLSearchParams(new FormData(form));
         data.set('product', product);
         const response = await fetch(downloadEndpoint, {method:'POST', body:data});
         const result = await response.json();
         if (!response.ok || !result.url || new URL(result.url).protocol !== 'https:') throw new Error();
-        const link = document.createElement('a');
-        link.className = 'action';
-        link.href = result.url;
-        link.textContent = 'Download for ' + (data.get('platform') === 'mac' ? 'Mac' : 'Windows');
-        status.replaceChildren(link);
-        if (result.emailFailed) status.append(' Please save this link. Email delivery was unavailable.');
+        if (result.emailFailed) throw new Error();
+        status.textContent = 'Check your email for your download link. It is valid for 48 hours. If you cannot find it, check your spam folder.';
       } catch {
-        status.textContent = 'Your download could not be prepared. Please try again.';
+        status.textContent = 'Your download email could not be prepared. Please try again.';
       } finally { button.disabled = false; }
     });
   }
