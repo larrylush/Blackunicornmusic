@@ -1,0 +1,16 @@
+name = "black-unicorn-downloads-pilot"
+main = "worker.mjs"
+compatibility_date = "2025-01-01"
+workers_dev = true
+preview_urls = false
+
+# Create a NEW private bucket. Never expose its r2.dev URL or custom domain.
+[[r2_buckets]]
+binding = "DOWNLOADS"
+bucket_name = "black-unicorn-downloads-pilot"
+
+[vars]
+# Set this to the actual pilot Worker HTTPS origin before issuing links.
+PUBLIC_BASE_URL = "https://replace-with-worker-origin.invalid"
+# Empty by default. Populate only after verifying/uploading a release.
+PACKAGE_MANIFEST = '{}'

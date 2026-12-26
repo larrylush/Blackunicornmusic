@@ -19,8 +19,10 @@ if (downloadEndpoint) {
         const link = document.createElement('a');
         link.className = 'action';
         link.href = result.url;
+        link.referrerPolicy = 'no-referrer';
         link.textContent = 'Download for ' + (data.get('platform') === 'mac' ? 'Mac' : 'Windows');
         status.replaceChildren(link);
+        if (result.expiresAt) status.append(' — your link is valid for 48 hours.');
         if (result.emailFailed) status.append(' Please save this link. Email delivery was unavailable.');
       } catch {
         status.textContent = 'Your download could not be prepared. Please try again.';
@@ -28,3 +30,4 @@ if (downloadEndpoint) {
     });
   }
 }
+
