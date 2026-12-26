@@ -15,7 +15,7 @@ if (downloadEndpoint) {
         data.set('product', product);
         const response = await fetch(downloadEndpoint, {method:'POST', body:data});
         const result = await response.json();
-        if (!response.ok || !result.url || new URL(result.url).protocol !== 'https:') throw new Error();
+        if (!response.ok || result.error || !(result.success === true || (typeof result.url === 'string' && new URL(result.url).protocol === 'https:'))) throw new Error();
         if (result.emailFailed) throw new Error();
         status.textContent = 'Check your email for your download link. It is valid for 48 hours. If you cannot find it, check your spam folder.';
       } catch {
