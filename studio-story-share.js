@@ -54,6 +54,7 @@
       email: 'mailto:?subject='+encodedTitle+'&body='+text
     };
     titleField.textContent = title;
+    dialog.querySelector('#story-share-heading').textContent=button.closest('.product-share-actions')?'Share this product':'Share this story';
     for (const link of dialog.querySelectorAll('[data-network]')) link.href=destinations[link.dataset.network];
     button.setAttribute('aria-expanded','true');
     if (!dialog.open) {
@@ -67,22 +68,22 @@
     const url = current.url;
     try {
       await navigator.clipboard.writeText(url);
-      status.textContent='Story link copied';
+      status.textContent='Link copied';
       clearTimeout(statusTimeout);
       statusTimeout=setTimeout(()=>{status.textContent='';},2500);
       closeMenu();
-    } catch { window.prompt('Copy this story link',url); }
+    } catch { window.prompt('Copy this link',url); }
   });
-  function addShareButton(container,url,title) {
+  function addShareButton(container,url,title,isProduct=false) {
     if (!container || !url || !title) return;
     let canonical;
     try { canonical = new URL(url,document.baseURI); } catch { return; }
     if (!['http:','https:'].includes(canonical.protocol)) return;
     const button=document.createElement('button');
-    button.type='button';button.className='story-share-button';button.title='Share story on social media';
+    button.type='button';button.className='story-share-button';button.title=isProduct?'Share product on social media':'Share story on social media';
     button.setAttribute('aria-label','Share '+title+' on social media');
     button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-expanded','false');
-    button.innerHTML=socialIcon;
+    button.innerHTML=socialIcon+(isProduct?' <span>Share</span>':'');
     button.addEventListener('click',event=>{event.preventDefault(); event.stopPropagation();openMenu(button,canonical.href,title);});
     container.classList.add('story-share-row');container.append(button);
   }
@@ -100,4 +101,12 @@
   const heading=document.querySelector('article.story h1');
   const canonical=document.querySelector('link[rel="canonical"]');
   if (heading && canonical) addShareButton(heading,canonical.href,heading.textContent.trim());
+  if (document.querySelector('script[data-product-share]') && canonical) {
+    const productHeading=document.querySelector('main h1')||document.querySelector('h1');
+    if (productHeading) {
+      const actions=document.createElement('div'); actions.className='product-share-actions';
+      productHeading.insertAdjacentElement('afterend',actions);
+      addShareButton(actions,canonical.href,productHeading.textContent.trim(),true);
+    }
+  }
 })();
