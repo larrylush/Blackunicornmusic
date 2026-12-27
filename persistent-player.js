@@ -3,6 +3,21 @@ const canonical=document.querySelector('link[rel="canonical"]');const initialCan
 audio.preload='none';
 let playlist=[],radioIndex=-1,coverUrl,coverRequest,loading;
 const musicRoot=new URL('arcade-music/',root);
+const cloudRoot=new URL('https://black-unicorn-radio.blackunirecords.workers.dev/');
+const cloudTracks=new Map();
+async function cloudRadio(){
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),6000);
+ const response=await fetch(new URL('playlists/radio.json',cloudRoot),{cache:'no-store',signal:controller.signal}).finally(()=>clearTimeout(timeout));
+ if(!response.ok)throw Error('Cloud radio unavailable');
+ const data=await response.json();if(!Array.isArray(data))throw Error('Invalid playlist');
+ for(const entry of data){
+  if(!entry||typeof entry.filename!=='string'||typeof entry.id!=='string'||entry.key!=='audio/'+entry.id+'.mp3'||!/^[a-f0-9]{64}$/.test(entry.id))continue;
+  cloudTracks.set('r2:'+entry.id,entry);
+ }
+ return [...cloudTracks.keys()];
+}
+const trackFilename=name=>cloudTracks.get(name)?.filename||name;
+const trackSource=name=>cloudTracks.has(name)?new URL(cloudTracks.get(name).key,cloudRoot).href:new URL(encodeURIComponent(name),musicRoot).href;
 const radioView=document.createElement('div');
 radioView.innerHTML=`
 <style>
@@ -43,7 +58,7 @@ radioView.innerHTML=`
 </div><div id="bu-list" hidden></div>`;
 const radioEl=id=>radioView.querySelector('#bu-'+id);
 const isRadio=()=>current?.kind==='radio';
-const title=name=>name.replace(/^\d+\s*-\s*/,'').replace(/\.[^.]+$/,'').replace(/^quietman - /i,'Quietman — ');
+const title=name=>trackFilename(name).replace(/^\d+\s*(?:[-_.]\s*|\s+)/,'').replace(/\.[^.]+$/,'').replace(/^quietman - /i,'Quietman — ');
 const params=new URLSearchParams(location.search);
 const popupMode=standalone&&params.has('popup');
 const extras=document.createElement('div');
@@ -163,6 +178,7 @@ function loadRadio(){
  if(loading)return loading;
  if(playlist.length)return Promise.resolve();
  loading=(async()=>{
+   const cloudPromise=cloudRadio().catch(()=>[]);
    let names=[];
    try{const response=await fetch(new URL('tracks.json',musicRoot),{cache:'no-store'});if(response.ok){const data=await response.json();if(Array.isArray(data))names=data;}}catch{}
    if(!names.length)try{
@@ -172,7 +188,10 @@ function loadRadio(){
    if(!names.length){
      try{names=Object.values(await (await fetch(new URL('games.json',musicRoot))).json())}catch{}
    }
-   playlist=[...new Set(names)].filter(n=>typeof n==='string'&&!n.includes('/')&&/\.(mp3|wav|m4a|aac|aiff?|flac)$/i.test(n)).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+   const legacy=[...new Set(names)].filter(n=>typeof n==='string'&&!n.includes('/')&&/\.(mp3|wav|m4a|aac|aiff?|flac)$/i.test(n)).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+   const cloud=await cloudPromise;
+   const uploadedNames=new Set(cloud.map(n=>trackFilename(n).toLowerCase()));
+   playlist=[...cloud,...legacy.filter(n=>!uploadedNames.has(n.toLowerCase()))];
    radioEl('list').replaceChildren(...playlist.map((n,i)=>{
      const btn=document.createElement('button');btn.textContent=title(n);btn.onclick=()=>tune(i);return btn;
    }));
@@ -263,7 +282,7 @@ function tune(i,autoplay=true,offset=0){
  radioEl('seek').value=0;radioEl('time').textContent='';
  radioEl('station').textContent='Connecting…';
  Array.from(radioEl('list').children).forEach((el,k)=>el.setAttribute('aria-current',String(k===radioIndex)));
- audio.src=new URL(encodeURIComponent(name),musicRoot).href;
+ audio.src=trackSource(name);
  audio.onloadedmetadata=()=>{
    if(offset>0&&Number.isFinite(audio.duration))audio.currentTime=Math.min(offset,audio.duration-.1);
  };
@@ -274,7 +293,8 @@ function tune(i,autoplay=true,offset=0){
 function startRadio(){
  function begin(){
    if(!isRadio()||audio.hasAttribute('src'))return;
-   const index=standalone?Math.max(0,playlist.indexOf(params.get('track'))):0;
+   const requested=params.get('track');
+   const index=standalone?Math.max(0,playlist.findIndex(n=>n===requested||trackFilename(n)===requested)):0;
    const paused=standalone&&(params.has('embed')||params.has('paused'));
    tune(index,!paused,popupMode?Number(params.get('time')):0);
  }
