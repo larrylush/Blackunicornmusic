@@ -141,6 +141,7 @@ body:not(.lounge) .section-head{margin-bottom:16px}
  .watch-arrows #watch-prev::before{transform:rotate(-135deg);left:17px}.watch-arrows #watch-next::before{transform:rotate(45deg);left:13px}
 }
 @media(max-width:350px){.radio .round{width:32px}.radio .round.main{width:38px}.radio .buttons{gap:2px}.timer-control{width:36px;flex-basis:36px}.radio .timer-tools{gap:2px}}
+.gallery-preview{display:grid;grid-template-columns:1.55fr 1fr;gap:clamp(20px,4vw,48px);align-items:center;background:#12242b;border:1px solid var(--line);border-radius:16px;overflow:hidden}.gallery-preview img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}.gallery-preview>div{padding:18px 24px 18px 0}.gallery-preview h3{margin:0 0 12px;font:400 clamp(27px,4vw,42px)/1.1 var(--serif)}.gallery-preview p{color:var(--muted);margin:0 0 18px}@media(max-width:600px){.gallery-preview{grid-template-columns:1fr;gap:0}.gallery-preview>div{padding:16px}}
 </style>
 </head>
 <body>
@@ -152,7 +153,7 @@ body:not(.lounge) .section-head{margin-bottom:16px}
 </div>
 <header class="wrap top">
 <a class="brand" href="index.html"><img src="assets/images/black-unicorn-footer-300.png" alt="">BLACK UNICORN<br>MUSIC</a>
-<nav aria-label="Elsewhere"><a href="#rotation">The rotation</a><a href="#audio-fiction">Audio drama &amp; fiction</a><a href="#sound-journeys">Sound journeys</a><a href="#deep-listening">Deep listening</a><a href="#watch">Watch</a></nav>
+<nav aria-label="Elsewhere"><a href="#rotation">The rotation</a><a href="#audio-fiction">Audio drama &amp; fiction</a><a href="#sound-journeys">Sound journeys</a><a href="#deep-listening">Deep listening</a><a href="#watch">Watch</a><a href="#gallery">Gallery</a></nav>
 <button type="button" class="text-button close-lounge" id="close-lounge">Exit lounge ×</button>
 </header>
 <div class="wrap hero">
@@ -160,7 +161,7 @@ body:not(.lounge) .section-head{margin-bottom:16px}
 <h1>Elsewhere<span style="font-size:.46em;color:#bedbd2">.</span></h1>
 <p class="sub">Somewhere to go when you need to be somewhere else.</p>
 <p class="intro">Ambient music, deep listening, fiction and art. Take a little time away from the noise.</p>
-<div class="hero-controls"><button type="button" class="primary" id="start"><span class="triangle" aria-hidden="true">▶</span><span id="start-label">Listen to Elsewhere</span></button><button type="button" class="text-button" id="lounge">Enter visual lounge ↗</button><a class="text-button watch-mobile" href="#watch">Watch ↓</a><button type="button" class="visual-gear" id="visual-settings" aria-label="Visual settings" aria-expanded="false" aria-controls="visual-settings-panel" title="Visual settings"><span aria-hidden="true">⚙</span></button></div>
+<div class="hero-controls"><button type="button" class="primary" id="start"><span class="triangle" aria-hidden="true">▶</span><span id="start-label">Listen to Elsewhere</span></button><button type="button" class="text-button" id="lounge">Enter visual lounge ↗</button><a class="text-button watch-mobile" href="#watch">Watch ↓</a><a class="text-button watch-mobile" href="#gallery">Gallery ↓</a><button type="button" class="visual-gear" id="visual-settings" aria-label="Visual settings" aria-expanded="false" aria-controls="visual-settings-panel" title="Visual settings"><span aria-hidden="true">⚙</span></button></div>
 <p class="little-note">Continuous rotation · Remembers your listening</p>
 <div class="visual-controls" id="visual-settings-panel" hidden>
 <span class="visual-title">Visual world</span>
@@ -281,6 +282,7 @@ body:not(.lounge) .section-head{margin-bottom:16px}
 <button type="button" class="watch-card" data-video="crDyjXmDb28" data-title="Departures" aria-label="Watch Departures"><span class="watch-thumb"><img src="https://i.ytimg.com/vi/crDyjXmDb28/hqdefault.jpg" alt="" loading="lazy" draggable="false"><span class="watch-play" aria-hidden="true"><span>▶</span></span></span><span class="watch-caption"><span>Departures</span><span aria-hidden="true">↗</span></span></button>
 <button type="button" class="watch-card" data-video="b_eLcfwnf6Y" aria-label="Watch video 4"><span class="watch-thumb"><img src="https://i.ytimg.com/vi/b_eLcfwnf6Y/hqdefault.jpg" alt="" loading="lazy" draggable="false"><span class="watch-play" aria-hidden="true"><span>▶</span></span></span><span class="watch-caption"><span>Watch video</span><span aria-hidden="true">↗</span></span></button>
 </div></section>
+<section class="section wrap" id="gallery" aria-labelledby="gallery-title"><div class="section-head"><div><p class="kicker">Elsewhere art</p><h2 id="gallery-title">The Gallery</h2></div></div><article class="gallery-preview"><a href="elsewhere-gallery.html" data-gallery-entry aria-label="Enter the 3D Gallery"><img src="assets/images/elsewhere-library.webp" loading="lazy" alt="Imagined expansive architectural interior"></a><div><h3>Wilf Frost</h3><p>Wander through a three-dimensional exhibition of Wilf’s artwork, or visit the gift shop.</p><a href="elsewhere-gallery.html" class="primary" data-gallery-entry>Enter the gallery ↗</a></div></article></section>
 </main>
 <dialog class="watch-dialog" id="watch-dialog" aria-labelledby="watch-dialog-title"><div class="watch-shell" id="watch-shell"><div class="watch-dialog-head"><h3 id="watch-dialog-title">Watch</h3><div class="watch-dialog-actions"><button type="button" class="watch-size" id="watch-size" aria-label="Minimise fullscreen">Minimise ⤡</button><button type="button" class="round" id="watch-close" aria-label="Close video" title="Close video">×</button></div></div><div class="watch-player" id="watch-player"></div><a class="watch-external" id="watch-external" target="_blank" rel="noopener noreferrer">Open on YouTube ↗</a></div></dialog>
 <footer class="wrap bottom"><a href="index.html">← Back to Black Unicorn Music</a><span>© 2026 Black Unicorn Records &amp; Audio</span></footer>
@@ -587,7 +589,7 @@ watchTrack.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)re
 function finishWatchDrag(){if(!drag)return;suppressWatchClick=drag.moved;drag=null;watchTrack.classList.remove('dragging');if(suppressWatchClick)setTimeout(()=>{suppressWatchClick=false},0)}
 watchTrack.addEventListener('pointerup',finishWatchDrag);watchTrack.addEventListener('pointercancel',finishWatchDrag);watchTrack.addEventListener('pointerleave',()=>{if(drag&&!drag.moved)finishWatchDrag()});
 watchTrack.addEventListener('click',e=>{if(suppressWatchClick){e.preventDefault();e.stopImmediatePropagation()}},true);
-document.querySelectorAll('main a[href*="bandcamp.com/"]').forEach(a=>a.addEventListener('click',pauseListening));
+document.querySelectorAll('main a[href*="bandcamp.com/"], [data-gallery-entry]').forEach(a=>a.addEventListener('click',pauseListening));
 syncButtons();
 refreshCloudTracks().finally(()=>{
  if(loaded)return;
