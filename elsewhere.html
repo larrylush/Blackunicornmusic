@@ -258,7 +258,10 @@ function saveListening(force=false){
 }
 function pauseListening(){wantsPlay=false;audio.pause();saveListening(true);syncButtons();setStatus('Paused')}
 const titleFromFilename=name=>name.replace(/\.mp3$/i,'').replace(/^\d+\s*(?:[-_.]\s*|\s+)/,'').trim()||name;
+let cloudRefreshing=false;
 async function refreshCloudTracks(){
+ if(cloudRefreshing)return;
+ cloudRefreshing=true;
  try{
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),6000);
   const response=await fetch(new URL('playlists/elsewhere.json',cloudRoot),{cache:'no-store',signal:controller.signal}).finally(()=>clearTimeout(timeout));
@@ -273,13 +276,17 @@ async function refreshCloudTracks(){
   if(!cloud.length)return;
   const names=new Set(cloud.map(t=>t.file.toLowerCase()));
   if(loaded){ // Keep the currently loaded track and its queue index stable.
-   tracks.push(...cloud.filter(t=>!tracks.some(x=>x.file.toLowerCase()===t.file.toLowerCase())));
+   const existing=new Set(tracks.filter(t=>t.url).map(t=>t.url));
+   const fresh=cloud.filter(t=>!existing.has(t.url));
+   if(!fresh.length)return;
+   tracks.push(...fresh);
   }else{
    const legacy=tracks.filter(t=>!names.has(t.file.toLowerCase()));
    tracks.splice(0,tracks.length,...cloud,...legacy);current=0;
   }
   bag=[];renderQueue();render();
  }catch{}  // The original local catalogue remains usable if Cloudflare is unavailable.
+ finally{cloudRefreshing=false}
 }
 const fmt=t=>Number.isFinite(t)&&t>=0?Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'):'–:–';
 const announce=msg=>{$('feedback').textContent=msg};
@@ -451,6 +458,7 @@ refreshCloudTracks().finally(()=>{
  const index=tracks.findIndex(t=>trackId(t)===saved.track||t.file===saved.file);
  load(index<0?0:index,wantsPlay,index<0?0:Number(saved.position)||0);
 });
+setInterval(refreshCloudTracks,60000);
 })();
 </script>
 </body>
