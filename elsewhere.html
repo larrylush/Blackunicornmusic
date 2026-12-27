@@ -104,6 +104,8 @@ body:not(.lounge) .section-head{margin-bottom:16px}
 @media(max-width:600px){#visual-settings-panel{padding:12px;gap:8px}.visual-gear{font-size:21px}}
 
 .collection-fold{margin-top:16px;border:1px solid var(--line);border-radius:14px;background:#101d23}.collection-fold>summary{display:flex;align-items:center;gap:12px;padding:17px 20px;cursor:pointer;color:var(--accent);list-style:none;font-weight:550}.collection-fold>summary::-webkit-details-marker{display:none}.collection-fold>summary::after{content:'+';font-size:23px;font-weight:400;margin-left:auto}.collection-fold[open]>summary::after{content:'−'}.collection-fold>summary span{font-size:12px;color:var(--muted);font-weight:400}.collection-fold[open]>summary{border-bottom:1px solid var(--line)}.collection-fold>.albums,.collection-fold>.fiction-shelf{padding:18px;margin:0}@media(max-width:600px){.collection-fold>summary{padding:12px 14px}.collection-fold>.albums,.collection-fold>.fiction-shelf{padding:12px}}
+/* Watch: swipeable editorial film shelf, with on-demand YouTube playback. */
+.watch-mobile{display:none}.watch-heading{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:16px}.watch-heading .section-head{margin:0;flex:1}.watch-arrows{display:flex;gap:8px;flex-shrink:0}.watch-track{display:flex;gap:15px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-inline:contain;scrollbar-width:thin;scrollbar-color:#66827e transparent;padding:8px 4px 16px;cursor:grab}.watch-track.dragging{cursor:grabbing;scroll-snap-type:none;user-select:none}.watch-card{flex:0 0 clamp(235px,31%,360px);min-width:0;scroll-snap-align:start;text-align:left;background:#12242b;border:1px solid var(--line);border-radius:12px;overflow:hidden;padding:0;cursor:pointer;transition:border-color .2s,background .2s}.watch-card:hover,.watch-card:focus-visible{border-color:var(--accent);background:#1b3037}.watch-thumb{display:block;position:relative;aspect-ratio:16/9;background:#21363e;overflow:hidden}.watch-thumb img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}.watch-play{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(0deg,#0005,transparent 70%)}.watch-play span{display:grid;place-items:center;border:1px solid #fff9;border-radius:50%;width:48px;height:48px;background:#091219be;color:white;font-size:19px;padding-left:3px}.watch-caption{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;font-size:14px;color:var(--accent)}.watch-dialog{width:min(960px,94vw);max-height:92vh;padding:clamp(12px,2.4vw,25px);margin:auto;border:1px solid var(--line);border-radius:16px;background:#101d23;color:var(--text);box-shadow:0 20px 80px #000b;overflow:auto}.watch-dialog::backdrop{background:#000d;backdrop-filter:blur(8px)}.watch-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.watch-dialog-head h3{margin:0;font:400 25px var(--serif)}.watch-player{aspect-ratio:16/9;background:#000}.watch-player iframe{border:0;width:100%;height:100%;display:block}.watch-external{display:inline-block;margin-top:12px;color:var(--accent);font-size:13px;text-decoration:underline;text-underline-offset:4px}body.lounge .watch-mobile{display:none}@media(max-width:600px){body:not(.lounge) .watch-mobile{display:inline-block}.watch-card{flex-basis:78%}.watch-heading{align-items:center}.watch-arrows .round{width:32px;height:32px}}
 </style>
 </head>
 <body>
@@ -115,7 +117,7 @@ body:not(.lounge) .section-head{margin-bottom:16px}
 </div>
 <header class="wrap top">
 <a class="brand" href="index.html"><img src="assets/images/black-unicorn-footer-300.png" alt="">BLACK UNICORN<br>MUSIC</a>
-<nav aria-label="Elsewhere"><a href="#rotation">The rotation</a><a href="#audio-fiction">Audio drama &amp; fiction</a><a href="#sound-journeys">Sound journeys</a><a href="#deep-listening">Deep listening</a></nav>
+<nav aria-label="Elsewhere"><a href="#rotation">The rotation</a><a href="#audio-fiction">Audio drama &amp; fiction</a><a href="#sound-journeys">Sound journeys</a><a href="#deep-listening">Deep listening</a><a href="#watch">Watch</a></nav>
 <button type="button" class="text-button close-lounge" id="close-lounge">Exit lounge ×</button>
 </header>
 <div class="wrap hero">
@@ -123,7 +125,7 @@ body:not(.lounge) .section-head{margin-bottom:16px}
 <h1>Elsewhere<span style="font-size:.46em;color:#bedbd2">.</span></h1>
 <p class="sub">Somewhere to go when you need to be somewhere else.</p>
 <p class="intro">Ambient music, deep listening, fiction and art. Take a little time away from the noise.</p>
-<div class="hero-controls"><button type="button" class="primary" id="start"><span class="triangle" aria-hidden="true">▶</span><span id="start-label">Listen to Elsewhere</span></button><button type="button" class="text-button" id="lounge">Enter visual lounge ↗</button><button type="button" class="visual-gear" id="visual-settings" aria-label="Visual settings" aria-expanded="false" aria-controls="visual-settings-panel" title="Visual settings"><span aria-hidden="true">⚙</span></button></div>
+<div class="hero-controls"><button type="button" class="primary" id="start"><span class="triangle" aria-hidden="true">▶</span><span id="start-label">Listen to Elsewhere</span></button><button type="button" class="text-button" id="lounge">Enter visual lounge ↗</button><a class="text-button watch-mobile" href="#watch">Watch ↓</a><button type="button" class="visual-gear" id="visual-settings" aria-label="Visual settings" aria-expanded="false" aria-controls="visual-settings-panel" title="Visual settings"><span aria-hidden="true">⚙</span></button></div>
 <p class="little-note">Continuous rotation · Remembers your listening</p>
 <div class="visual-controls" id="visual-settings-panel" hidden>
 <span class="visual-title">Visual world</span>
@@ -233,7 +235,16 @@ body:not(.lounge) .section-head{margin-bottom:16px}
 <article class="album"><a href="https://newlondonschoolofelectronics.bandcamp.com/track/voices-of-the-rainforest-full-mix-remastered-bonus" target="_blank" rel="noopener"><img src="https://f4.bcbits.com/img/a4236162145_5.jpg" alt="Voices of the Rainforest Full Mix (Remastered) [BONUS] cover" loading="lazy"><h3>Voices of the Rainforest Full Mix (Remastered) [BONUS]</h3><p>New London School of Electronics</p><p class="action">Explore track ↗</p></a></article>
 </div></details>
 </section>
+<section class="section wrap" id="watch" aria-labelledby="watch-title">
+<div class="watch-heading"><div class="section-head"><div><p class="kicker">Elsewhere on screen</p><h2 id="watch-title">Watch</h2></div></div><div class="watch-arrows"><button type="button" id="watch-prev" class="round" aria-label="Previous videos">‹</button><button type="button" id="watch-next" class="round" aria-label="Next videos">›</button></div></div>
+<div class="watch-track" id="watch-track" aria-label="Watch carousel">
+<button type="button" class="watch-card" data-video="ObaIEBai33Q" aria-label="Watch video 1"><span class="watch-thumb"><img src="https://i.ytimg.com/vi/ObaIEBai33Q/hqdefault.jpg" alt="" loading="lazy" draggable="false"><span class="watch-play" aria-hidden="true"><span>▶</span></span></span><span class="watch-caption"><span>Watch video</span><span aria-hidden="true">↗</span></span></button>
+<button type="button" class="watch-card" data-video="crDyjXmDb28" aria-label="Watch video 2"><span class="watch-thumb"><img src="https://i.ytimg.com/vi/crDyjXmDb28/hqdefault.jpg" alt="" loading="lazy" draggable="false"><span class="watch-play" aria-hidden="true"><span>▶</span></span></span><span class="watch-caption"><span>Watch video</span><span aria-hidden="true">↗</span></span></button>
+<button type="button" class="watch-card" data-video="Rp7op43eUYw" aria-label="Watch video 3"><span class="watch-thumb"><img src="https://i.ytimg.com/vi/Rp7op43eUYw/hqdefault.jpg" alt="" loading="lazy" draggable="false"><span class="watch-play" aria-hidden="true"><span>▶</span></span></span><span class="watch-caption"><span>Watch video</span><span aria-hidden="true">↗</span></span></button>
+<button type="button" class="watch-card" data-video="b_eLcfwnf6Y" aria-label="Watch video 4"><span class="watch-thumb"><img src="https://i.ytimg.com/vi/b_eLcfwnf6Y/hqdefault.jpg" alt="" loading="lazy" draggable="false"><span class="watch-play" aria-hidden="true"><span>▶</span></span></span><span class="watch-caption"><span>Watch video</span><span aria-hidden="true">↗</span></span></button>
+</div></section>
 </main>
+<dialog class="watch-dialog" id="watch-dialog" aria-labelledby="watch-dialog-title"><div class="watch-dialog-head"><h3 id="watch-dialog-title">Watch</h3><button type="button" class="round" id="watch-close" aria-label="Close video">×</button></div><div class="watch-player" id="watch-player"></div><a class="watch-external" id="watch-external" target="_blank" rel="noopener noreferrer">Open on YouTube ↗</a></dialog>
 <footer class="wrap bottom"><a href="index.html">← Back to Black Unicorn Music</a><span>© 2026 Black Unicorn Records &amp; Audio</span></footer>
 <audio id="audio" preload="none"></audio>
 <script src="elsewhere-visuals.js?v=6"></script>
@@ -320,6 +331,7 @@ function load(i,autoplay,offset=0,remember=true){
  saveListening(true);
 }
 function playAudio(){
+ if($('watch-dialog').open){pauseListening();return}
  wantsPlay=true;
  if(!loaded){const choices=tracks.map((_,i)=>i).filter(i=>trackId(tracks[i])!==saved.track&&tracks[i].file!==saved.file);bag=[];history=[];load(choices.length?choices[Math.floor(Math.random()*choices.length)]:0,true);return}
  saveListening(true);announce('');
@@ -366,7 +378,7 @@ $('shuffle').onclick=()=>{shuffle=!shuffle;bag=[];$('shuffle').setAttribute('ari
 audio.volume=typeof saved.volume==='number'&&Number.isFinite(saved.volume)?Math.max(0,Math.min(1,saved.volume)):Number($('volume').value);
 $('volume').value=audio.volume;
 $('volume').oninput=()=>{audio.volume=Number($('volume').value);saveListening(true)};
-audio.addEventListener('play',()=>{syncButtons();saveListening(true)});audio.addEventListener('pause',()=>{syncButtons();if(!audio.ended)setStatus('Paused')});
+audio.addEventListener('play',()=>{if($('watch-dialog').open){pauseListening();return}syncButtons();saveListening(true)});audio.addEventListener('pause',()=>{syncButtons();if(!audio.ended)setStatus('Paused')});
 audio.addEventListener('playing',()=>{setStatus('Playing · Elsewhere');announce('');syncButtons()});
 audio.addEventListener('waiting',()=>{if(!audio.paused)setStatus('Buffering…')});
 audio.addEventListener('ended',()=>next(true));
@@ -470,6 +482,36 @@ try{
  activate(primary,'webgl');
 }catch(e){console.info('Elsewhere: using Canvas visual engine');canvasFallback()}
 if('mediaSession' in navigator){for(const [action,handler] of [['play',playAudio],['pause',pauseListening],['previoustrack',previous],['nexttrack',()=>next(true)]])try{navigator.mediaSession.setActionHandler(action,handler)}catch{}}
+/* Only one listening source at a time. Video embeds exist only while open. */
+const watchDialog=$('watch-dialog'),watchTrack=$('watch-track'),watchPlayer=$('watch-player');
+let watchTrigger=null;
+function openVideo(card){
+ const id=card.dataset.video;if(!/^[A-Za-z0-9_-]{11}$/.test(id))return;
+ pauseListening();watchTrigger=card;
+ const iframe=document.createElement('iframe');iframe.title='YouTube video';iframe.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';iframe.allowFullscreen=true;iframe.referrerPolicy='strict-origin-when-cross-origin';
+ iframe.src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&rel=0';
+ $('watch-external').href='https://www.youtube.com/watch?v='+id;
+ watchDialog.showModal();watchPlayer.replaceChildren(iframe);
+ $('watch-close').focus();
+}
+function closeVideo(){watchPlayer.replaceChildren();if(watchDialog.open)watchDialog.close()}
+$('watch-close').onclick=closeVideo;
+watchDialog.addEventListener('cancel',e=>{e.preventDefault();closeVideo()});
+watchDialog.addEventListener('close',()=>{watchPlayer.replaceChildren();if(watchTrigger)watchTrigger.focus({preventScroll:true})});
+watchDialog.addEventListener('click',e=>{if(e.target===watchDialog){const r=watchDialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeVideo()}});
+$('watch-external').addEventListener('click',()=>{pauseListening();closeVideo()});
+watchTrack.querySelectorAll('.watch-card').forEach(card=>card.addEventListener('click',()=>openVideo(card)));
+function scrollWatch(dir){watchTrack.scrollBy({left:dir*(watchTrack.querySelector('.watch-card').offsetWidth+15),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}
+$('watch-prev').onclick=()=>scrollWatch(-1);$('watch-next').onclick=()=>scrollWatch(1);
+function watchArrows(){$('watch-prev').disabled=watchTrack.scrollLeft<=2;$('watch-next').disabled=watchTrack.scrollLeft+watchTrack.clientWidth>=watchTrack.scrollWidth-2}
+watchTrack.addEventListener('scroll',watchArrows,{passive:true});window.addEventListener('resize',watchArrows);watchArrows();
+let drag=null,suppressWatchClick=false;
+watchTrack.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0)return;drag={id:e.pointerId,x:e.clientX,left:watchTrack.scrollLeft,moved:false};suppressWatchClick=false});
+watchTrack.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x;if(!drag.moved&&Math.abs(dx)<7)return;if(!drag.moved){drag.moved=true;watchTrack.setPointerCapture(e.pointerId);watchTrack.classList.add('dragging')}watchTrack.scrollLeft=drag.left-dx;e.preventDefault()});
+function finishWatchDrag(){if(!drag)return;suppressWatchClick=drag.moved;drag=null;watchTrack.classList.remove('dragging');if(suppressWatchClick)setTimeout(()=>{suppressWatchClick=false},0)}
+watchTrack.addEventListener('pointerup',finishWatchDrag);watchTrack.addEventListener('pointercancel',finishWatchDrag);watchTrack.addEventListener('pointerleave',()=>{if(drag&&!drag.moved)finishWatchDrag()});
+watchTrack.addEventListener('click',e=>{if(suppressWatchClick){e.preventDefault();e.stopImmediatePropagation()}},true);
+document.querySelectorAll('main a[href*="bandcamp.com/"]').forEach(a=>a.addEventListener('click',pauseListening));
 syncButtons();
 refreshCloudTracks().finally(()=>{
  if(loaded)return;
