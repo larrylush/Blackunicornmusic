@@ -21,7 +21,7 @@ float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(ha
 float mistNoise(vec2 p){return noise(p)*.65+noise(p*2.35+6.1)*.25+noise(p*5.2)*.10;}
 vec3 photo(float id,vec2 p){
  vec2 cell=vec2(mod(id,2.),floor(id/2.));
- return texture2D(uPhotos,(cell+clamp(p,vec2(.002),vec2(.998)))/vec2(2.,3.)).rgb;
+ return texture2D(uPhotos,(cell+clamp(p,vec2(.002),vec2(.998)))/vec2(2.,5.)).rgb;
 }
 vec3 painting(float id,vec2 p){
  vec2 cell=vec2(mod(id,4.),floor(id/4.));
@@ -137,6 +137,22 @@ vec3 atmosphere(vec2 uv,float t){
  }
  return c*1.02;
 }
+// Gentle perspective relief, with conservative displacement to preserve straight architecture.
+vec3 imagined(float id,vec2 uv,float t){
+ vec2 p=cover(uv);
+ float forest=1.-step(.3,abs(id-8.));
+ float edge=smoothstep(.15,.55,abs(p.x-.5));
+ float nearFloor=smoothstep(.48,.98,p.y);
+ float depth=.15+.57*max(nearFloor,edge*.65);
+ float travel=.5+.5*sin(t*.047+uSeed*.8);
+ vec2 shift=vec2(sin(t*.039+uSeed*.8),cos(t*.031))*.013;
+ vec2 q=.5+(p-.5)*(1.-.065-.035*travel-depth*(.023+.047*travel))+shift*(.4+depth);
+ vec3 c=photo(id,q);
+ float light=exp(-dot(uv-vec2(.22*sin(t*.024),.35),uv-vec2(.22*sin(t*.024),.35))*1.6);
+ c+=vec3(.06,.046,.026)*light*(.5+.5*sin(t*.029));
+ float veil=exp(-pow((uv.y+.2+.035*sin(t*.031))/.32,2.))*smoothstep(.38,.75,mistNoise(vec2(uv.x*2.7+t*.02,uv.y*4.5)));
+ return mix(c,vec3(.57,.68,.59),forest*veil*.08);
+}
 vec3 photoSoft(float id,vec2 p,float b){
  vec3 c=photo(id,p)*.26;
  c+=(photo(id,p+vec2(b,0.))+photo(id,p-vec2(b,0.))+photo(id,p+vec2(0.,b*1.78))+photo(id,p-vec2(0.,b*1.78)))*.12;
@@ -192,6 +208,7 @@ void main(){
  else if(uPhotoReady>.5){
   if(uMode<2){float id=float(uMode*2)+mod(uSeed,2.);c=relief(id,uv,uTime);}
   else if(uMode==2)c=atmosphere(uv,uTime);
+  else if(uMode>=5)c=imagined(float(uMode+1),uv,uTime);
   else c=dreamZoom(uv,uTime,false);
  }
  float vignette=1.-.16*smoothstep(.6,1.9,length(uv*vec2(.76,1.)));
@@ -264,11 +281,16 @@ void main(){
     loadPhotos(){
       if(this.photoLoading||this.photoReady)return;
       this.photoLoading=true;
-      const paths=['landscape','landscape-2','interior-1','interior-2','abstract-1','abstract-2'].map(n=>'assets/images/elsewhere-'+n+'.webp');
+      const paths=['landscape','landscape-2','interior-1','interior-2','abstract-1','abstract-2','airport','library','forest','observatory'].map(n=>'assets/images/elsewhere-'+n+'.webp');
       Promise.all(paths.map(src=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=src}))).then(images=>{
-        const tileW=1008,tileH=567,atlas=document.createElement('canvas');atlas.width=tileW*2;atlas.height=tileH*3;
+        const tileH=Math.min(567,Math.floor(this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE)/5)),tileW=Math.floor(tileH*16/9),atlas=document.createElement('canvas');atlas.width=tileW*2;atlas.height=tileH*5;
         const ctx=atlas.getContext('2d',{alpha:false});
-        images.forEach((img,i)=>ctx.drawImage(img,(i%2)*tileW,Math.floor(i/2)*tileH,tileW,tileH));
+        images.forEach((img,i)=>{
+          const x=(i%2)*tileW,y=Math.floor(i/2)*tileH;
+          if(i<6){ctx.drawImage(img,x,y,tileW,tileH);return}
+          const scale=Math.max(tileW/img.naturalWidth,tileH/img.naturalHeight),sw=tileW/scale,sh=tileH/scale;
+          ctx.drawImage(img,(img.naturalWidth-sw)/2,(img.naturalHeight-sh)/2,sw,sh,x,y,tileW,tileH);
+        });
         this.photoAtlas=atlas;this.photoLoading=false;if(this.alive)this.uploadPhotos();
       }).catch(()=>{this.photoLoading=false;this.photoFailed=true;this.onPhotos(false)});
     }

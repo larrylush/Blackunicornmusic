@@ -28,7 +28,7 @@ class CanvasWorlds{
   }
   this.loadArtwork();this.loadPhotos();return true
  }
- photoPaths(){return ['landscape','landscape-2','interior-1','interior-2','abstract-1','abstract-2'].map(n=>'assets/images/elsewhere-'+n+'.webp')}
+ photoPaths(){return ['landscape','landscape-2','interior-1','interior-2','abstract-1','abstract-2','airport','library','forest','observatory'].map(n=>'assets/images/elsewhere-'+n+'.webp')}
  loadImages(paths){return Promise.all(paths.map(src=>new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=src})))}
  smooth(a,b,v){let x=clamp((v-a)/(b-a),0,1);return x*x*(3-2*x)}
  windowMask(id,x,y){
@@ -77,8 +77,9 @@ class CanvasWorlds{
     c.drawImage(this.photos[id%2],0,0,864,486);c.globalAlpha=.30;c.drawImage(this.photos[4+id%2],0,0,864,486);c.globalAlpha=1;
     return this.maskLayer(a,(x,y)=>this.windowMask(id,x,y))
    });
-   this.ribbonLayers=this.photos.slice(4).map(img=>this.maskLayer(img,(x,y,r,g,b)=>this.smooth(.09,.50,(r*.26+g*.55+b*.19)/255)*.80));
-   this.dream=this.photos.map(img=>this.portalTexture(img));this.dreamSoft=this.photos.map(img=>this.portalTexture(img,false,true));
+   this.ribbonLayers=this.photos.slice(4,6).map(img=>this.maskLayer(img,(x,y,r,g,b)=>this.smooth(.09,.50,(r*.26+g*.55+b*.19)/255)*.80));
+   this.dream=this.photos.slice(0,6).map(img=>this.portalTexture(img));this.dreamSoft=this.photos.slice(0,6).map(img=>this.portalTexture(img,false,true));
+   this.imaginedLayers=this.photos.slice(6).map(img=>{const a=document.createElement("canvas");a.width=864;a.height=486;const ctx=a.getContext("2d");const scale=Math.max(864/img.width,486/img.height);ctx.drawImage(img,(864-img.width*scale)/2,(486-img.height*scale)/2,img.width*scale,img.height*scale);return this.maskLayer(a,(x,y)=>this.smooth(.42,.95,Math.max(y,Math.abs(x-.5)*1.25))*.75)});
    this.photoReady=true;this.onPhotos(true);if(this.paused)this.draw()
   }catch{this.photoFailed=true;this.onPhotos(false)}
  }
@@ -143,6 +144,14 @@ class CanvasWorlds{
     this.glow(x,y,h*(.003+.013*z),'rgba(222,207,167,'+(.03+.07*z)+')')
    }
   }
+ }
+ imagined(w,h,t,id){
+  const c=this.ctx,travel=.5+.5*sin(t*.047+this.seed*.8),dx=w*.012*sin(t*.039+this.seed*.8),dy=h*.014*cos(t*.031);
+  const img=this.photos[id],layer=this.imaginedLayers[id-6];
+  this.coverImage(img,w,h,1.065+.032*travel,dx*.45,dy*.45);
+  this.coverImage(layer,w,h,1.08+.055*travel,dx*.95,dy*.95,0,.62);
+  this.glow(w*(.5+.10*sin(t*.024)),h*.31,h*.68,'rgba(244,220,170,'+(.03+.01*sin(t*.029))+')');
+  if(id===8)for(let i=0;i<3;i++){c.save();c.translate(w*(.5+.2*sin(t*.025+i)),h*(.5+i*.12));c.scale(2.4,.43);this.glow(0,0,h*.21,'rgba(155,185,158,.035)');c.restore()}
  }
  abstract(w,h,t){
   const c=this.ctx,style=this.seed%6,idx=this.seed%2,p=this.photos[4+idx],q=this.photos[5-idx],phase=t*.072;
@@ -219,6 +228,7 @@ class CanvasWorlds{
   else if(this.photoReady){
    if(this.mode<2)this.relief(w,h,t,this.mode*2+this.seed%2);
    else if(this.mode===2)this.abstract(w,h,t);
+   else if(this.mode>=5)this.imagined(w,h,t,this.mode+1);
    else this.zoom(w,h,t,false);
   }
   if(this.fade<1){c.fillStyle='rgba(8,15,27,'+(1-this.fade)+')';c.fillRect(0,0,w,h)}

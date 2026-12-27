@@ -138,6 +138,8 @@ body:not(.lounge) .section-head{margin-bottom:16px}
 <div class="worlds" role="group" aria-label="Choose a visual world">
 <button type="button" data-world="mixed" aria-pressed="true">Mix</button>
 <button type="button" data-world="landscape" aria-pressed="false">Landscapes</button>
+<button type="button" data-world="imagined" aria-pressed="false">Imagined spaces</button>
+<button type="button" data-world="forest" aria-pressed="false">Forest</button>
 <button type="button" data-world="abstract" aria-pressed="false">Abstract spaces</button>
 </div>
 <div class="scene-meta"><span id="scene-name">Drifting landscapes</span><button type="button" class="scene-next" id="scene-next" aria-label="Next visual scene">Next scene →</button><label class="abstract-style" id="abstract-style-label" hidden>Style <select id="abstract-style" aria-label="Abstract visual style"><option value="0">Silk currents</option><option value="1">Liquid aurora</option><option value="2">Prismatic glass</option><option value="3">Reflected silk</option><option value="4">Nebula drift</option><option value="5">Chromatic tides</option></select></label><label class="drift-speed" id="drift-speed-label">Drift speed <input id="visual-speed" type="range" min=".15" max="1.25" step=".05" value=".50" aria-label="Visual travel speed"></label></div>
@@ -254,8 +256,8 @@ body:not(.lounge) .section-head{margin-bottom:16px}
 <dialog class="watch-dialog" id="watch-dialog" aria-labelledby="watch-dialog-title"><div class="watch-shell" id="watch-shell"><div class="watch-dialog-head"><h3 id="watch-dialog-title">Watch</h3><div class="watch-dialog-actions"><button type="button" class="watch-size" id="watch-size" aria-label="Minimise fullscreen">Minimise ⤡</button><button type="button" class="round" id="watch-close" aria-label="Close video" title="Close video">×</button></div></div><div class="watch-player" id="watch-player"></div><a class="watch-external" id="watch-external" target="_blank" rel="noopener noreferrer">Open on YouTube ↗</a></div></dialog>
 <footer class="wrap bottom"><a href="index.html">← Back to Black Unicorn Music</a><span>© 2026 Black Unicorn Records &amp; Audio</span></footer>
 <audio id="audio" preload="none"></audio>
-<script src="elsewhere-visuals.js?v=6"></script>
-<script src="elsewhere-canvas.js?v=6"></script>
+<script src="elsewhere-visuals.js?v=7"></script>
+<script src="elsewhere-canvas.js?v=7"></script>
 <script>
 (()=>{
 'use strict';
@@ -414,12 +416,17 @@ const scenes=[
  {name:'Otherworldly interiors',kind:'interior',src:'assets/images/elsewhere-interior-1.webp'},
  {name:'Luminous currents',kind:'abstract',src:'assets/images/elsewhere-abstract-1.webp'},
  {name:'Dream passage',kind:'infinite',src:'assets/images/elsewhere-abstract-2.webp'},
- {name:'Through Wilf’s paintings',kind:'wilf',src:'sonic-deck-mobile-assets/wilf-01.webp'}
+ {name:'Through Wilf’s paintings',kind:'wilf',src:'sonic-deck-mobile-assets/wilf-01.webp'},
+ {name:'The airport beyond time',kind:'imagined',src:'assets/images/elsewhere-airport.webp'},
+ {name:'The suspended library',kind:'imagined',src:'assets/images/elsewhere-library.webp'},
+ {name:'Forest cathedral',kind:'forest',src:'assets/images/elsewhere-forest.webp'},
+ {name:'The ocean observatory',kind:'imagined',src:'assets/images/elsewhere-observatory.webp'}
 ];
 const worldButtons=Array.from(document.querySelectorAll('[data-world]'));
 let world='mixed',sceneIndex=0,variant=0,sceneTimer=0,renderer=null,available=false;
 const interval=120000;
-const activeScenes=[0,2];
+const activeScenes=[0,5,6,7,8,2];
+const worldScenes={landscape:[0],abstract:[2],imagined:[5,6,8,1],forest:[7]};
 const nextScene=()=>activeScenes[(activeScenes.indexOf(sceneIndex)+1)%activeScenes.length];
 function syncVisualStatus(){
  const scene=scenes[sceneIndex];
@@ -455,12 +462,17 @@ worldButtons.forEach(button=>button.addEventListener('click',()=>{
  world=button.dataset.world;
  worldButtons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
  if(world!=='mixed'){
-   const index=scenes.findIndex(s=>s.kind===world);
+   const index=worldScenes[world]?.[0]??scenes.findIndex(s=>s.kind===world);
    if(index!==sceneIndex)showScene(index);
  }
  schedule();
 }));
-$('scene-next').onclick=()=>world==='mixed'?showScene(nextScene()):showScene(sceneIndex,(variant+1)%[2,2,6,6,8][sceneIndex]);
+$('scene-next').onclick=()=>{
+ if(world==='mixed'){showScene(nextScene());return}
+ const group=worldScenes[world]||[sceneIndex];
+ if(group.length>1){showScene(group[(group.indexOf(sceneIndex)+1)%group.length]);return}
+ showScene(sceneIndex,(variant+1)%([2,2,6,6,8,2,2,2,2][sceneIndex]||2));
+};
  $('abstract-style').onchange=()=>showScene(2,Number($('abstract-style').value));
 function motion(){
  document.body.classList.toggle('motion-off',motionPaused);
