@@ -123,7 +123,7 @@ body:not(.lounge) .section-head{margin-bottom:16px}
 <p class="sub">Somewhere to go when you need to be somewhere else.</p>
 <p class="intro">Ambient music, deep listening, fiction and art. Take a little time away from the noise.</p>
 <div class="hero-controls"><button type="button" class="primary" id="start"><span class="triangle" aria-hidden="true">▶</span><span id="start-label">Listen to Elsewhere</span></button><button type="button" class="text-button" id="lounge">Enter visual lounge ↗</button><button type="button" class="visual-gear" id="visual-settings" aria-label="Visual settings" aria-expanded="false" aria-controls="visual-settings-panel" title="Visual settings"><span aria-hidden="true">⚙</span></button></div>
-<p class="little-note">Continuous rotation · No autoplay</p>
+<p class="little-note">Continuous rotation · Remembers your listening</p>
 <div class="visual-controls" id="visual-settings-panel" hidden>
 <span class="visual-title">Visual world</span>
 <div class="worlds" role="group" aria-label="Choose a visual world">
@@ -245,6 +245,18 @@ const tracks=[
 ];
 const cloudRoot=new URL('https://black-unicorn-radio.blackunirecords.workers.dev/');
 const audio=$('audio');let current=0,shuffle=false,bag=[],sleepUntil=0,timerTick=0,loaded=false;
+const cookieName='bu_elsewhere_state';
+function readState(){
+ try{return JSON.parse(decodeURIComponent(document.cookie.split('; ').find(x=>x.startsWith(cookieName+'='))?.slice(cookieName.length+1)||'null'))||{}}catch{return {}}
+}
+const saved=readState();let wantsPlay=saved.playing!==false,saveAt=0,pendingPosition=null;
+const trackId=t=>t.url||t.file;
+function saveListening(force=false){
+ if(!loaded||(!force&&Date.now()-saveAt<5000))return;
+ saveAt=Date.now();
+ try{document.cookie=cookieName+'='+encodeURIComponent(JSON.stringify({track:trackId(tracks[current]),file:tracks[current].file,position:pendingPosition??(Number.isFinite(audio.currentTime)?Math.max(0,audio.currentTime):0),playing:wantsPlay,volume:audio.volume,shuffle}))+'; Max-Age=2592000; Path='+new URL('.',location.href).pathname+'; SameSite=Lax; Secure'}catch{}
+}
+function pauseListening(){wantsPlay=false;audio.pause();saveListening(true);syncButtons();setStatus('Paused')}
 const titleFromFilename=name=>name.replace(/\.mp3$/i,'').replace(/^\d+\s*(?:[-_.]\s*|\s+)/,'').trim()||name;
 async function refreshCloudTracks(){
  try{
@@ -279,19 +291,26 @@ function render(){
   try{navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist,album:t.album,artwork:[{src:new URL(t.cover,location.href).href}]})}catch{}
  }
 }
-function load(i,autoplay){
+function load(i,autoplay,offset=0){
+ wantsPlay=!!autoplay;pendingPosition=Number.isFinite(offset)&&offset>0?offset:0;
  current=(i+tracks.length)%tracks.length;loaded=true;render();setStatus('Connecting…');
  $('seek').value=0;$('seek').disabled=true;$('elapsed').textContent='0:00';$('duration').textContent='–:–';
  audio.src=tracks[current].url||'arcade-music/'+encodeURIComponent(tracks[current].file);announce('');
- if(autoplay)playAudio();else{setStatus('Ready to listen');syncButtons()}
+ audio.onloadedmetadata=()=>{
+  if(pendingPosition!==null&&Number.isFinite(audio.duration))audio.currentTime=Math.max(0,Math.min(pendingPosition,audio.duration-.1));
+  pendingPosition=null;saveListening(true);
+ };
+ if(autoplay)playAudio();else{audio.preload='metadata';audio.load();setStatus('Paused');syncButtons()}
+ saveListening(true);
 }
 function playAudio(){
+ wantsPlay=true;
  if(!loaded){load(current,true);return}
- announce('');
+ saveListening(true);announce('');
  const src=audio.src;
  audio.play().catch(e=>{if(src!==audio.src||e.name==='AbortError')return;setStatus('Ready to listen');announce(e.name==='NotAllowedError'?'Press play to begin listening.':'Unable to play this track. Try the next one.');syncButtons()});
 }
-function toggle(){if(!audio.paused)audio.pause();else playAudio()}
+function toggle(){if(!audio.paused)pauseListening();else playAudio()}
 function next(autoplay=true){
  if(!shuffle){load(current+1,autoplay);return}
  if(tracks.length===1){load(0,autoplay);return}
@@ -317,18 +336,22 @@ tracks.forEach((t,i)=>{
 }
 renderQueue();
 $('play').onclick=$('start').onclick=toggle;$('prev').onclick=previous;$('next').onclick=()=>next(!audio.paused);
-$('shuffle').onclick=()=>{shuffle=!shuffle;bag=[];$('shuffle').setAttribute('aria-pressed',String(shuffle));announce(shuffle?'Shuffle on':'Shuffle off')};
-audio.volume=Number($('volume').value);
-$('volume').oninput=()=>{audio.volume=Number($('volume').value)};
-audio.addEventListener('play',syncButtons);audio.addEventListener('pause',()=>{syncButtons();if(!audio.ended)setStatus('Paused')});
+shuffle=saved.shuffle===true;$('shuffle').setAttribute('aria-pressed',String(shuffle));
+$('shuffle').onclick=()=>{shuffle=!shuffle;bag=[];$('shuffle').setAttribute('aria-pressed',String(shuffle));saveListening(true);announce(shuffle?'Shuffle on':'Shuffle off')};
+audio.volume=typeof saved.volume==='number'&&Number.isFinite(saved.volume)?Math.max(0,Math.min(1,saved.volume)):Number($('volume').value);
+$('volume').value=audio.volume;
+$('volume').oninput=()=>{audio.volume=Number($('volume').value);saveListening(true)};
+audio.addEventListener('play',()=>{syncButtons();saveListening(true)});audio.addEventListener('pause',()=>{syncButtons();if(!audio.ended)setStatus('Paused')});
 audio.addEventListener('playing',()=>{setStatus('Playing · Elsewhere');announce('');syncButtons()});
 audio.addEventListener('waiting',()=>{if(!audio.paused)setStatus('Buffering…')});
 audio.addEventListener('ended',()=>next(true));
 audio.addEventListener('error',()=>{setStatus('Track unavailable');announce('Try the next track.');syncButtons()});
 audio.addEventListener('durationchange',()=>{if(Number.isFinite(audio.duration)&&audio.duration>0){$('duration').textContent=fmt(audio.duration);$('seek').disabled=false}});
-audio.addEventListener('timeupdate',()=>{$('elapsed').textContent=fmt(audio.currentTime);if(Number.isFinite(audio.duration)&&audio.duration>0)$('seek').value=1000*audio.currentTime/audio.duration});
+audio.addEventListener('timeupdate',()=>{$('elapsed').textContent=fmt(audio.currentTime);if(Number.isFinite(audio.duration)&&audio.duration>0)$('seek').value=1000*audio.currentTime/audio.duration;saveListening()});
+audio.addEventListener('seeked',()=>saveListening(true));
+window.addEventListener('pagehide',()=>saveListening(true));
 $('seek').oninput=()=>{if(Number.isFinite(audio.duration)&&audio.duration>0)audio.currentTime=Number($('seek').value)*audio.duration/1000};
-function checkTimer(){if(!sleepUntil)return;if(Date.now()>=sleepUntil){audio.pause();sleepUntil=0;clearInterval(timerTick);$('timer').value='0';announce('Sleep timer ended.');setStatus('Sleep timer · paused')}}
+function checkTimer(){if(!sleepUntil)return;if(Date.now()>=sleepUntil){pauseListening();sleepUntil=0;clearInterval(timerTick);$('timer').value='0';announce('Sleep timer ended.');setStatus('Sleep timer · paused')}}
 $('timer').onchange=()=>{
  clearInterval(timerTick);const minutes=Number($('timer').value);sleepUntil=minutes?Date.now()+minutes*60000:0;
  if(minutes){announce('Playback will stop in '+minutes+' minutes.');timerTick=setInterval(checkTimer,1000)}else announce('Sleep timer off.');
@@ -421,8 +444,13 @@ try{
  });
  activate(primary,'webgl');
 }catch(e){console.info('Elsewhere: using Canvas visual engine');canvasFallback()}
-if('mediaSession' in navigator){for(const [action,handler] of [['play',playAudio],['pause',()=>audio.pause()],['previoustrack',previous],['nexttrack',()=>next(true)]])try{navigator.mediaSession.setActionHandler(action,handler)}catch{}}
-render();syncButtons();refreshCloudTracks();
+if('mediaSession' in navigator){for(const [action,handler] of [['play',playAudio],['pause',pauseListening],['previoustrack',previous],['nexttrack',()=>next(true)]])try{navigator.mediaSession.setActionHandler(action,handler)}catch{}}
+render();syncButtons();
+refreshCloudTracks().finally(()=>{
+ if(loaded)return;
+ const index=tracks.findIndex(t=>trackId(t)===saved.track||t.file===saved.file);
+ load(index<0?0:index,wantsPlay,index<0?0:Number(saved.position)||0);
+});
 })();
 </script>
 </body>
