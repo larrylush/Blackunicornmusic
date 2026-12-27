@@ -42,6 +42,29 @@ body.lounge .scene{min-height:100svh}body.lounge .content,body.lounge .bottom,bo
 @media(min-width:1450px){.hero,.top,.radio-wrap{max-width:1370px}}@media(max-width:850px){.radio{grid-template-columns:1fr;gap:18px}.hero{padding-block:54px}.albums{grid-template-columns:repeat(2,minmax(0,1fr))}.queue{grid-template-columns:1fr}.scene{min-height:100svh}.cover{width:75px}.section-head{align-items:flex-start;flex-direction:column;gap:5px}}
 .buttons{flex-wrap:wrap}
 @media(max-width:470px){.top{padding-top:18px}.top nav{gap:12px;font-size:11px}.top nav a:first-child{display:none}.hero h1{font-size:clamp(58px,15vw,80px)}.hero .sub{font-size:23px}.hero .intro{font-size:14px}.hero{padding-block:42px}.hero-controls{gap:12px}.radio{padding:14px;gap:12px}.round{width:32px;height:32px}.round.main{width:42px;height:42px}.buttons{gap:6px}.timer-tools{gap:7px}.volume input{width:48px}.small{padding:5px 8px}select.small{max-width:90px}.radio-wrap{padding-bottom:20px}.albums{gap:16px 12px}.album h3{font-size:14px}.bottom{align-items:flex-start;flex-direction:column}}
+
+/* Compact mobile listening view; lounge and desktop remain unchanged. */
+@media(max-width:600px){
+body:not(.lounge) .top{padding-block:14px;}
+body:not(.lounge) .top nav{display:none}
+body:not(.lounge) .hero{align-content:end;padding-block:24px 18px;}
+body:not(.lounge) .hero h1{font-size:clamp(48px,12vw,70px);margin-bottom:10px}
+body:not(.lounge) .hero .kicker,body:not(.lounge) .hero .intro,body:not(.lounge) .hero .little-note{display:none}
+body:not(.lounge) .hero .sub{font-size:18px;margin-bottom:12px;max-width:290px}
+body:not(.lounge) .hero .primary{display:none}
+body:not(.lounge) .hero-controls{gap:16px}
+body:not(.lounge) .visual-controls{margin-top:8px;gap:4px}
+body:not(.lounge) .visual-title{display:none}
+body:not(.lounge) .radio{gap:8px;padding:12px;border-radius:14px}
+body:not(.lounge) .cover{width:52px}
+body:not(.lounge) .playing{gap:10px}
+body:not(.lounge) .track-name{font-size:19px}
+body:not(.lounge) .transport{gap:4px}
+body:not(.lounge) .feedback:empty{display:none}
+body:not(.lounge) .scene::before{background:linear-gradient(0deg,#091219ed 0%,#09121988 30%,#0912190c 70%,#09121925)}
+body:not(.lounge) .section{padding-block:36px}
+body:not(.lounge) .section-head{margin-bottom:16px}
+}
 </style>
 </head>
 <body>
