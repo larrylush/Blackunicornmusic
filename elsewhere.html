@@ -112,6 +112,35 @@ body:not(.lounge) .section-head{margin-bottom:16px}
 .watch-feature-title{display:block;margin:4px 0 14px;font:400 clamp(27px,4vw,45px)/1.1 var(--serif)}.watch-shelf-title{font:400 22px/1.2 var(--serif);margin:0}.watch-card{flex-basis:clamp(235px,36%,420px)}@media(max-width:600px){.watch-card{flex-basis:78%}.watch-feature-title{margin-bottom:8px}}
 /* Cinema / windowed player share a single iframe, so resizing never restarts playback. */
 .watch-dialog:not(.cinema){inset:0;width:min(960px,94vw);height:auto;max-height:92vh;margin:auto;border:1px solid var(--line);border-radius:16px;background:#101d23}.watch-dialog:not(.cinema) .watch-shell{height:auto;grid-template-rows:auto auto auto;background:#101d23;padding:clamp(10px,2vw,20px)}.watch-dialog:not(.cinema) .watch-player{aspect-ratio:16/9;max-height:70vh}.watch-dialog:not(.cinema) .watch-player iframe{width:100%;height:100%}.watch-dialog-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}.watch-size{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:50px;background:#242424;color:#fff;font-size:13px}.watch-size:hover{border-color:var(--accent)}@media(max-width:420px){.watch-size{padding-inline:10px;font-size:12px}.watch-dialog-head h3{font-size:21px}}
+/* Compact mobile transport: fine monochrome icons, generous tap areas, native timer menu. */
+.timer-control{position:relative;display:inline-flex;align-items:center}.timer-icon{display:none}
+@media(max-width:600px){
+ .radio .buttons{gap:4px;flex-wrap:nowrap}
+ .radio .round{width:36px;height:44px;min-width:0;padding:0;border:0;border-radius:12px;background:transparent;color:#d5e8e1;font-size:17px}
+ .radio .round.main{width:43px;height:44px;background:transparent;border:0;color:#e4faee;font-size:20px}
+ .radio .round:active,.radio .round:hover{background:#ffffff0b}
+ .radio .round[aria-pressed=true]{color:#e5fff2;background:#d7eee310}
+ .radio #prev,.radio #next{position:relative;font-size:0}
+ .radio #prev::before,.radio #next::before{content:'';position:absolute;top:17px;width:9px;height:9px;border-top:1.5px solid currentColor;border-right:1.5px solid currentColor;border-radius:1px}
+ .radio #prev::before{left:16px;transform:rotate(-135deg)}.radio #next::before{left:12px;transform:rotate(45deg)}
+ .radio #prev::after,.radio #next::after{content:'';position:absolute;top:16px;height:12px;width:1px;background:currentColor;border-radius:1px}
+ .radio #prev::after{left:11px}.radio #next::after{right:11px}
+ .radio #shuffle{font-size:19px;font-weight:400}
+ .radio .timer-tools{gap:4px;min-width:0;flex-shrink:1}
+ .radio .volume{gap:4px;min-width:0}.radio .volume input{width:clamp(34px,10vw,64px);min-width:28px}
+ .timer-control{width:40px;height:44px;flex:0 0 40px;justify-content:center;color:#c4d9d4}
+ .timer-icon{display:block;position:relative;width:19px;height:19px;border:1.4px solid currentColor;border-radius:50%;pointer-events:none}
+ .timer-icon::before{content:'';position:absolute;left:8px;top:3px;width:1.4px;height:6px;border-radius:1px;background:currentColor}
+ .timer-icon::after{content:'';position:absolute;left:8px;top:8px;width:5px;height:1.4px;border-radius:1px;background:currentColor;transform:rotate(28deg);transform-origin:left center}
+ .timer-control #timer{position:absolute;inset:0;width:100%;height:100%;max-width:none;opacity:0;cursor:pointer;padding:0;border:0}
+ .timer-control:focus-within{outline:2px solid #e4f9ef;outline-offset:1px;border-radius:12px}
+ .timer-control.active{color:#e1fff1}.timer-control.active .timer-icon{box-shadow:0 0 9px #c9f3dc65}
+ .timer-control.active::after{content:'';position:absolute;top:8px;right:7px;width:5px;height:5px;border-radius:50%;background:#c9f3dc;pointer-events:none}
+ .watch-arrows .round{width:40px;height:40px;border:0;border-radius:12px;background:transparent;font-size:0;position:relative}
+ .watch-arrows .round::before{content:'';position:absolute;width:9px;height:9px;border-top:1.5px solid currentColor;border-right:1.5px solid currentColor;top:15px;left:15px}
+ .watch-arrows #watch-prev::before{transform:rotate(-135deg);left:17px}.watch-arrows #watch-next::before{transform:rotate(45deg);left:13px}
+}
+@media(max-width:350px){.radio .round{width:32px}.radio .round.main{width:38px}.radio .buttons{gap:2px}.timer-control{width:36px;flex-basis:36px}.radio .timer-tools{gap:2px}}
 </style>
 </head>
 <body>
@@ -158,7 +187,7 @@ body:not(.lounge) .section-head{margin-bottom:16px}
 <button type="button" class="round main" id="play" aria-label="Play" title="Play">▶</button>
 <button type="button" class="round" id="next" aria-label="Next track" title="Next track">⏭</button>
 <button type="button" class="round" id="shuffle" aria-label="Shuffle rotation" title="Shuffle rotation" aria-pressed="false">⤨</button>
-<div class="timer-tools"><label class="volume"><span aria-hidden="true">♪</span><input id="volume" type="range" min="0" max="1" step=".01" value=".75" aria-label="Volume"></label><select class="small" id="timer" aria-label="Sleep timer"><option value="0">Sleep timer</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">60 minutes</option><option value="120">120 minutes</option></select></div>
+<div class="timer-tools"><label class="volume"><span aria-hidden="true">♪</span><input id="volume" type="range" min="0" max="1" step=".01" value=".75" aria-label="Volume"></label><span class="timer-control" id="timer-control"><span class="timer-icon" aria-hidden="true"></span><select class="small" id="timer" aria-label="Sleep timer" title="Sleep timer"><option value="0">Sleep timer (off)</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">60 minutes</option><option value="120">120 minutes</option></select></span></div>
 </div>
 <div class="progress"><span id="elapsed">0:00</span><input id="seek" type="range" min="0" max="1000" value="0" disabled aria-label="Playback position"><span id="duration">–:–</span></div>
 <p class="feedback" id="feedback" role="status" aria-live="polite"></p>
@@ -397,9 +426,10 @@ audio.addEventListener('timeupdate',()=>{$('elapsed').textContent=fmt(audio.curr
 audio.addEventListener('seeked',()=>saveListening(true));
 window.addEventListener('pagehide',()=>saveListening(true));
 $('seek').oninput=()=>{if(Number.isFinite(audio.duration)&&audio.duration>0)audio.currentTime=Number($('seek').value)*audio.duration/1000};
-function checkTimer(){if(!sleepUntil)return;if(Date.now()>=sleepUntil){pauseListening();sleepUntil=0;clearInterval(timerTick);$('timer').value='0';announce('Sleep timer ended.');setStatus('Sleep timer · paused')}}
+function checkTimer(){if(!sleepUntil)return;if(Date.now()>=sleepUntil){pauseListening();sleepUntil=0;clearInterval(timerTick);$('timer').value='0';$('timer-control').classList.remove('active');announce('Sleep timer ended.');setStatus('Sleep timer · paused')}}
 $('timer').onchange=()=>{
  clearInterval(timerTick);const minutes=Number($('timer').value);sleepUntil=minutes?Date.now()+minutes*60000:0;
+ $('timer-control').classList.toggle('active',minutes>0);
  if(minutes){announce('Playback will stop in '+minutes+' minutes.');timerTick=setInterval(checkTimer,1000)}else announce('Sleep timer off.');
 };
 document.addEventListener('visibilitychange',checkTimer);
