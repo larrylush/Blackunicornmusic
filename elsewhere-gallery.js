@@ -10,14 +10,14 @@ const artworkLabels=[
  {title:'Figure embracing a pale tree',verified:false}
 ];
 const art=artworkLabels.map((a,i)=>({...a,id:i,artist:'Wilf Frost',src:'sonic-deck-mobile-assets/wilf-'+String(i+1).padStart(2,'0')+'.webp'}));
-const names={atrium:'Atrium',north:'Gallery I',west:'Gallery II',shop:'Gift shop',cinema:'Projection dome',garden:'The gardens',upper:'Upper gallery',lift:'Elevator'};
+const names={atrium:'Atrium',north:'Gallery I',west:'Gallery II',shop:'Gift shop',cinema:'Projection dome',garden:'The gardens',upper:'Upper gallery',library:'The library',terrace:'Library terrace',stairs:'Spiral staircase',lift:'Elevator'};
 const films=[{id:'Rp7op43eUYw',title:'Light Machine'},{id:'ObaIEBai33Q',title:'Chill Out Space – Celestial Vision'},{id:'crDyjXmDb28',title:'Departures'},{id:'b_eLcfwnf6Y',title:'Film 4'}];
 const places={atrium:[0,0,0],north:[0,-12,0],west:[-13,0,Math.PI/2],shop:[13,0,-Math.PI/2],cinema:[0,16.3,Math.PI],garden:[0,-30.5,0],upper:[8.75,4.7,Math.PI/2]};
 let THREE,scene,camera,renderer,started=false,room='atrium',yaw=0,pitch=0,keys=new Set(),walls=[],targets=[],textureLoader,dialog=$('detail'),productsPromise,projected=[],outlooks=[],gardenPlants=[],gardenWater=null;
 const el=(tag,cls,text)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(text)a.textContent=text;return a};
 const clearMovement=()=>keys.clear();window.addEventListener('blur',clearMovement);document.addEventListener('visibilitychange',clearMovement);
-function showDialog(title,content){clearMovement();dialog.classList.remove('film-view');$('detail-title').textContent=title;$('detail-body').replaceChildren(content);if(!dialog.open)dialog.showModal()}
-$('detail-close').onclick=()=>dialog.close();dialog.addEventListener('close',()=>{if(dialog.open)return;$('detail-body').replaceChildren();dialog.classList.remove('film-view')});dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
+function showDialog(title,content){clearMovement();dialog.classList.remove('film-view','reading-view');$('detail-title').textContent=title;$('detail-body').replaceChildren(content);if(!dialog.open)dialog.showModal()}
+$('detail-close').onclick=()=>dialog.close();dialog.addEventListener('close',()=>{if(dialog.open)return;$('detail-body').replaceChildren();dialog.classList.remove('film-view','reading-view');if(!started)try{getAudioBridge()?.setGain(gallerySession,1)}catch{}});dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
 function inspect(item){const a=el('div','art-detail'),im=el('img');im.src=item.src;im.alt=item.artist+' — '+item.title;const b=el('div');b.append(el('p','muted',item.artist),el('h3',null,item.title),el('p','muted',item.verified?'From the Wilf Frost exhibition.':'Descriptive label — original title not yet confirmed.'));if(item.source){const source=el('a','pill','Wilf’s website ↗');source.href=item.source;source.target='_blank';source.rel='noopener';b.append(source)}const shop=el('button','pill','Browse original art');shop.onclick=()=>openShop('Art');b.append(shop);a.append(im,b);showDialog(item.artist,a)}
 function safeURL(value){try{const u=new URL(value,location.href);return ['http:','https:'].includes(u.protocol)?u.href:null}catch{return null}}
 function getProducts(){return productsPromise??=fetch('merch.json').then(r=>{if(!r.ok)throw Error('catalogue unavailable');return r.json()}).then(a=>Array.isArray(a)?a:[]).catch(()=>[])}
@@ -35,15 +35,15 @@ function openProduct(p){
  const wrap=el('div','art-detail'),im=el('img');im.alt=p.title||'Product';if(safeURL(p.img))im.src=safeURL(p.img);const text=el('div');text.append(el('p','muted',p.category||''),el('h3',null,p.title||'Product'),el('p',null,p.description||''),el('p','muted',p.sold?'Sold':p.price||'See seller for price'));const url=safeURL(p.url);if(url&&!p.sold){const a=el('a','pill','View / buy from '+(p.seller||'seller')+' ↗');a.href=url;a.target='_blank';a.rel='noopener';text.append(a)}wrap.append(im,text);showDialog('The gift shop',wrap)
 }
 function openFilm(film){
- const frame=el('div','film-player'),iframe=el('iframe');iframe.title=film.title;iframe.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';iframe.allowFullscreen=true;iframe.referrerPolicy='strict-origin-when-cross-origin';iframe.src='https://www.youtube-nocookie.com/embed/'+film.id+'?autoplay=1&rel=0&playsinline=1';frame.append(iframe);const controls=el('div','film-switch');for(const f of films){const b=el('button','pill',f.title);b.setAttribute('aria-pressed',String(f.id===film.id));b.onclick=()=>openFilm(f);controls.append(b)}const external=el('a','pill','Open on YouTube ↗');external.href='https://www.youtube.com/watch?v='+film.id;external.target='_blank';external.rel='noopener';external.onclick=()=>dialog.close();controls.append(external);const content=document.createDocumentFragment();content.append(frame,controls);showDialog(film.title,content);dialog.classList.add('film-view')
+ const frame=el('div','film-player'),iframe=el('iframe');iframe.title=film.title;iframe.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';iframe.allowFullscreen=true;iframe.referrerPolicy='strict-origin-when-cross-origin';iframe.src='https://www.youtube-nocookie.com/embed/'+film.id+'?autoplay=1&rel=0&playsinline=1';frame.append(iframe);const controls=el('div','film-switch');for(const f of films){const b=el('button','pill',f.title);b.setAttribute('aria-pressed',String(f.id===film.id));b.onclick=()=>openFilm(f);controls.append(b)}const external=el('a','pill','Open on YouTube ↗');external.href='https://www.youtube.com/watch?v='+film.id;external.target='_blank';external.rel='noopener';external.onclick=()=>dialog.close();controls.append(external);const content=document.createDocumentFragment();content.append(frame,controls);showDialog(film.title,content);dialog.classList.add('film-view');if(!started)try{getAudioBridge()?.setGain(gallerySession,0)}catch{}
 }
 function fallback(){const content=el('div'),grid=el('div','fallback-grid');for(const item of art){const b=el('button'),img=el('img');img.src=item.src;img.alt=item.artist+' '+item.title;b.append(img,el('small',null,item.title));b.onclick=()=>inspect(item);grid.append(b)}content.append(el('p','muted','Wilf Frost — the exhibition in still images.'),grid);const shop=el('button','pill','Visit the gift shop');shop.onclick=()=>openShop();content.append(shop);showDialog('Wilf Frost',content)}
-$('fallback-btn').onclick=fallback;$('open-shop').onclick=()=>openShop();$('open-cinema').onclick=()=>started?goRoom('cinema'):openFilm(films[0]);$('film-archive').onclick=()=>openFilm(films[0]);$('lift-control').onclick=()=>liftCall(level?0:1);$('dome-play').onclick=()=>{if(!domeSource||domeLoadError){openFilm(films[0]);return}if(domeVideo.ended)domeVideo.currentTime=0;if(domeVideo.paused)playDome();else domeVideo.pause();updateDomeUI()};$('fullscreen').onclick=()=>{try{if(document.fullscreenElement){document.exitFullscreen()?.catch(()=>{})}else{document.documentElement.requestFullscreen?.()?.catch(()=>{})}}catch{}};document.addEventListener('fullscreenchange',()=>{$('fullscreen').textContent=document.fullscreenElement?'Minimise ⤡':'Fullscreen ⤢'});
+$('fallback-btn').onclick=fallback;$('open-shop').onclick=()=>openShop();$('open-cinema').onclick=()=>started?goRoom('cinema'):openFilm(films[0]);$('film-archive').onclick=()=>openFilm(films[0]);for(let i=0;i<3;i++){const b=$('floor-'+i);if(b)b.onclick=()=>liftCall(i)};$('dome-play').onclick=()=>{if(!domeSource||domeLoadError){openFilm(films[0]);return}if(domeVideo.ended)domeVideo.currentTime=0;if(domeVideo.paused)playDome();else domeVideo.pause();updateDomeUI()};$('fullscreen').onclick=()=>{try{if(document.fullscreenElement){document.exitFullscreen()?.catch(()=>{})}else{document.documentElement.requestFullscreen?.()?.catch(()=>{})}}catch{}};document.addEventListener('fullscreenchange',()=>{$('fullscreen').textContent=document.fullscreenElement?'Minimise ⤡':'Fullscreen ⤢'});
 function setRoom(n){if(n===room&&$('room-name').textContent===names[n])return;room=n;$('room-name').textContent=names[n];document.querySelectorAll('[data-room]').forEach(x=>x.setAttribute('aria-current',String(x.dataset.room===n)))}
-function goRoom(n){if(!camera||liftTravel)return;if(n==='upper'){liftCall(1);return}if(level){liftCall(0,n);return}const p=places[n];if(!p)return;camera.position.set(p[0],1.68,p[1]);yaw=p[2];pitch=0;setRoom(n);clearMovement()}
+function goRoom(n){if(!camera||liftTravel)return;standUp();if(stairProgress!==null){level=stairProgress>=.5?1:0;stairProgress=null;camera.position.y=LEVEL*level+1.68}if(n==='upper'||n==='library'){liftCall(n==='upper'?1:2);return}if(n==='stairs'){if(level===2){liftCall(1,'stairs');return}const a=STAIR_A,r=.65;camera.position.set(9.8*r*Math.cos(a),LEVEL*level+1.68,8.75*r*Math.sin(a));yaw=Math.atan2(camera.position.x,camera.position.z);pitch=0;setRoom('stairs');clearMovement();return}if(level){liftCall(0,n);return}const p=places[n];if(!p)return;camera.position.set(p[0],1.68,p[1]);yaw=p[2];pitch=0;setRoom(n);clearMovement()}
 document.querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>{if(started)goRoom(b.dataset.room);else if(b.dataset.room==='shop')openShop();else if(b.dataset.room==='cinema')openFilm(films[0]);else fallback()});
 for(const b of document.querySelectorAll('[data-move]')){const k=b.dataset.move;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(k)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>keys.delete(k)))}
-function inputKey(e,down){if(dialog.open||!started)return;const k=e.key.toLowerCase(),map={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};if(k==='e'&&down&&!e.repeat){pick(renderer.domElement.clientWidth/2,renderer.domElement.clientHeight/2);return}const v=map[k]||k;if('wasd'.includes(v)&&v.length===1){e.preventDefault();down?keys.add(v):keys.delete(v)}}
+function inputKey(e,down){if(dialog.open||!started)return;const k=e.key.toLowerCase();if(k==='escape'&&down&&seated){standUp();return}const map={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};if(k==='e'&&down&&!e.repeat){pick(renderer.domElement.clientWidth/2,renderer.domElement.clientHeight/2);return}const v=map[k]||k;if('wasd'.includes(v)&&v.length===1){e.preventDefault();down?keys.add(v):keys.delete(v)}}
 window.addEventListener('keydown',e=>inputKey(e,true));window.addEventListener('keyup',e=>inputKey(e,false));
 function material(color,roughness=.72,metalness=0,extra={}){return new THREE.MeshStandardMaterial({color,roughness,metalness,...extra})}
 let stone,wall,ceiling,wood,metal,glass,panel,plinth,softShadow,darkWall,darkFloor,amber,archStone;
@@ -140,9 +140,9 @@ function productShelf(x,z,rot,title,items){
  for(let row=0;row<2;row++){const y=.67+row*1.52;box(width,.11,1.02,0,y,0,shelfMat,{parent:g});box(width,.035,.055,0,y+.045,.51,amber,{parent:g,shadow:false});for(let col=0;col<count;col++){const p=items[row*count+col];if(!p)continue;const xx=(col-(count-1)/2)*spacing,yy=y+.67;
   const mat=new THREE.MeshBasicMaterial({color:0xbcb8ae,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});const size=1.10;let depth=p.category==='Art'?.055:p.category==='CDs'?.10:.20;
   const body=box(size+.045,size+.045,depth,xx,yy,.12,plinth,{parent:g,shadow:true});body.userData.product=p;targets.push(body);const photo=makePlane(size,size,mat,xx,yy,.16+depth/2,0,g);photo.userData.product=p;targets.push(photo);photoSurface(photo,p.img,size,size,'product');
-  const label=makePlane(1.34,.22,new THREE.MeshBasicMaterial({map:textTexture([p.title.length>35?p.title.slice(0,32)+'…':p.title,p.sold?'Sold':p.price||'View details'],512,128),transparent:true,depthWrite:false}),xx,y-.055,.57,0,g);label.userData.product=p;targets.push(label)
+  box(1.38,.26,.025,xx,y-.10,.56,plinth,{parent:g,shadow:false});const label=makePlane(1.31,.24,new THREE.MeshBasicMaterial({map:textTexture([p.title.length>35?p.title.slice(0,32)+'…':p.title,p.sold?'Sold':p.price||'View details'],512,128),transparent:true,depthWrite:false}),xx,y-.10,.58,0,g);label.userData.product=p;targets.push(label)
  }}
- for(const xx of [-width/2,width/2])box(.13,3.8,1.12,xx,2.1,0,shelfMat,{parent:g});box(width,.19,1.09,0,4.0,0,shelfMat,{parent:g});const signmat=new THREE.MeshBasicMaterial({map:textTexture([title],1024,180),transparent:true,depthWrite:false});makePlane(width,0.68,signmat,0,4.4,.15,0,g)
+ for(const xx of [-width/2,width/2])box(.13,3.8,1.12,xx,2.1,0,shelfMat,{parent:g});box(width,.28,1.09,0,4.0,0,shelfMat,{parent:g});box(width-.18,.35,.035,0,4.0,.573,plinth,{parent:g,shadow:false});const signmat=new THREE.MeshBasicMaterial({map:textTexture([title],1024,160),transparent:true,depthWrite:false});makePlane(width-.26,.32,signmat,0,4.0,.599,0,g)
 }
 function outlook(x,z,rot){
  const g=new THREE.Group();g.position.set(x,3.8,z);g.rotation.y=rot;scene.add(g);
@@ -231,7 +231,8 @@ function marbleTexture(){
  c.putImageData(im,0,0);const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.MirroredRepeatWrapping;t.repeat.set(4,4);t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t
 }
 // The architecture is generated as actual 3D surfaces, not camera-attached scenery.
-const LEVEL=7.65, LIFT={x:8.75,z:4.7}, DOME={z:21.5,r:10.3,base:2.55};
+const LEVEL=7.65, STAIR_A=3.68, STAIR_GAP=.24, STAIR_IN=.22, STAIR_OUT=.48, LIFT={x:8.75,z:4.7}, DOME={z:21.5,r:10.3,base:2.55};
+let stairProgress=null,seated=null,librarySeats=[],libraryBlocks=[],slidingDoors=[];
 let level=0,liftTravel=null,liftCabin,liftDoors=[],liftDoorTime=1,domeVideo,domeMaterial,domeReady=false,domeInside=false,domeSource='',domePlayTried=false,domeObjectURL='',domeLoadError='';
 const ellipse=(x,z,rx,rz)=>Math.hypot(x/rx,z/rz);
 function surface(vertices,indices,mat,uvs=null,shadow=true,parent=scene){
@@ -250,6 +251,7 @@ function ellipticalWall(rx,rz,y0,y1,min,max,mat,{segments=100,offset=0,wave=0}={
 function ringCurve(rx,rz,y,amp,phase=0){
  return Array.from({length:129},(_,i)=>{let a=i/128*Math.PI*2;return new THREE.Vector3(rx*Math.cos(a),y+amp*Math.sin(a*2+phase),rz*Math.sin(a))})
 }
+function ringArc(rx,rz,y,amp,start,end,phase=0){return Array.from({length:129},(_,i)=>{const a=start+(end-start)*i/128;return new THREE.Vector3(rx*Math.cos(a),y+amp*Math.sin(a*2+phase),rz*Math.sin(a))})}
 function floorPlane(w,d,x,y,z,mat){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mat);m.rotation.x=-Math.PI/2;m.position.set(x,y,z);m.receiveShadow=true;scene.add(m);return m}
 function buildUpperGallery(){
  // Both elevations and the external enclosure are derived from the same plan.
@@ -257,65 +259,195 @@ function buildUpperGallery(){
  const marble=stone.clone();marble.side=THREE.DoubleSide;
  const glassMat=glass;
  // The lift annex is part of the actual upper floor, not a disconnected cage.
- box(3.9,.46,3.38,8.65,LEVEL-.23,4.7,doubleStone);box(3.94,.48,3.43,8.65,14.16,4.7,doubleStone);
+ box(3.9,.46,3.38,8.65,LEVEL-.25,4.7,doubleStone);
  annulus(9.8,8.75,.48,1,LEVEL,.46,marble);
- annulus(9.95,8.9,.45,1.02,LEVEL-.12,.28,doubleStone);
- annulus(10.2,9.1,.38,1.04,14.4,.46,doubleStone);
- // A broad overhead glass oculus lights both levels.
- const skylight=new THREE.Mesh(new THREE.CircleGeometry(1,96),glassMat);skylight.rotation.x=-Math.PI/2;skylight.scale.set(4.15,3.8,1);skylight.position.set(0,14.43,0);scene.add(skylight);
+ annulus(9.95,8.9,.48,1.02,LEVEL-.12,.28,doubleStone);
  // Real, transparent outer glazing, interrupted by opaque curving exhibition walls.
- ellipticalWall(9.8,8.75,LEVEL,14.35,0,.26,glassMat,{segments:14});ellipticalWall(9.8,8.75,LEVEL,14.35,.86,Math.PI*2,glassMat,{segments:112});
+ ellipticalWall(9.8,8.75,LEVEL,LEVEL*2-.08,0,.26,glassMat,{segments:14});ellipticalWall(9.8,8.75,LEVEL,LEVEL*2-.08,.86,Math.PI*2,glassMat,{segments:112});
  const sections=[[.14,.26],[.86,1.01],[1.8,2.4],[3.3,4.14],[4.92,5.55]];
  for(const [a,b] of sections){ellipticalWall(9.72,8.67,LEVEL,13.6,a,b,doubleStone,{segments:32,wave:.016});}
  // The rail is exactly at the edge of the usable upper gallery.
- ellipticalWall(9.8*.48,8.75*.48,LEVEL+.06,LEVEL+1.15,0,Math.PI*2,glassMat,{segments:96});
- tube(ringCurve(9.8*.48,8.75*.48,LEVEL+1.16,0),.052,metal);
- for(let i=0;i<36;i++){const a=i*Math.PI*2/36;const p=new THREE.Vector3(9.8*.48*Math.cos(a),LEVEL+.58,8.75*.48*Math.sin(a));const post=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,1.16,10),metal);post.position.copy(p);scene.add(post)}
+ ellipticalWall(9.8*.48,8.75*.48,LEVEL+.06,LEVEL+1.15,STAIR_A+STAIR_GAP,STAIR_A+Math.PI*2-STAIR_GAP,glassMat,{segments:96});
+ tube(ringArc(9.8*.48,8.75*.48,LEVEL+1.16,0,STAIR_A+STAIR_GAP,STAIR_A+Math.PI*2-STAIR_GAP),.052,metal);
+ for(let i=0;i<36;i++){const a=i*Math.PI*2/36;if(Math.abs(Math.atan2(Math.sin(a-STAIR_A),Math.cos(a-STAIR_A)))<STAIR_GAP)continue;const p=new THREE.Vector3(9.8*.48*Math.cos(a),LEVEL+.58,8.75*.48*Math.sin(a));const post=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,1.16,10),metal);post.position.copy(p);scene.add(post)}
  // Cantilevered, white sculptural exoskeleton. The roof and balcony band follow the actual upper level.
- tube(ringCurve(10.05,9.0,LEVEL-.28,.16),.32,doubleStone);tube(ringCurve(10.3,9.25,14.4,.24,1),.32,doubleStone);
- for(let i=0;i<8;i++){const a=i*Math.PI/4+.14;
-  const points=Array.from({length:32},(_,j)=>{const u=j/31,q=a+.38*Math.sin(u*Math.PI);const r=1.0+.12*Math.sin(u*Math.PI);return new THREE.Vector3(Math.cos(q)*10.1*r,LEVEL-.4+7.5*u,Math.sin(q)*9*r)});
+ tube(ringArc(9.62,8.61,LEVEL-.28,.12,.92,Math.PI*2+.22),.22,doubleStone);tube(ringArc(10.02,8.95,LEVEL*2-.12,.10,.92,Math.PI*2+.22,1),.25,doubleStone);
+ for(let i=0;i<8;i++){const a=i*Math.PI/4+.14;if(i===0||i===1)continue;
+  const points=Array.from({length:32},(_,j)=>{const u=j/31,q=a+.38*Math.sin(u*Math.PI);const r=1.0+.12*Math.sin(u*Math.PI);return new THREE.Vector3(Math.cos(q)*10.1*r,LEVEL-.4+(LEVEL+.27)*u,Math.sin(q)*9*r)});
   tube(points,.19,doubleStone)
  }
  // Floating curved ribbons underneath the balcony, not a blocking ceiling.
  for(const phase of [0,Math.PI]){const points=Array.from({length:65},(_,i)=>{const a=phase+i/64*Math.PI;return new THREE.Vector3(7.7*Math.cos(a),5.5+1.25*Math.sin(i/64*Math.PI),6.6*Math.sin(a))});floatingRibbon(points,1.12,.24,doubleStone)}
  for(const a of [.65,2.2,3.8,5.4]){const l=new THREE.PointLight(0xfff0d7,70,15,2);l.position.set(7.1*Math.cos(a),13.3,6.2*Math.sin(a));scene.add(l)}
- doorwayPlaque(['UPPER GALLERY','LINDE · EXHIBITION IN PREPARATION'],7.15,LEVEL+2.25,6.64,-Math.PI/2,2.65);
+ // Upper gallery signage is mounted above the lift door inside its shaft face.
  // Adding artwork upstairs uses the same artFrame function with a floor offset.
 }
+// The ground-floor staircase follows the inner ellipse and meets the open balcony rail.
+function stairCoords(x,z){const a=Math.atan2(z/8.75,x/9.8);return {r:ellipse(x,z,9.8,8.75),t:((a-STAIR_A)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)/(Math.PI*2)}}
+function sector(rx,rz,r0,r1,a0,a1,top,depth,mat,segments=12){
+ const v=[],idx=[],uv=[];for(let i=0;i<=segments;i++){const a=a0+(a1-a0)*i/segments;for(const [r,y] of [[r0,top],[r1,top],[r1,top-depth],[r0,top-depth]]){const x=rx*r*Math.cos(a),z=rz*r*Math.sin(a);v.push(x,y,z);uv.push(x*.21,z*.21)}if(i<segments){const k=i*4;for(let j=0;j<4;j++){const h=(j+1)%4;idx.push(k+j,k+4+j,k+h,k+h,k+4+j,k+4+h)}}}
+ idx.push(0,1,2,0,2,3);const k=segments*4;idx.push(k,k+2,k+1,k,k+3,k+2);return surface(v,idx,mat,uv)
+}
+function buildStairs(){
+ const mat=stone.clone();mat.side=THREE.DoubleSide;const n=46;
+ for(let i=0;i<n;i++){const a=STAIR_A+i/n*Math.PI*2,b=STAIR_A+(i+1)/n*Math.PI*2;sector(9.8,8.75,STAIR_IN,STAIR_OUT,a,b,(i+1)*LEVEL/n,.20,mat,5)}
+ // Flush landings are cut into the same plan as the upstairs floor.
+ // The last tread meets the balcony slab at its inner edge, without an overlapping landing.
+ for(const r of [STAIR_IN+.015,STAIR_OUT-.014]){
+  const start=r<.3?0:.036,end=r<.3?1:.964;const points=Array.from({length:145},(_,i)=>{const t=start+(end-start)*i/144,a=STAIR_A+t*Math.PI*2;return new THREE.Vector3(9.8*r*Math.cos(a),LEVEL*t+1.05,8.75*r*Math.sin(a))});
+  const rail=tube(points,.044,metal);rail.castShadow=true;
+  const stringer=points.map(p=>p.clone().add(new THREE.Vector3(0,-1.17,0)));tube(stringer,.075,archStone);
+  for(let i=0;i<=24;i++){let t=start+(end-start)*i/24,a=STAIR_A+t*Math.PI*2;const post=new THREE.Mesh(new THREE.CylinderGeometry(.026,.026,1.04,8),metal);post.position.set(9.8*r*Math.cos(a),LEVEL*t+.53,8.75*r*Math.sin(a));scene.add(post)}
+ }
+ // A restrained sign at the approach, attached to its own architectural pier.
+ const a=STAIR_A,px=9.8*.69*Math.cos(a),pz=8.75*.69*Math.sin(a);
+ const g=new THREE.Group();g.position.set(px,0,pz);g.rotation.y=Math.atan2(-px,-pz);
+ scene.add(g);box(.10,1.38,.10,0,.69,0,metal,{parent:g});box(.95,.31,.06,0,1.4,0,plinth,{parent:g});makePlane(.86,.28,new THREE.MeshBasicMaterial({map:textTexture(['STAIR ↑','UPPER GALLERY'],640,192),transparent:true}),0,1.4,.039,0,g);
+}
+function stairAccess(q){return Math.min(q.t,1-q.t)<STAIR_GAP/(Math.PI*2)+.012}
+function tryWalk(x,z){
+ const p=camera.position,q=stairCoords(x,z),old=stairCoords(p.x,p.z);
+ const margin=.021;
+ if(stairProgress!==null){
+  let t=q.t;if(stairProgress>.74&&t<.24)t+=1;else if(stairProgress<.26&&t>.76)t-=1;
+  if(Math.abs(t-stairProgress)>.15)return false;
+  const atBottom=stairProgress<.045&&stairAccess(q),atTop=stairProgress>.955&&stairAccess(q);
+  if((atBottom||atTop)&&q.r>STAIR_OUT+margin){const former=level;level=atTop?1:0;if(walkable(x,z)){stairProgress=null;p.set(x,level*LEVEL+1.68,z);return true}level=former}
+  if(q.r<STAIR_IN+margin||q.r>STAIR_OUT+(atTop||atBottom?.09:margin)||t<-.052||t>1.052)return false;
+  stairProgress=Math.max(0,Math.min(1,t));p.set(x,1.68+LEVEL*stairProgress,z);return true
+ }
+ if(level<2&&stairAccess(q)&&q.r>=STAIR_IN+margin&&q.r<=STAIR_OUT+.045&&old.r>STAIR_OUT-.015){
+  stairProgress=level===1?1:0;p.set(x,1.68+LEVEL*stairProgress,z);return true
+ }
+ if(!walkable(x,z))return false;p.x=x;p.z=z;return true
+}
+// A full third floor, enclosed by panoramic glazing with a shallow glass dome.
+const libraryBooks=[
+ {id:'alice',title:"Alice's Adventures in Wonderland",author:'Lewis Carroll',pg:11},
+ {id:'time-machine',title:'The Time Machine',author:'H. G. Wells',pg:35},
+ {id:'frankenstein',title:'Frankenstein',author:'Mary Shelley',pg:84},
+ {id:'secret-garden',title:'The Secret Garden',author:'Frances Hodgson Burnett',pg:113},
+ {id:'dorian-gray',title:'The Picture of Dorian Gray',author:'Oscar Wilde',pg:174},
+ {id:'treasure-island',title:'Treasure Island',author:'Robert Louis Stevenson',pg:120}
+];
+const TERRACE_A=Math.PI*1.5,TERRACE_GAP=.30;
+function angDiff(a,b){return Math.atan2(Math.sin(a-b),Math.cos(a-b))}
+function libraryBlock(x,z,rot,w,d){libraryBlocks.push({x,z,rot,w,d})}
+function libraryWalkable(x,z){
+ const r=ellipse(x,z,9.8,8.75),a=Math.atan2(z/8.75,x/9.8),extension=Math.abs(angDiff(a,TERRACE_A))<TERRACE_GAP-.045&&r<1.225;
+ const annex=x>6.70&&x<10.1&&z>3.43&&z<5.96;
+ if(!annex&&r>.963&&!extension)return false;
+ if(x>7.23&&((z>3.0&&z<3.43)||(z>5.96&&z<6.45)))return false;
+ for(const b of libraryBlocks){const dx=x-b.x,dz=z-b.z,u=dx*Math.cos(b.rot)-dz*Math.sin(b.rot),v=dx*Math.sin(b.rot)+dz*Math.cos(b.rot);if(Math.abs(u)<b.w/2+.24&&Math.abs(v)<b.d/2+.24)return false}
+ return true
+}
+function buildLibrary(){
+ const y=LEVEL*2,mat=archStone.clone();mat.side=THREE.DoubleSide;
+ const marble=stone.clone();marble.side=THREE.DoubleSide;
+ // The upper gallery is now capped by a continuous marble library floor.
+ const slab=new THREE.Mesh(new THREE.CylinderGeometry(1,1,.46,128),marble);slab.scale.set(9.8,1,8.75);slab.position.set(0,y-.23,0);slab.castShadow=true;slab.receiveShadow=true;scene.add(slab);
+ box(3.9,.45,3.38,8.65,y-.24,LIFT.z,mat);
+ const sections=[[0,.24],[.90,TERRACE_A-TERRACE_GAP],[TERRACE_A+TERRACE_GAP,Math.PI*2]];
+ for(const [a,b] of sections){ellipticalWall(9.8,8.75,y,y+3.68,a,b,glass,{segments:90});tube(ringArc(9.8,8.75,y+3.68,0,a,b),.095,metal);}
+ // Full dome over the whole floor: the ribs and glass follow the same ellipse.
+ const canopyGlass=new THREE.MeshPhysicalMaterial({color:0xb8e0e5,transparent:true,opacity:.18,roughness:.08,metalness:.15,depthWrite:false,side:THREE.DoubleSide});
+ const dome=new THREE.Mesh(new THREE.SphereGeometry(1,112,48,0,Math.PI*2,0,Math.PI/2),canopyGlass);dome.scale.set(9.8,6.6,8.75);dome.position.y=y+3.68;scene.add(dome);
+ for(let i=0;i<16;i++){const a=i/16*Math.PI*2;const points=Array.from({length:36},(_,j)=>{const t=j/35*Math.PI/2;return new THREE.Vector3(9.8*Math.sin(t)*Math.cos(a),y+3.68+6.6*Math.cos(t),8.75*Math.sin(t)*Math.sin(a))});tube(points,.055,metal)}
+ for(const t of [Math.PI/7,Math.PI/3,Math.PI/2])tube(ringCurve(9.8*Math.sin(t),8.75*Math.sin(t),y+3.68+6.6*Math.cos(t),0),.072,metal);
+ // Open-air north balcony, curved to match the building.
+ sector(9.8,8.75,.95,1.26,TERRACE_A-TERRACE_GAP,TERRACE_A+TERRACE_GAP,y-.006,.38,mat,40);
+ ellipticalWall(9.8*1.26,8.75*1.26,y+.05,y+1.14,TERRACE_A-TERRACE_GAP,TERRACE_A+TERRACE_GAP,glass,{segments:40});
+ tube(ringArc(9.8*1.26,8.75*1.26,y+1.16,0,TERRACE_A-TERRACE_GAP,TERRACE_A+TERRACE_GAP),.06,metal);
+ for(const a of [TERRACE_A-TERRACE_GAP,TERRACE_A+TERRACE_GAP]){const points=[1,1.26].map(r=>new THREE.Vector3(9.8*r*Math.cos(a),y+1.16,8.75*r*Math.sin(a)));tube(points,.06,metal);const v=[points[0].x,y+.05,points[0].z,points[1].x,y+.05,points[1].z,points[0].x,y+1.12,points[0].z,points[1].x,y+1.12,points[1].z];surface(v,[0,1,2,2,1,3],glass,null,false);const post=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,1.15,10),metal);post.position.set(points[1].x,y+.58,points[1].z);scene.add(post)}
+ // Curved arrangement of book cabinets. Books are instanced meshes to keep this level lightweight.
+ const shelfMat=material(0x5c4331,.43,.04),bookMat=material(0xffffff,.82),bookGeo=new THREE.BoxGeometry(1,1,1);
+ let bookCount=0;const instances=new THREE.InstancedMesh(bookGeo,bookMat,1152);instances.castShadow=false;instances.receiveShadow=true;scene.add(instances);
+ const colors=[0x304647,0x76513b,0x9b7856,0x705669,0x365966,0xb7a783,0x45513b,0x992f35,0x41404a],tmp=new THREE.Object3D();
+ let j=0;
+ for(let i=0;i<17;i++){
+  const a=i/17*Math.PI*2+.09;if((a>.22&&a<.91)||Math.abs(angDiff(a,TERRACE_A))<.47)continue;
+  const r=.90,x=9.8*r*Math.cos(a),z=8.75*r*Math.sin(a),rot=Math.atan2(-x,-z),g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rot;scene.add(g);const w=2.65,d=.62;
+  libraryBlock(x,z,rot,w,d);box(w,3.16,.11,0,1.58,-.265,shelfMat,{parent:g});for(const xx of [-w/2,w/2])box(.11,3.16,d,xx,1.58,0,shelfMat,{parent:g});
+  for(let row=0;row<5;row++){const yy=.13+row*.64;box(w,.075,d,0,yy,0,shelfMat,{parent:g});if(row===4)continue;let xx=-w/2+.15,k=0;while(xx<w/2-.16){const bw=.10+.055*((k*7+i*3+row)%5)/4,bh=.38+.14*((k*13+i*5+row)%9)/8;tmp.position.set(xx+bw/2,yy+.045+bh/2,.095+((i+k)%3)*.016);tmp.rotation.set(0,0,0);tmp.scale.set(bw,bh,.31);tmp.updateMatrix();g.updateMatrixWorld(true);const m=new THREE.Matrix4().multiplyMatrices(g.matrixWorld,tmp.matrix);if(bookCount<instances.count){instances.setMatrixAt(bookCount,m);instances.setColorAt(bookCount,new THREE.Color(colors[(i+k*3+row*2)%colors.length]));bookCount++}xx+=bw+.027;k++}}
+  const book=libraryBooks[j++%libraryBooks.length];const tagmat=new THREE.MeshBasicMaterial({map:textTexture([book.title,book.author],1024,256),transparent:true});
+  box(w,.38,.07,0,2.95,.31,plinth,{parent:g,shadow:false});const label=makePlane(w-.12,.36,tagmat,0,2.95,.355,0,g);label.userData.book=book;targets.push(label);
+  const pickFace=makePlane(w,2.72,new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),0,1.41,.335,0,g);pickFace.userData.book=book;targets.push(pickFace);
+ }
+ instances.count=bookCount;instances.instanceMatrix.needsUpdate=true;if(instances.instanceColor)instances.instanceColor.needsUpdate=true;
+ // Low contemporary upholstered sofas at the centre, facing an unobstructed view.
+ const fabric=material(0x526962,.91),trim=material(0x293d39,.72),legs=material(0x9b8060,.38,.25);
+ for(const [x,z,rot] of [[-3.5,-1.7,Math.PI/2],[3.5,-1.7,-Math.PI/2],[0,2.7,Math.PI]]){
+  const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rot;scene.add(g);libraryBlock(x,z,rot,2.8,1.3);
+  const seat={x,z,rot};librarySeats.push(seat);
+  const cushion=box(2.76,.39,1.22,0,.40,0,fabric,{parent:g});cushion.userData.seat=seat;targets.push(cushion);
+  box(2.76,.34,1.28,0,.19,0,trim,{parent:g});box(2.76,.75,.32,0,.75,-.49,fabric,{parent:g});
+  for(const ax of [-1.25,1.25]){const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.18,.67,4,10),fabric);arm.rotation.x=Math.PI/2;arm.position.set(ax,.7,0);g.add(arm);arm.userData.seat=seat;targets.push(arm)}
+  for(const xx of [-.9,0,.9]){const p=box(.85,.16,.92,xx,.62,.06,fabric,{parent:g});p.userData.seat=seat;targets.push(p)}
+  for(const xx of [-1.05,1.05])for(const zz of [-.44,.44])box(.08,.14,.08,xx,.07,zz,legs,{parent:g});
+ }
+ // Soft pool lighting and warm shelf washes at night.
+ for(const a of [.9,2.4,3.8,5.5]){const l=new THREE.PointLight(0xffe6c6,72,13,2);l.position.set(5.2*Math.cos(a),y+3.2,4.7*Math.sin(a));scene.add(l)}
+ const central=new THREE.PointLight(0xffe7d2,95,18,2);central.position.set(0,y+6.4,0);scene.add(central);
+ const terraceLight=new THREE.PointLight(0xffddaa,24,7,2);terraceLight.position.set(0,y+2,-9.6);scene.add(terraceLight);
+}
+function nearestSeat(){if(!camera||level!==2)return null;return librarySeats.reduce((best,s)=>!best||Math.hypot(s.x-camera.position.x,s.z-camera.position.z)<Math.hypot(best.x-camera.position.x,best.z-camera.position.z)?s:best,null)}
+function sitAt(s){if(!s||level!==2||liftTravel)return;clearMovement();seated=s;camera.position.set(s.x,LEVEL*2+1.13,s.z);yaw=s.rot+Math.PI;pitch=-.035;updateSeatUI()}
+function standUp(){if(!seated)return;const s=seated;seated=null;if(camera){camera.position.set(s.x+Math.sin(s.rot)*1.13,LEVEL*2+1.68,s.z+Math.cos(s.rot)*1.13);pitch=0}updateSeatUI()}
+function updateSeatUI(){const b=$('sit-control'),books=$('library-books');if(!b)return;b.hidden=level!==2||!!liftTravel||room==='terrace';b.textContent=seated?'Stand up':'Sit down';b.setAttribute('aria-pressed',String(!!seated));if(books)books.hidden=level!==2||!!liftTravel||room==='terrace'}
+function showBooks(){const content=el('div','book-list');for(const b of libraryBooks){const card=el('button','book-choice');card.append(el('strong',null,b.title),el('span',null,b.author));card.onclick=()=>readBook(b);content.append(card)}showDialog('The library',content)}
+let readRequest=0;
+async function readBook(book){
+ if(level===2&&!seated)sitAt(nearestSeat());const token=++readRequest;const container=el('div','book-reader'),body=el('article','book-page','Opening book…'),controls=el('div','reading-controls'),meta=el('span','book-progress'),prev=el('button','pill','← Previous'),next=el('button','pill','Next →'),smaller=el('button','pill','A−'),larger=el('button','pill','A+'),source=el('a','source-book','Project Gutenberg ↗');
+ source.href='https://www.gutenberg.org/ebooks/'+book.pg;source.target='_blank';source.rel='noopener';controls.append(prev,meta,next,smaller,larger);container.append(el('p','muted',book.author),body,controls,source);
+ showDialog(book.title,container);dialog.classList.add('reading-view');prev.disabled=next.disabled=true;
+ try{
+  const response=await fetch('assets/books/'+book.id+'.txt.gz');if(!response.ok)throw Error('Book unavailable');const raw=(await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).text()).replace(/\r/g,'');if(token!==readRequest||!container.isConnected)return;
+  const st=raw.indexOf('*** START OF THE PROJECT GUTENBERG EBOOK'),en=raw.lastIndexOf('*** END OF THE PROJECT GUTENBERG EBOOK');
+  if(st<0||en<0)throw Error('Invalid edition');const text=raw.slice(raw.indexOf('\n',st)+1,en).trim();
+  const pars=text.split(/\n\s*\n/).map(x=>x.replace(/\s*\n\s*/g,' ').trim()).filter(Boolean),pages=[];let page=[],n=0;
+  for(const para of pars){let words=para.split(/\s+/);while(words.length>235){if(page.length){pages.push(page);page=[];n=0}pages.push([words.slice(0,235).join(' ')]);words=words.slice(235)}if(n+words.length>250&&page.length){pages.push(page);page=[];n=0}if(words.length){page.push(words.join(' '));n+=words.length}}
+  if(page.length)pages.push(page);let index=0,size=19;try{index=Math.max(0,Math.min(pages.length-1,Number(localStorage.getItem('elsewhere-book-'+book.id))||0));size=Math.max(16,Math.min(28,Number(localStorage.getItem('elsewhere-book-size'))||19))}catch{}
+  const renderPage=()=>{body.replaceChildren(...pages[index].map(t=>el('p',null,t)));body.scrollTop=0;meta.textContent=(index+1)+' / '+pages.length;body.style.fontSize=size+'px';prev.disabled=index===0;next.disabled=index===pages.length-1;try{localStorage.setItem('elsewhere-book-'+book.id,index);localStorage.setItem('elsewhere-book-size',size)}catch{}};
+  prev.onclick=()=>{if(index>0){index--;renderPage()}};next.onclick=()=>{if(index<pages.length-1){index++;renderPage()}};smaller.onclick=()=>{size=Math.max(16,size-1);renderPage()};larger.onclick=()=>{size=Math.min(28,size+1);renderPage()};renderPage()
+ }catch(e){body.textContent='This edition could not be opened. You can read the original on Project Gutenberg.'}
+}
+$('library-books').onclick=showBooks;
+
 function buildLift(){
  const shaftMat=archStone.clone();shaftMat.side=THREE.DoubleSide;
  // A thick architectural pier surrounding the elevator. Doors face the atrium.
- box(.42,14.36,3.42,10.43,7.18,LIFT.z,shaftMat,{collide:true});
- for(const z of [3.04,6.36])box(3.25,14.36,.34,8.94,7.18,z,shaftMat,{collide:true});
- for(const y of [0,LEVEL]){const frameMat=metal;for(const z of [3.35,6.05])box(.15,3.08,.14,7.32,y+1.54,z,frameMat);
-  box(.18,.28,2.84,7.32,y+3.1,LIFT.z,frameMat);box(.10,.09,2.8,7.26,y+.08,LIFT.z,amber,{shadow:false});
-  if(!y)doorwayPlaque(['ELEVATOR','UPPER GALLERY'],7.15,2.35,6.68,-Math.PI/2,1.75)
+ const shaftTop=LEVEL*2+3.95;box(.42,shaftTop,3.42,10.43,shaftTop/2,LIFT.z,shaftMat,{collide:true});
+ for(const z of [3.04,6.36])box(3.52,shaftTop,.34,8.78,shaftTop/2,z,shaftMat,{collide:true});
+ box(3.65,.24,3.68,8.8,shaftTop,4.7,shaftMat);
+ for(const y of [0,LEVEL,LEVEL*2]){const frameMat=metal;for(const z of [3.35,6.05])box(.15,3.08,.14,7.32,y+1.54,z,frameMat);
+  box(.18,.28,2.84,7.32,y+3.1,LIFT.z,frameMat);box(.10,.026,2.8,7.26,y+.025,LIFT.z,metal,{shadow:false});
+  doorwayPlaque(y===0?['ELEVATOR','GALLERIES · LIBRARY']:y===LEVEL?['UPPER GALLERY','LINDE · EXHIBITION IN PREPARATION']:['THE LIBRARY','READING ROOM · TERRACE'],7.16,y+3.62,LIFT.z,-Math.PI/2,2.74)
  }
  // Close the vertical shaft face between the actual floor openings.
  box(.35,LEVEL-3.24,3.28,7.4,(LEVEL+3.24)/2,LIFT.z,shaftMat);
- box(.35,14.36-LEVEL-3.24,3.28,7.4,(14.36+LEVEL+3.24)/2,LIFT.z,shaftMat);
+ box(.35,LEVEL-3.24,3.28,7.4,(LEVEL*3+3.24)/2,LIFT.z,shaftMat);
+ box(.35,shaftTop-(LEVEL*2+3.24),3.28,7.4,(shaftTop+LEVEL*2+3.24)/2,LIFT.z,shaftMat);
  liftCabin=new THREE.Group();liftCabin.position.set(LIFT.x,0,LIFT.z);liftCabin.rotation.y=-Math.PI/2;scene.add(liftCabin);
- const base=box(2.65,.17,2.55,0,-.08,0,plinth,{parent:liftCabin});box(2.65,.14,2.55,0,2.96,0,metal,{parent:liftCabin});
+ const base=box(2.65,.17,2.55,0,-.055,0,plinth,{parent:liftCabin});box(2.65,.14,2.55,0,2.96,0,metal,{parent:liftCabin});
  box(2.66,2.84,.12,0,1.42,-1.2,wall,{parent:liftCabin});
  for(const x of [-1.25,1.25])box(.12,2.85,2.52,x,1.42,0,wall,{parent:liftCabin});
  const doorMat=material(0x92908a,.34,.65);
  for(const x of [-.64,.64]){const door=box(1.28,2.82,.095,x,1.42,1.26,doorMat,{parent:liftCabin,shadow:false});liftDoors.push(door)}
  const light=new THREE.PointLight(0xffedc4,18,5,2);light.position.set(0,2.65,0);liftCabin.add(light);
 }
-function updateLiftDoors(open){for(let i=0;i<liftDoors.length;i++)liftDoors[i].position.x=(i===0?-1:1)*(.64+1.21*open)}
+function updateLiftDoors(open){for(let i=0;i<liftDoors.length;i++){const d=liftDoors[i];d.position.x=(i===0?-1:1)*(.64+.64*open);d.scale.x=Math.max(.001,1-open);d.visible=open<.997}}
 function liftCall(target,destination=null){
- if(liftTravel||!camera)return;
+ if(liftTravel||!camera)return;standUp();if(stairProgress!==null){level=stairProgress>=.5?1:0;stairProgress=null;}
  if(target===level){camera.position.set(LIFT.x,1.68+level*LEVEL,LIFT.z);yaw=Math.PI/2;pitch=0;updateLiftUI();return}
  clearMovement();camera.position.set(LIFT.x,1.68+level*LEVEL,LIFT.z);yaw=Math.PI/2;pitch=0;
  // Entering from the current level summons the empty cabin before the trip if necessary.
  liftCabin.position.y=level*LEVEL;liftDoorTime=1;
- liftTravel={start:performance.now(),from:level,to:target,destination};
+ liftTravel={start:performance.now(),from:level,to:target,destination,opened:false};playDoorSound();
  updateLiftUI()
 }
 function updateLift(now){
  if(!liftCabin)return;
- if(liftTravel){const t=(now-liftTravel.start)/1000,travel=4.2;
+ if(liftTravel){const t=(now-liftTravel.start)/1000,travel=4.2*Math.abs(liftTravel.to-liftTravel.from);if(t>travel+.65&&!liftTravel.opened){liftTravel.opened=true;playDoorSound()}
   liftDoorTime=t<.65?1-t/.65:t>travel+.65?Math.min(1,(t-travel-.65)/.65):0;
   let u=THREE.MathUtils.clamp((t-.65)/travel,0,1);u=u*u*(3-2*u);
   const height=LEVEL*THREE.MathUtils.lerp(liftTravel.from,liftTravel.to,u);
@@ -327,7 +459,7 @@ function updateLift(now){
  }
  updateLiftDoors(liftDoorTime);updateLiftUI();
 }
-function updateLiftUI(){const b=$('lift-control');if(!b||!camera)return;const near=Math.hypot(camera.position.x-LIFT.x,camera.position.z-LIFT.z)<2.7;b.hidden=!near&&!liftTravel;b.disabled=!!liftTravel;const label=liftTravel?'Travelling…':level?'Lift ↓ Ground floor':'Lift ↑ Upper gallery';if(b.textContent!==label)b.textContent=label}
+function updateLiftUI(){const b=$('lift-panel');if(!b||!camera)return;const near=Math.hypot(camera.position.x-LIFT.x,camera.position.z-LIFT.z)<2.7&&stairProgress===null;b.hidden=!near&&!liftTravel;for(let i=0;i<3;i++){const btn=$('floor-'+i);if(btn){btn.disabled=!!liftTravel||i===level;btn.setAttribute('aria-current',String(i===level))}}}
 function buildDome(){
  const {z,r,base}=DOME, outer=archStone.clone();outer.side=THREE.DoubleSide;
  // A dark passage provides a light lock between the atrium and the dome.
@@ -382,7 +514,7 @@ function updateDomeUI(){
  else{status.textContent='Preparing The Light Machine…';b.textContent='Start projection';b.hidden=false}
 }
 function updateDome(dt,now){
- if(!domeVideo)return;const inside=!level&&!liftTravel&&isDome(camera.position.x,camera.position.z);
+ if(!domeVideo)return;const inside=!level&&!liftTravel&&stairProgress===null&&isDome(camera.position.x,camera.position.z);
  if(inside!==domeInside){domeInside=inside;if(inside){if(domeSource){domeVideo.currentTime=0;playDome()}}else{domePlayTried=false}}
  const volume=domeInside&&!dialog.open?1:0;domeVideo.volume=THREE.MathUtils.clamp(domeVideo.volume+(volume-domeVideo.volume)*Math.min(1,dt*3),0,1);
  if(!domeInside&&domeVideo.volume<.025&&!domeVideo.paused){domeVideo.pause();domeVideo.volume=0}
@@ -399,6 +531,58 @@ function buildWorld(){
  const exteriorPlants={cypress:[[-42,-15],[-41,10],[-28,28],[-13,39],[15,40],[34,27],[42,10],[40,-18],[29,-31],[-30,-33]],maple:[[-37,-25],[35,-26],[-39,20],[37,20],[-23,38],[24,38]],boxwood:[[-34,-7],[-34,11],[34,-8],[34,10],[-15,33],[15,31],[-20,-30],[20,-30]],flowers:[[-35,-13],[35,-14],[-27,24],[28,24],[-14,-32],[13,-32]]};
  for(const [kind,positions] of Object.entries(exteriorPlants)){textureLoader.load('assets/images/elsewhere-garden-'+kind+'.webp',t=>{t.colorSpace=THREE.SRGBColorSpace;const mat=new THREE.MeshBasicMaterial({map:t,alphaTest:.37,side:THREE.DoubleSide,toneMapped:false});const ratio=t.image.width/t.image.height;positions.forEach(([x,z],i)=>{const h=kind==='cypress'?7.8:kind==='maple'?7.3:kind==='flowers'?1.1:1.55;const p=makePlane(h*ratio,h,mat,x,h/2-.035,z);gardenPlants.push(p);floorShadow(x,z,Math.max(1.7,h*ratio*.75),Math.max(1.3,h*ratio*.42));if(h>3)walls.push({mesh:p,x0:x-.45,x1:x+.45,z0:z-.45,z1:z+.45})})})}
 }
+// Architectural sliding doors, synchronized with distance from the listener.
+function buildSlidingDoors(){
+ function pair(x,y,z,rot,width,height,terrace=false){
+  const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rot;scene.add(g);
+  const glazing=new THREE.MeshPhysicalMaterial({color:terrace?0x98c8cb:0x18272b,transparent:true,opacity:terrace?.30:.73,roughness:.14,metalness:.18,depthWrite:false,side:THREE.DoubleSide});
+  const leaves=[];for(const sign of [-1,1]){const leaf=new THREE.Group();leaf.position.x=sign*width/4;g.add(leaf);box(width/2-.055,height,.072,0,height/2,0,glazing,{parent:leaf,shadow:false});for(const xx of [-width/4+.035,width/4-.035])box(.063,height,.10,xx,height/2,0,metal,{parent:leaf});box(width/2,.055,.10,0,height-.032,0,metal,{parent:leaf});box(width/2,.055,.10,0,.03,0,metal,{parent:leaf});box(.045,.53,.065,-sign*(width/4-.18),height*.48,.073,metal,{parent:leaf});leaves.push(leaf)}
+  box(width+.23,.13,.23,0,height+.06,0,metal,{parent:g});box(width+.10,.025,.18,0,.018,0,metal,{parent:g});
+  for(const sign of [-1,1])box(.13,height+.14,.22,sign*(width/2+.065),height/2,0,metal,{parent:g});
+  if(!terrace)for(const sign of [-1,1])box(width/2+.15,height+.12,.26,sign*(width*.75+.15),height/2,0,darkWall,{parent:g});
+  slidingDoors.push({g,leaves,width,terrace,open:0,want:false})
+ }
+ pair(0,0,10.98,0,4.90,3.55,false);pair(0,LEVEL*2,-8.34,0,5.55,3.40,true)
+}
+function updateSlidingDoors(dt){
+ if(!camera)return;
+ for(const d of slidingDoors){
+  const p=camera.position,q=Math.hypot(p.x-d.g.position.x,p.z-d.g.position.z),allowed=d.terrace?level===2:level===0&&stairProgress===null;
+  const want=allowed&&!liftTravel&&q<(d.want?4.1:3.3);
+  if(want!==d.want){d.want=want;playDoorSound()}
+  d.open+=((want?1:0)-d.open)*Math.min(1,dt*3.7);
+  for(let i=0;i<2;i++){const sign=i?1:-1;d.leaves[i].position.x=sign*(d.width/4+(d.width/2+.045)*d.open)}
+ }
+}
+let ambienceAudio=[],doorSample=null,ambienceUnlocked=false;
+function unlockAmbience(){
+ if(ambienceUnlocked)return;
+ ambienceUnlocked=true;
+ if(!ambienceAudio.length){for(const name of ['day','night']){const a=new Audio('assets/audio/elsewhere-garden-'+name+'.mp3');a.loop=true;a.preload='auto';a.volume=0;ambienceAudio.push(a)}}for(const a of ambienceAudio)if(a.paused)a.play().catch(()=>{ambienceUnlocked=false});
+ if(!doorSample){doorSample=new Audio('assets/audio/elsewhere-sliding-door.mp3');doorSample.preload='auto';doorSample.volume=0;doorSample.play().then(()=>{doorSample.pause();doorSample.currentTime=0;doorSample.volume=.38}).catch(()=>{doorSample.volume=.38})}
+}
+function playDoorSound(){if(!doorSample||!soundEnabled||document.hidden)return;try{doorSample.currentTime=0;doorSample.play().catch(()=>{})}catch{}}
+function updateAmbience(dt){
+ if(!ambienceAudio.length)return;const exterior=room==='garden'||room==='terrace';
+ const target=soundEnabled&&!dialog.open&&exterior?.58:0;
+ const weights=[daylight,1-daylight];for(let i=0;i<Math.min(ambienceAudio.length,2);i++){const a=ambienceAudio[i],v=target*weights[i];a.volume=Math.max(0,Math.min(1,a.volume+(v-a.volume)*Math.min(1,dt*1.6)))}
+}
+const gallerySession=new URL(location.href).searchParams.get('gallerySession');
+function getAudioBridge(){try{const p=window.opener&&!window.opener.closed?window.opener:window.parent!==window?window.parent:null;return p?.ElsewhereGalleryAudio||null}catch{return null}}
+let galleryGain=1,lastGalleryGain=-1,bridge=getAudioBridge();
+function updateGalleryMusic(dt){
+ bridge=bridge||getAudioBridge();if(!bridge||!gallerySession)return;
+ const target=room==='cinema'||(dialog.open&&dialog.classList.contains('film-view'))?0:room==='garden'||room==='terrace'?.42:1;
+ galleryGain+=(target-galleryGain)*Math.min(1,dt*3);if(Math.abs(galleryGain-target)<.006)galleryGain=target;
+ if(Math.abs(galleryGain-lastGalleryGain)>.006||galleryGain===target&&lastGalleryGain!==target){try{bridge.setGain(gallerySession,galleryGain);lastGalleryGain=galleryGain}catch{}}
+}
+function leaveGallery(e){
+ const b=getAudioBridge();if(b&&gallerySession){e.preventDefault();try{b.close(gallerySession);if(window.opener&&!window.opener.closed){window.opener.focus();window.close()}}catch{}}
+}
+document.querySelectorAll('a[href="elsewhere.html#gallery"]').forEach(a=>a.addEventListener('click',leaveGallery));
+window.addEventListener('pagehide',()=>{try{getAudioBridge()?.setGain(gallerySession,1)}catch{}});
+if(gallerySession){let fullscreenTried=false;function enterFull(){if(fullscreenTried)return;fullscreenTried=true;try{if(!document.fullscreenElement&&window.parent===window)document.documentElement.requestFullscreen?.()?.catch(()=>{})}catch{}}window.addEventListener('pointerdown',enterFull,{once:true});window.addEventListener('keydown',enterFull,{once:true})}
+
 function exteriorShell(){
  const outer=archStone.clone();outer.side=THREE.DoubleSide;
  // The wing roofs terminate in curved gables instead of open gaps.
@@ -578,7 +762,7 @@ function updatePondAudio(){
  if(!pondCtx||!pondGain||!pondPan||!camera)return;
  const p=camera.position,dx=p.x,dz=p.z+44,d=Math.hypot(dx/5.34,dz/7.34);
  const reach=Math.max(0,(d-1)*Math.min(5.34,7.34));
- const volume=(!level&&!liftTravel&&soundEnabled&&!dialog.open&&!document.hidden&&reach<22)? .42*Math.pow(1-THREE.MathUtils.clamp(reach/22,0,1),2.3):0;
+ const volume=(!level&&!liftTravel&&stairProgress===null&&soundEnabled&&!dialog.open&&!document.hidden&&reach<22)? .42*Math.pow(1-THREE.MathUtils.clamp(reach/22,0,1),2.3):0;
  const t=pondCtx.currentTime;pondGain.gain.setTargetAtTime(volume,t,.35);
  const scale=1/Math.max(1,d);const sx=dx*scale,sz=-44+dz*scale;
  if(pondPan.positionX){pondPan.positionX.value=sx;pondPan.positionY.value=.16;pondPan.positionZ.value=sz}
@@ -607,7 +791,7 @@ function build(){
  doorwayPlaque(['THE GARDENS'],0,5.87,-26.92,0,3.0);artFrame(art[0],-5,-26.91,0);artFrame(art[1],5,-26.91,0);artFrame(art[2],-9.91,-18,Math.PI/2);artFrame(art[3],9.91,-18,-Math.PI/2);
  artFrame(art[4],-29.91,-4,Math.PI/2);artFrame(art[5],-29.91,4,Math.PI/2);artFrame(art[6],-20,-8.91,0);artFrame(art[7],-20,8.91,Math.PI);
 
- sign(['The gift shop','ORIGINAL ART · MUSIC · MERCHANDISE'],20,4.5,-8.97,0,8,1.6);
+
  getProducts().then(products=>{
  const artProducts=products.filter(p=>p.category==='Art'),others=products.filter(p=>p.category!=='Art');
  productShelf(28.9,-4.4,-Math.PI/2,'Original artwork',artProducts.slice(0,8));
@@ -615,28 +799,31 @@ function build(){
  productShelf(20,-7.7,0,'Music & merchandise',others.slice(0,8));
  productShelf(20,7.7,Math.PI,'Editions & collections',others.slice(8,16));
  renderer.shadowMap.needsUpdate=true
- });buildWorld();buildGarden();buildUpperGallery();buildLift();buildDome();exteriorShell();
+ });buildWorld();buildGarden();buildUpperGallery();buildStairs();buildLibrary();buildLift();buildDome();buildSlidingDoors();exteriorShell();
  // Architectural sky: a single soft directional source and diffuse environmental fill.
  const hemi=new THREE.HemisphereLight(0xeaf4ff,0xa7a092,1.7);ambientLight=hemi;scene.add(hemi);const sun=new THREE.DirectionalLight(0xfff4df,2.1);sunLight=sun;sun.position.set(-25,40,5);sun.target.position.set(0,0,-23);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-59,right:59,top:59,bottom:-59,near:1,far:145});sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;sun.shadow.radius=3;scene.add(sun,sun.target);addNightLighting();setTimeOfDay(dayHour)
 }
 function groundBuilding(x,z){return (Math.abs(x)<10.3&&z>-27.35&&z<9.3)||(Math.abs(x)<30.3&&Math.abs(z)<9.3)||(Math.abs(x)<2.85&&z>8.6&&z<13.1)||Math.hypot(x,z-DOME.z)<DOME.r+.25}
 function walkable(x,z){
  const r=.33;if(liftTravel)return false;
+ if(level===2)return libraryWalkable(x,z);
  if(level){const d=ellipse(x,z,9.8,8.75),annex=x>6.70&&x<10.1&&z>3.43&&z<5.96;return annex||(d>.48+r/8.75&&d<1-r/8.75&&!(x>7.23&&z>3.0&&z<3.43)&&!(x>7.23&&z>5.96&&z<6.45))}
  if(x<-47||x>47||z<-58||z>47)return false;
+ const q=stairCoords(x,z);if(q.r>STAIR_IN-.02&&q.r<STAIR_OUT+.025&&q.t>.055&&q.t<.30)return false;
  const d=Math.hypot(x,z-DOME.z),inDoor=Math.abs(x)<2.26&&z<DOME.z&&z>8.6;
  if(!inDoor&&Math.abs(d-DOME.r)<.43)return false;
  if((x/5.65)**2+((z+44)/7.65)**2<1)return false;
  return !walls.some(b=>x>b.x0-r&&x<b.x1+r&&z>b.z0-r&&z<b.z1+r)
 }
-function pick(x,y){if(dialog.open||!renderer)return;const rect=renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(x/rect.width*2-1,-y/rect.height*2+1),camera);const hit=ray.intersectObjects([...targets,...walls.map(w=>w.mesh).filter(Boolean)],false)[0];if(hit?.object.userData.item)inspect(hit.object.userData.item);else if(hit?.object.userData.product)openProduct(hit.object.userData.product);else if(hit?.object.userData.film)openFilm(hit.object.userData.film);else if(hit?.object.userData.shop)openShop(hit.object.userData.shop)}
+function pick(x,y){if(dialog.open||!renderer)return;const rect=renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(x/rect.width*2-1,-y/rect.height*2+1),camera);const hit=ray.intersectObjects([...targets,...walls.map(w=>w.mesh).filter(Boolean)],false)[0];if(hit?.object.userData.book)readBook(hit.object.userData.book);else if(hit?.object.userData.seat)sitAt(hit.object.userData.seat);else if(hit?.object.userData.item)inspect(hit.object.userData.item);else if(hit?.object.userData.product)openProduct(hit.object.userData.product);else if(hit?.object.userData.film)openFilm(hit.object.userData.film);else if(hit?.object.userData.shop)openShop(hit.object.userData.shop)}
 function controls(){
  const canvas=renderer.domElement;let drag=null;
  $('time-slider').addEventListener('input',e=>setTimeOfDay(e.target.value));
  $('water-sound').onclick=()=>{soundEnabled=!soundEnabled;initPondAudio();$('water-sound').textContent=soundEnabled?'Sound on':'Sound off';$('water-sound').setAttribute('aria-pressed',String(soundEnabled))};
  $('dome-load').onclick=()=>$('dome-file').click();
- const unlock=()=>{initPondAudio();if(pondCtx?.state==='suspended')pondCtx.resume().catch(()=>{});if(pondAudio?.paused)pondAudio.play().catch(()=>{})};
+ const unlock=()=>{initPondAudio();if(pondCtx?.state==='suspended')pondCtx.resume().catch(()=>{});if(pondAudio?.paused)pondAudio.play().catch(()=>{});unlockAmbience()};
  window.addEventListener('pointerdown',unlock,{passive:true});window.addEventListener('keydown',unlock,{passive:true});
+ $('fov-slider').addEventListener('input',e=>{camera.fov=Number(e.target.value);camera.updateProjectionMatrix();$('fov-value').textContent=camera.fov+'°'});$('sit-control').onclick=()=>seated?standUp():sitAt(nearestSeat());
 
  canvas.addEventListener('pointerdown',e=>{if(e.button!==0&&e.pointerType==='mouse')return;canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:false}});
  canvas.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5)drag.moved=true;if(drag.moved){const sensitivity=4.014/Math.max(500,canvas.clientWidth);yaw-=(e.clientX-drag.lastX)*sensitivity;pitch=Math.max(-1.52,Math.min(1.52,pitch-(e.clientY-drag.lastY)*sensitivity))}drag.lastX=e.clientX;drag.lastY=e.clientY});
@@ -645,16 +832,16 @@ function controls(){
 function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,w<700?1.45:1.8,Math.sqrt(2350000/(w*h))));renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
 let last=0;
 function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){last=now;return}const dt=Math.min(.05,(now-(last||now))/1000);last=now;
- if(!dialog.open&&!liftTravel){const forward=Number(keys.has('w'))-Number(keys.has('s')),strafe=Number(keys.has('d'))-Number(keys.has('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;if(walkable(p.x+dx,p.z))p.x+=dx;if(walkable(p.x,p.z+dz))p.z+=dz}}
+ if(!dialog.open&&!liftTravel&&!seated){const forward=Number(keys.has('w'))-Number(keys.has('s')),strafe=Number(keys.has('d'))-Number(keys.has('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
- updateLift(now);const p=camera.position;setRoom(liftTravel?'lift':level?'upper':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateGarden(now);updateOutlooks();updateDome(dt,now);updatePondAudio();renderer.render(scene,camera);updateProjected()
+ updateLift(now);const p=camera.position;setRoom(liftTravel?'lift':stairProgress!==null?'stairs':level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updateSeatUI();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updatePondAudio();renderer.render(scene,camera);updateProjected()
 }
 async function start(){
  try{
   try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js')}catch{THREE=await import('https://unpkg.com/three@0.160.1/build/three.module.js')}
   renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.04;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
-  scene=new THREE.Scene();scene.background=new THREE.Color(0xc9dce7);scene.fog=new THREE.Fog(0xc2d0d4,65,155);camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.10,190);textureLoader=new THREE.TextureLoader();$('view').append(renderer.domElement);build();resize();window.addEventListener('resize',resize);goRoom('atrium');controls();started=true;$('loading').hidden=true;requestAnimationFrame(frame);
-  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();started=false;$('load-status').textContent='3D graphics are unavailable on this device.';$('loading').hidden=false});
+  scene=new THREE.Scene();scene.background=new THREE.Color(0xc9dce7);scene.fog=new THREE.Fog(0xc2d0d4,65,155);camera=new THREE.PerspectiveCamera(Number($('fov-slider').value)||72,innerWidth/innerHeight,.10,190);textureLoader=new THREE.TextureLoader();$('view').append(renderer.domElement);build();resize();window.addEventListener('resize',resize);goRoom('atrium');controls();started=true;$('loading').hidden=true;requestAnimationFrame(frame);
+  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};$('load-status').textContent='3D graphics are unavailable on this device.';$('loading').hidden=false});
  }catch(e){console.warn('Elsewhere gallery:',e);$('load-status').textContent='3D graphics could not start. You can still browse the exhibition and shop.'}
 }
 start();
