@@ -139,7 +139,7 @@ body:not(.lounge) .section-head{margin-bottom:16px}
 <div class="radio" id="radio">
 <div class="playing">
 <img class="cover" id="cover" alt="" src="assets/images/chill-out-space-art-v2-712x712.webp">
-<div><div class="state" id="state"><span class="dot"></span><span id="status">Ready to listen</span></div><h2 class="track-name" id="track-name">Celestial Vision</h2><p class="artist" id="artist">Larry Lush · Chill Out Space</p></div>
+<div><div class="state" id="state"><span class="dot"></span><span id="status">Ready to listen</span></div><h2 class="track-name" id="track-name">Choosing a track…</h2><p class="artist" id="artist">Elsewhere</p></div>
 </div>
 <div class="transport">
 <div class="buttons">
@@ -244,7 +244,7 @@ const tracks=[
  {title:'Mistersorphine',artist:'New London School of Electronics',album:'The Deepest Cut',cover:'https://f4.bcbits.com/img/a4236162145_5.jpg',file:'New London School of Electronics - The Deepest Cut (21st Anniversary Producer Edi - 05 Mistersorphine.mp3'}
 ];
 const cloudRoot=new URL('https://black-unicorn-radio.blackunirecords.workers.dev/');
-const audio=$('audio');let current=0,shuffle=false,bag=[],history=[],sleepUntil=0,timerTick=0,loaded=false;
+const audio=$('audio');let current=0,shuffle=true,bag=[],history=[],sleepUntil=0,timerTick=0,loaded=false;
 const cookieName='bu_elsewhere_state';
 function readState(){
  try{return JSON.parse(decodeURIComponent(document.cookie.split('; ').find(x=>x.startsWith(cookieName+'='))?.slice(cookieName.length+1)||'null'))||{}}catch{return {}}
@@ -315,7 +315,7 @@ function load(i,autoplay,offset=0,remember=true){
 }
 function playAudio(){
  wantsPlay=true;
- if(!loaded){load(current,true);return}
+ if(!loaded){const choices=tracks.map((_,i)=>i).filter(i=>trackId(tracks[i])!==saved.track&&tracks[i].file!==saved.file);bag=[];history=[];load(choices.length?choices[Math.floor(Math.random()*choices.length)]:0,true);return}
  saveListening(true);announce('');
  const src=audio.src;
  audio.play().catch(e=>{if(src!==audio.src||e.name==='AbortError')return;setStatus('Ready to listen');announce(e.name==='NotAllowedError'?'Press play to begin listening.':'Unable to play this track. Try the next one.');syncButtons()});
@@ -355,7 +355,7 @@ function renderQueue(){
  }
 }
 $('play').onclick=$('start').onclick=toggle;$('prev').onclick=previous;$('next').onclick=()=>next(!audio.paused);
-shuffle=saved.shuffle===true;$('shuffle').setAttribute('aria-pressed',String(shuffle));
+shuffle=true;$('shuffle').setAttribute('aria-pressed',String(shuffle));
 $('shuffle').onclick=()=>{shuffle=!shuffle;bag=[];$('shuffle').setAttribute('aria-pressed',String(shuffle));renderQueue();saveListening(true);announce(shuffle?'Shuffle on':'Shuffle off')};
 audio.volume=typeof saved.volume==='number'&&Number.isFinite(saved.volume)?Math.max(0,Math.min(1,saved.volume)):Number($('volume').value);
 $('volume').value=audio.volume;
@@ -464,11 +464,12 @@ try{
  activate(primary,'webgl');
 }catch(e){console.info('Elsewhere: using Canvas visual engine');canvasFallback()}
 if('mediaSession' in navigator){for(const [action,handler] of [['play',playAudio],['pause',pauseListening],['previoustrack',previous],['nexttrack',()=>next(true)]])try{navigator.mediaSession.setActionHandler(action,handler)}catch{}}
-render();syncButtons();
+syncButtons();
 refreshCloudTracks().finally(()=>{
  if(loaded)return;
- const index=tracks.findIndex(t=>trackId(t)===saved.track||t.file===saved.file);
- load(index<0?0:index,wantsPlay,index<0?0:Number(saved.position)||0);
+ const choices=tracks.map((_,i)=>i).filter(i=>trackId(tracks[i])!==saved.track&&tracks[i].file!==saved.file);
+ const index=choices.length?choices[Math.floor(Math.random()*choices.length)]:0;
+ bag=[];history=[];load(index,wantsPlay,0);
 });
 setInterval(refreshCloudTracks,60000);
 })();
