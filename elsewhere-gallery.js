@@ -48,38 +48,28 @@ function inputKey(e,down){if(dialog.open||!started)return;const k=e.key.toLowerC
 window.addEventListener('keydown',e=>inputKey(e,true));window.addEventListener('keyup',e=>inputKey(e,false));
 function material(color,roughness=.72,metalness=0,extra={}){return new THREE.MeshStandardMaterial({color,roughness,metalness,...extra})}
 let stone,wall,ceiling,wood,metal,glass,panel,plinth,softShadow,darkWall,darkFloor,amber,archStone;
-function concreteTextures(){
- const color=document.createElement('canvas'),height=document.createElement('canvas');color.width=color.height=height.width=height.height=1024;
- const c=color.getContext('2d'),h=height.getContext('2d');let seed=891;const rand=()=>{seed=seed*16807%2147483647;return seed/2147483647};
- const im=c.createImageData(1024,1024),hm=h.createImageData(1024,1024);
- for(let y=0;y<1024;y++)for(let x=0;x<1024;x++){const u=x/1024*6.2831853,v=y/1024*6.2831853;const n=6*Math.sin(u*3+Math.sin(v*2))*Math.cos(v*3)+8*Math.sin(v*5+Math.cos(u*2))*Math.cos(u*4)+3*Math.sin(u*19+v*11)+11*(rand()-.5);const k=(y*1024+x)*4;im.data[k]=146+n;im.data[k+1]=143+n;im.data[k+2]=139+n;im.data[k+3]=255;hm.data[k]=hm.data[k+1]=hm.data[k+2]=128+2*n;hm.data[k+3]=255}
- c.putImageData(im,0,0);h.putImageData(hm,0,0);
- for(let j=0;j<6200;j++){const x=rand()*1024,y=rand()*1024,r=.45+rand()**3*3.4;c.fillStyle='rgba(40,38,35,'+(.10+rand()*.23)+')';h.fillStyle='#414141';for(const dx of [-1024,0,1024])for(const dy of [-1024,0,1024]){c.beginPath();c.ellipse(x+dx,y+dy,r,r*.62,rand()*3,0,Math.PI*2);c.fill();h.beginPath();h.arc(x+dx,y+dy,r*.8,0,Math.PI*2);h.fill()}}
- const tex=(cv,srgb)=>{const t=new THREE.CanvasTexture(cv);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(12,renderer.capabilities.getMaxAnisotropy());return t};
- return {map:tex(color,true),bumpMap:tex(height,false)};
+// Photographed, licensed PBR texture sets, with physical-scale UVs and native Three materials.
+function pbrTexture(name,color=false){
+ const t=textureLoader.load('assets/images/gallery-materials/'+name+'.jpg',()=>{renderer.shadowMap.needsUpdate=true});
+ if(color)t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());return t;
 }
+function pbrSet(name){return {map:pbrTexture(name+'-color',true),normalMap:pbrTexture(name+'-normal'),roughnessMap:pbrTexture(name+'-roughness')}}
 function concreteMaterial(color,roughness,detail,side=THREE.FrontSide){
- const m=material(color,roughness,0,{...detail,bumpScale:.042,side});m.userData.concrete=true;
- // World-scale triplanar color mapping: no stretching on walls, vaulted ceilings or extruded arches.
- m.onBeforeCompile=shader=>{
- shader.vertexShader='varying vec3 vConcretePos; varying vec3 vConcreteNormal;\n'+shader.vertexShader;
- shader.vertexShader=shader.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\n vConcretePos=(modelMatrix*vec4(transformed,1.)).xyz; vConcreteNormal=normalize(mat3(modelMatrix)*objectNormal);');
- shader.fragmentShader='varying vec3 vConcretePos; varying vec3 vConcreteNormal;\n'+shader.fragmentShader;
- shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
- #ifdef USE_MAP
- vec3 n=pow(abs(normalize(vConcreteNormal)),vec3(5.));n/=max(dot(n,vec3(1.)),.001);
- vec3 p=vConcretePos*.42;
- vec4 tex=texture2D(map,p.yz)*n.x+texture2D(map,p.xz)*n.y+texture2D(map,p.xy)*n.z;
- diffuseColor*=tex;
- #endif
- `);
- };m.customProgramCacheKey=()=> 'elsewhere-concrete-v3';
- return m;
+ const m=material(color,roughness,0,{...detail,normalScale:new THREE.Vector2(.29,.29),side,envMapIntensity:.30});m.userData.concrete=true;return m;
 }
-function concreteClone(m){const c=m.clone();c.onBeforeCompile=m.onBeforeCompile;c.customProgramCacheKey=m.customProgramCacheKey;return c}
+function concreteClone(m){return m.clone()}
+function uvScale(geometry,w,h){const uv=geometry.attributes.uv;if(uv)for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*w*.55,uv.getY(i)*h*.55);return geometry}
+function architecturalEnvironment(){
+ // A restrained architectural reflection environment (not a fake 2D room image).
+ try{const env=new THREE.Scene();env.background=new THREE.Color(0x9ca5ad);
+ const panel=(w,h,x,y,z,rx,ry,c)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));m.position.set(x,y,z);m.rotation.set(rx,ry,0);env.add(m)};
+ panel(8,7,-4,2,0,0,Math.PI/2,0xffe6c6);panel(8,5,0,4,0,Math.PI/2,0,0xe7efff);panel(7,4,0,1,-4,0,0,0xf5ebd8);
+ const generator=new THREE.PMREMGenerator(renderer);const rt=generator.fromScene(env,.035);scene.environment=rt.texture;generator.dispose();env.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});
+ }catch(e){console.warn('Reflection environment unavailable:',e.message)}
+}
 function shadowTexture(){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,3,64,64,63);g.addColorStop(0,'rgba(24,22,18,.30)');g.addColorStop(.55,'rgba(24,22,18,.14)');g.addColorStop(1,'rgba(24,22,18,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)}
-function box(w,h,d,x,y,z,mat,{collide=false,parent=scene,shadow=true}={}){const geo=new THREE.BoxGeometry(w,h,d);if(mat.userData.concrete){const uv=geo.attributes.uv;for(let i=0;i<uv.count;i++){const f=Math.floor(i/4),u=f<2?d:w,v=f<4?h:d;uv.setXY(i,uv.getX(i)*u*.42,uv.getY(i)*v*.42)}}const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=shadow;m.receiveShadow=true;parent.add(m);if(collide)walls.push({mesh:m,x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2});return m}
-function floor(w,d,x,z,mat=stone){const geo=new THREE.PlaneGeometry(w,d);if(mat.userData.concrete){const u=geo.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)*w*.42,u.getY(i)*d*.42)}const m=new THREE.Mesh(geo,mat);m.rotation.x=-Math.PI/2;m.position.set(x,0,z);m.receiveShadow=true;scene.add(m)}
+function box(w,h,d,x,y,z,mat,{collide=false,parent=scene,shadow=true}={}){const geo=new THREE.BoxGeometry(w,h,d);if(mat.userData.concrete||mat.userData.wood){const uv=geo.attributes.uv;for(let i=0;i<uv.count;i++){const f=Math.floor(i/4),u=f<2?d:w,v=f<4?h:d;uv.setXY(i,uv.getX(i)*u*.55,uv.getY(i)*v*.55)}}const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=shadow;m.receiveShadow=true;parent.add(m);if(collide)walls.push({mesh:m,x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2});return m}
+function floor(w,d,x,z,mat=stone){const geo=new THREE.PlaneGeometry(w,d);if(mat.userData.concrete){const u=geo.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)*w*.55,u.getY(i)*d*.55)}const m=new THREE.Mesh(geo,mat);m.rotation.x=-Math.PI/2;m.position.set(x,0,z);m.receiveShadow=true;scene.add(m)}
 function wallAt(x,z,w,d,mat=wall){return box(w,7.4,d,x,3.7,z,mat,{collide:true})}
 function horizontal(z,x0,x1,gap=0){if(!gap)return wallAt((x0+x1)/2,z,x1-x0,.30);const mid=(x0+x1)/2;wallAt((x0+mid-gap/2)/2,z,mid-gap/2-x0,.30);wallAt((mid+gap/2+x1)/2,z,x1-mid-gap/2,.30);box(gap,2.1,.30,mid,6.35,z,wall)}
 function vertical(x,z0,z1,gap=0){if(!gap)return wallAt(x,(z0+z1)/2,.30,z1-z0);const mid=(z0+z1)/2;wallAt(x,(z0+mid-gap/2)/2,.30,mid-gap/2-z0);wallAt(x,(mid+gap/2+z1)/2,.30,z1-mid-gap/2);box(.30,2.1,gap,x,6.35,mid,wall)}
@@ -217,35 +207,11 @@ function buildGarden(){
  const pondGeo=new THREE.CircleGeometry(1,128);makeReflectingWater(pondGeo,0,-44,5.34,7.34);
  // The distant photograph is set on a large curved horizon, not attached to the camera.
  // The continuous world panorama is built by buildWorld().
- const path='assets/images/elsewhere-garden-';
-
- const plants={
- maple:[[-16,-32,7.9],[16,-36,8.0],[-18,-48,8.2],[15.4,-52,7.2],[-9,-56,6.6],[18,-56,8.1]],
- cypress:[[-19,-35,7.7],[-19.5,-41,8.4],[-20,-53,7.2],[-17,-56,7.9],[-13,-56.5,7.0],[11,-56.7,7.8],[18.5,-48,8.6],[19.4,-41,7.2],[18.5,-32,6.5],[7.3,-57,6.6]],
- boxwood:[[-10.8,-34.9,1.35],[-13,-36.8,1.65],[-16,-41,1.8],[-12.6,-49.8,1.25],[-7,-55,1.7],[5.3,-55.5,1.8],[11.3,-52,1.6],[15,-45.9,1.45],[12,-36,1.7],[7.8,-31.6,1.3],[-7.6,-31.6,1.3],[-17.8,-55,1.55]],
- flowers:[[-5.7,-32.3,1.15],[-7.6,-33,1.1],[-11.9,-34.2,1.3],[-12.6,-41.8,1.45],[-7.9,-50.5,1.1],[-11,-53.8,1.35],[-17.5,-50.9,1.5],[9.2,-50.6,1.3],[6.1,-54.8,1.1],[12.6,-55,1.4],[16.4,-48,1.5],[15.1,-39.2,1.3],[11.4,-34.5,1.3],[5.7,-32.3,1.1],[-18.3,-37.4,1.3],[19,-53,1.35]]
- };
- for(const [kind,positions] of Object.entries(plants)){if(kind==='flowers'||kind==='boxwood')continue;
-  textureLoader.load(path+kind+'.webp',t=>{
-   t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
-   const mat=new THREE.MeshBasicMaterial({map:t,alphaTest:.37,side:THREE.DoubleSide,toneMapped:false});
-   const ratio=t.image.width/t.image.height;
-   for(let i=0;i<positions.length;i++){const [x,z,height]=positions[i],w=height*ratio;const mesh=makePlane(w,height,mat,x,height*.5-.035,z);mesh.rotation.y=Math.atan2(-x,-30-z);gardenPlants.push(mesh);floorShadow(x,z,Math.max(1.6,w*.84),Math.max(1.2,w*.47));if(kind==='maple'||kind==='cypress'){const collision=kind==='maple'?.44:.52;walls.push({mesh,x0:x-collision,x1:x+collision,z0:z-collision,z1:z+collision})}}
-  });
- }
- // Actual furniture and planters occupy the walkable garden.
+ // Quiet forest clearing: no billboard vegetation or ornamental planters.
  bench(-12.4,-39,true);bench(12.1,-49,true);bench(-4.2,-55.2);bench(4.2,-32.1);
- const planterMat=material(0xb7aa94,.84);
- for(const x of [-3.6,3.6]){const pot=new THREE.Mesh(new THREE.CylinderGeometry(.63,.48,.66,32),planterMat);pot.position.set(x,.33,-29.4);pot.castShadow=true;pot.receiveShadow=true;scene.add(pot);walls.push({mesh:pot,x0:x-.58,x1:x+.58,z0:-30,z1:-28.8});}
- textureLoader.load(path+'boxwood.webp',t=>{t.colorSpace=THREE.SRGBColorSpace;const mat=new THREE.MeshBasicMaterial({map:t,alphaTest:.37,side:THREE.DoubleSide,toneMapped:false});for(const x of [-3.6,3.6]){const mesh=makePlane(1.3,1.15,mat,x,1.17,-29.4);gardenPlants.push(mesh)}});
  sign(['ELSEWHERE'],0,6.25,-27.39,Math.PI,4.7,1);
 }
-function updateGarden(now){
-
- if(gardenWater)gardenWater.value=now*.001;
- for(const p of gardenPlants){p.rotation.y=Math.atan2(camera.position.x-p.position.x,camera.position.z-p.position.z);if(gardenTint)p.material.color.copy(gardenTint)}
- for(const a of forestLOD){const angle=Math.atan2(camera.position.x-a.g.position.x,camera.position.z-a.g.position.z);a.near.rotation.y=angle+.045*Math.sin(now*.00055+a.phase);a.far.rotation.y=angle;if(gardenTint)a.mat.color.copy(gardenTint);a.lod.update(camera)}
-}
+function updateGarden(now){if(gardenWater)gardenWater.value=now*.001}
 
 function marbleTexture(){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=1024;const c=canvas.getContext('2d'),im=c.createImageData(1024,1024),a=im.data;
@@ -278,7 +244,21 @@ function ringCurve(rx,rz,y,amp,phase=0){
  return Array.from({length:129},(_,i)=>{let a=i/128*Math.PI*2;return new THREE.Vector3(rx*Math.cos(a),y+amp*Math.sin(a*2+phase),rz*Math.sin(a))})
 }
 function ringArc(rx,rz,y,amp,start,end,phase=0){return Array.from({length:129},(_,i)=>{const a=start+(end-start)*i/128;return new THREE.Vector3(rx*Math.cos(a),y+amp*Math.sin(a*2+phase),rz*Math.sin(a))})}
-function floorPlane(w,d,x,y,z,mat){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mat);m.rotation.x=-Math.PI/2;m.position.set(x,y,z);m.receiveShadow=true;scene.add(m);return m}
+function floorPlane(w,d,x,y,z,mat){const m=new THREE.Mesh(mat.userData.concrete?uvScale(new THREE.PlaneGeometry(w,d),w,d):new THREE.PlaneGeometry(w,d),mat);m.rotation.x=-Math.PI/2;m.position.set(x,y,z);m.receiveShadow=true;scene.add(m);return m}
+function closeAtriumRoofCorners(){
+ // Solid transition from rectangular lower walls to the elliptical balcony footprint.
+ // Every point lies outside the elliptical floor; the open central atrium is preserved.
+ const v=[],idx=[],uv=[],n=160;
+ for(let i=0;i<=n;i++){const a=i/n*Math.PI*2,c=Math.cos(a),q=Math.sin(a);
+  const x=9.8*c,z=8.75*q;const k=Math.min(10.24/Math.max(.0001,Math.abs(c)),9.22/Math.max(.0001,Math.abs(q)));
+  for(const [xx,zz] of [[x,z],[k*c,k*q]]){v.push(xx,LEVEL-.40,zz);uv.push(xx*.55,zz*.55)}
+  if(i<n){const j=i*2;idx.push(j,j+2,j+1,j+1,j+2,j+3)}
+ }
+ const m=concreteClone(ceiling);m.side=THREE.DoubleSide;surface(v,idx,m,uv);
+ // Upper structural join, spanning the same footprint and sealing open triangular slivers.
+ for(const x of [-10.06,10.06])box(.40,.55,18.42,x,LEVEL-.29,0,archStone);
+ for(const z of [-9.05,9.05])box(20.3,.55,.42,0,LEVEL-.29,z,archStone);
+}
 function buildUpperGallery(){
  // Both elevations and the external enclosure are derived from the same plan.
  const doubleStone=concreteClone(archStone);doubleStone.side=THREE.DoubleSide;
@@ -290,8 +270,8 @@ function buildUpperGallery(){
  annulus(9.95,8.9,.48,1.02,LEVEL-.12,.28,doubleStone);
  // Real, transparent outer glazing, interrupted by opaque curving exhibition walls.
  
- const sections=[[.86,Math.PI*2+.26],[.26,.36],[.80,.86]];
- for(const [a,b] of sections){ellipticalWall(9.72,8.67,LEVEL,LEVEL*2-.08,a,b,doubleStone,{segments:240,wave:0});} 
+ const sections=[[.86,Math.PI*2+.26]];
+ for(const [a,b] of sections){ellipticalWall(9.72,8.67,LEVEL,LEVEL*2-.08,a,b,doubleStone,{segments:240,wave:0});}for(const [a,z] of [[.26,3.04],[.86,6.36]]){const x=9.72*Math.cos(a),zz=8.67*Math.sin(a),w=Math.hypot(x-10.43,zz-z);const infill=box(w+.15,LEVEL-.12,.33,(x+10.43)/2,LEVEL+(LEVEL-.12)/2,(zz+z)/2,doubleStone);infill.rotation.y=-Math.atan2(z-zz,10.43-x)} 
  // The rail is exactly at the edge of the usable upper gallery.
  ellipticalWall(9.8*.48,8.75*.48,LEVEL+.06,LEVEL+1.15,STAIR_A+STAIR_GAP,STAIR_A+Math.PI*2-STAIR_GAP,glassMat,{segments:96});
  tube(ringArc(9.8*.48,8.75*.48,LEVEL+1.16,0,STAIR_A+STAIR_GAP,STAIR_A+Math.PI*2-STAIR_GAP),.052,metal);
@@ -304,7 +284,7 @@ function buildUpperGallery(){
  }
  // Floating curved ribbons underneath the balcony, not a blocking ceiling.
  for(const phase of [0,Math.PI]){const points=Array.from({length:65},(_,i)=>{const a=phase+i/64*Math.PI;return new THREE.Vector3(7.7*Math.cos(a),5.5+1.25*Math.sin(i/64*Math.PI),6.6*Math.sin(a))});floatingRibbon(points,1.12,.24,doubleStone)}
- for(const a of [.65,2.2,3.8,5.4]){const l=new THREE.PointLight(0xffe6c6,20,10,2);l.position.set(7.1*Math.cos(a),13.3,6.2*Math.sin(a));scene.add(l)}
+ for(const a of [.65,2.2,3.8,5.4]){const l=new THREE.PointLight(0xffebd5,53,13,2);l.position.set(7.1*Math.cos(a),13.3,6.2*Math.sin(a));scene.add(l)}
  // Upper gallery signage is mounted above the lift door inside its shaft face.
  // Linde's works are arranged evenly around the opaque curved exhibition wall, avoiding lift opening.
  const frameMat=material(0x151515,.55,.13),mountMat=material(0xd9d3c4,.85);
@@ -316,7 +296,7 @@ function buildUpperGallery(){
   box(w+.28,h+.28,.13,0,0,.025,frameMat,{parent:g});box(w+.18,h+.18,.035,0,0,.09,mountMat,{parent:g,shadow:false});painting.scale.set(w,h,1);imgMat.map=t;imgMat.needsUpdate=true;painting.visible=true;
   const label=makePlane(.82,.24,new THREE.MeshBasicMaterial({map:textTexture([item.title,'Linde'],512,192,{dark:true}),transparent:true,depthWrite:false}),0,-h/2-.31,.13,0,g);label.userData.item=item;targets.push(label);renderer.shadowMap.needsUpdate=true;
  });
- const l=new THREE.SpotLight(0xffe8d1,24,7,Math.PI/7,.68,2);l.position.copy(g.position).addScaledVector(new THREE.Vector3(Math.sin(rot),0,Math.cos(rot)),1.55);l.position.y=LEVEL+4.8;l.target.position.copy(g.position);scene.add(l,l.target);
+ const l=new THREE.SpotLight(0xffefdc,38,8,Math.PI/6,.75,2);l.position.copy(g.position).addScaledVector(new THREE.Vector3(Math.sin(rot),0,Math.cos(rot)),1.55);l.position.y=LEVEL+4.8;l.target.position.copy(g.position);scene.add(l,l.target);
  const fixture=new THREE.Mesh(new THREE.CylinderGeometry(.075,.105,.23,18),metal);fixture.position.copy(l.position);scene.add(fixture);
  }
  
@@ -385,13 +365,13 @@ function buildLibrary(){
  const y=LEVEL*2,mat=concreteClone(archStone);mat.side=THREE.DoubleSide;
  const marble=concreteClone(stone);marble.side=THREE.DoubleSide;
  // The upper gallery is now capped by a continuous marble library floor.
- const slab=new THREE.Mesh(new THREE.CylinderGeometry(1,1,.46,128),marble);slab.scale.set(9.8,1,8.75);slab.position.set(0,y-.23,0);slab.castShadow=true;slab.receiveShadow=true;scene.add(slab);
+ const slab=new THREE.Mesh(uvScale(new THREE.CylinderGeometry(1,1,.46,128),19.6,17.5),marble);slab.scale.set(9.8,1,8.75);slab.position.set(0,y-.23,0);slab.castShadow=true;slab.receiveShadow=true;scene.add(slab);
  box(3.9,.45,3.38,8.65,y-.24,LIFT.z,mat);
- const sections=[[0,.36],[.80,TERRACE_A-TERRACE_GAP],[TERRACE_A+TERRACE_GAP,Math.PI*2]];
+ const sections=[[0,.24],[.90,TERRACE_A-TERRACE_GAP],[TERRACE_A+TERRACE_GAP,Math.PI*2]];
  for(const [a,b] of sections){ellipticalWall(9.8,8.75,y,y+3.68,a,b,glass,{segments:90});tube(ringArc(9.8,8.75,y+3.68,0,a,b),.095,metal);}
  // Full dome over the whole floor: the ribs and glass follow the same ellipse.
- for(const [a,b] of sections){ellipticalWall(9.70,8.65,y,y+3.15,a,b,mat,{segments:120});}const canopyGlass=concreteClone(ceiling);canopyGlass.side=THREE.DoubleSide;
- const dome=new THREE.Mesh(new THREE.SphereGeometry(1,160,80,0,Math.PI*2,0,Math.PI/2),canopyGlass);dome.scale.set(9.8,6.6,8.75);dome.position.y=y+3.68;dome.castShadow=true;dome.receiveShadow=true;dome.name='library-ceiling-ready-for-original-fish-master';scene.add(dome);
+ const canopyGlass=concreteClone(ceiling);canopyGlass.side=THREE.DoubleSide;
+ const dome=new THREE.Mesh(uvScale(new THREE.SphereGeometry(1,160,80,0,Math.PI*2,0,Math.PI/2),57,15),canopyGlass);dome.scale.set(9.8,6.6,8.75);dome.position.y=y+3.68;dome.castShadow=true;dome.receiveShadow=true;dome.name='library-ceiling-ready-for-original-fish-master';scene.add(dome);
  for(let i=0;i<16;i++){const a=i/16*Math.PI*2;const points=Array.from({length:36},(_,j)=>{const t=j/35*Math.PI/2;return new THREE.Vector3(9.8*Math.sin(t)*Math.cos(a),y+3.68+6.6*Math.cos(t),8.75*Math.sin(t)*Math.sin(a))});tube(points,.055,metal)}
  for(const t of [Math.PI/7,Math.PI/3,Math.PI/2])tube(ringCurve(9.8*Math.sin(t),8.75*Math.sin(t),y+3.68+6.6*Math.cos(t),0),.072,metal);
  // Open-air north balcony, curved to match the building.
@@ -400,14 +380,14 @@ function buildLibrary(){
  tube(ringArc(9.8*1.26,8.75*1.26,y+1.16,0,TERRACE_A-TERRACE_GAP,TERRACE_A+TERRACE_GAP),.06,metal);
  for(const a of [TERRACE_A-TERRACE_GAP,TERRACE_A+TERRACE_GAP]){const points=[1,1.26].map(r=>new THREE.Vector3(9.8*r*Math.cos(a),y+1.16,8.75*r*Math.sin(a)));tube(points,.06,metal);const v=[points[0].x,y+.05,points[0].z,points[1].x,y+.05,points[1].z,points[0].x,y+1.12,points[0].z,points[1].x,y+1.12,points[1].z];surface(v,[0,1,2,2,1,3],glass,null,false);const post=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,1.15,10),metal);post.position.set(points[1].x,y+.58,points[1].z);scene.add(post)}
  // Curved arrangement of book cabinets. Books are instanced meshes to keep this level lightweight.
- const shelfMat=material(0x38271e,.55,.02),bookMat=material(0xffffff,.82),bookGeo=new THREE.BoxGeometry(1,1,1);
+ const shelfMat=wood.clone();shelfMat.roughness=.88;shelfMat.envMapIntensity=.22;shelfMat.userData.wood=true;const bookMat=material(0xffffff,.82),bookGeo=new THREE.BoxGeometry(1,1,1);
  let bookCount=0;const instances=new THREE.InstancedMesh(bookGeo,bookMat,1152);instances.castShadow=false;instances.receiveShadow=true;scene.add(instances);
- const colors=[0x304647,0x76513b,0x9b7856,0x705669,0x365966,0xb7a783,0x45513b,0x992f35,0x41404a],tmp=new THREE.Object3D();
+ const colors=[0x253332,0x4c3225,0x715235,0x483a42,0x253f4c,0x9b8968,0x36432b,0x68282d,0x31303a],tmp=new THREE.Object3D();
  let j=0;
  for(let i=0;i<17;i++){
   const a=i/17*Math.PI*2+.09;if((a>.22&&a<.91)||Math.abs(angDiff(a,TERRACE_A))<.47)continue;
   const r=.90,x=9.8*r*Math.cos(a),z=8.75*r*Math.sin(a),rot=Math.atan2(-x,-z),g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rot;scene.add(g);const w=2.65,d=.62;
-  libraryBlock(x,z,rot,w,d);box(w,3.16,.11,0,1.58,-.265,shelfMat,{parent:g});for(const xx of [-w/2,w/2])box(.11,3.16,d,xx,1.58,0,shelfMat,{parent:g});
+  libraryBlock(x,z,rot,w,d);box(w,3.16,.11,0,1.58,-.265,shelfMat,{parent:g});box(w,.10,.46,0,3.17,.03,shelfMat,{parent:g});box(w-.20,.022,.032,0,3.10,.28,new THREE.MeshBasicMaterial({color:0xffe0b0}),{parent:g,shadow:false});for(const xx of [-w/2,w/2])box(.11,3.16,d,xx,1.58,0,shelfMat,{parent:g});
   for(let row=0;row<5;row++){const yy=.13+row*.64;box(w,.075,d,0,yy,0,shelfMat,{parent:g});if(row===4)continue;let xx=-w/2+.15,k=0;while(xx<w/2-.16){const bw=.10+.055*((k*7+i*3+row)%5)/4,bh=.38+.14*((k*13+i*5+row)%9)/8;tmp.position.set(xx+bw/2,yy+.045+bh/2,.095+((i+k)%3)*.016);tmp.rotation.set(0,0,0);tmp.scale.set(bw,bh,.31);tmp.updateMatrix();g.updateMatrixWorld(true);const m=new THREE.Matrix4().multiplyMatrices(g.matrixWorld,tmp.matrix);if(bookCount<instances.count){instances.setMatrixAt(bookCount,m);instances.setColorAt(bookCount,new THREE.Color(colors[(i+k*3+row*2)%colors.length]));bookCount++}xx+=bw+.027;k++}}
   const book=libraryBooks[j++%libraryBooks.length];const tagmat=new THREE.MeshBasicMaterial({map:textTexture([book.title,book.author],1024,256),transparent:true});
   box(w,.38,.07,0,2.95,.31,plinth,{parent:g,shadow:false});const label=makePlane(w-.12,.36,tagmat,0,2.95,.355,0,g);label.userData.book=book;targets.push(label);
@@ -415,7 +395,7 @@ function buildLibrary(){
  }
  instances.count=bookCount;instances.instanceMatrix.needsUpdate=true;if(instances.instanceColor)instances.instanceColor.needsUpdate=true;
  // Low contemporary upholstered sofas at the centre, facing an unobstructed view.
- const fabric=material(0x353c35,.91),trim=material(0x202421,.72),legs=material(0x9b8060,.38,.25);
+ const fabric=material(0xb9ac98,.91),trim=material(0x574735,.72),legs=material(0x9b8060,.38,.25);
  for(const [x,z,rot] of [[-3.5,-1.7,Math.PI/2],[3.5,-1.7,-Math.PI/2],[0,2.7,Math.PI]]){
   const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rot;scene.add(g);libraryBlock(x,z,rot,2.8,1.3);
   const seat={x,z,rot};librarySeats.push(seat);
@@ -436,8 +416,8 @@ function buildLibrary(){
   const lamp=new THREE.PointLight(0xffce92,11,4,2);lamp.position.y=1.17;g.add(lamp);
  }
  // Soft pool lighting and warm shelf washes at night.
- for(const a of [.9,2.4,3.8,5.5]){const l=new THREE.PointLight(0xffd5a5,18,9,2);l.position.set(5.2*Math.cos(a),y+3.2,4.7*Math.sin(a));scene.add(l)}
- const central=new THREE.PointLight(0xffdfb8,12,10,2);central.position.set(0,y+6.4,0);scene.add(central);
+ for(const a of [.9,2.4,3.8,5.5]){const l=new THREE.PointLight(0xffe6c6,43,12,2);l.position.set(5.2*Math.cos(a),y+3.2,4.7*Math.sin(a));scene.add(l)}
+ const central=new THREE.PointLight(0xffeddb,36,13,2);central.position.set(0,y+6.4,0);scene.add(central);
  const terraceLight=new THREE.PointLight(0xffddaa,12,6,2);terraceLight.position.set(0,y+2,-9.6);scene.add(terraceLight);
 }
 function nearestSeat(){if(!camera||level!==2)return null;return librarySeats.reduce((best,s)=>!best||Math.hypot(s.x-camera.position.x,s.z-camera.position.z)<Math.hypot(best.x-camera.position.x,best.z-camera.position.z)?s:best,null)}
@@ -488,7 +468,7 @@ function buildLift(){
 function updateLiftDoors(open){for(let i=0;i<liftDoors.length;i++){const d=liftDoors[i];d.position.x=(i===0?-1:1)*(.64+.64*open);d.scale.x=Math.max(.001,1-open);d.visible=open<.997}}
 function liftCall(target,destination=null){
  if(liftTravel||!camera)return;standUp();if(stairProgress!==null){level=stairProgress>=.5?1:0;stairProgress=null;}
- if(target===level){camera.position.set(LIFT.x,1.68+level*LEVEL,LIFT.z);yaw=Math.PI/2;pitch=0;updateLiftUI();return}
+ if(target===level){camera.position.set(6.48,1.68+level*LEVEL,LIFT.z);yaw=Math.PI/2;pitch=0;updateLiftUI();return}
  clearMovement();camera.position.set(LIFT.x,1.68+level*LEVEL,LIFT.z);yaw=Math.PI/2;pitch=0;
  // Entering from the current level summons the empty cabin before the trip if necessary.
  liftCabin.position.y=level*LEVEL;liftDoorTime=1;
@@ -502,7 +482,7 @@ function updateLift(now){
   let u=THREE.MathUtils.clamp((t-.65)/travel,0,1);u=u*u*(3-2*u);
   const height=LEVEL*THREE.MathUtils.lerp(liftTravel.from,liftTravel.to,u);
   liftCabin.position.y=height;camera.position.set(LIFT.x,height+1.68,LIFT.z);
-  if(t>travel+1.3){const destination=liftTravel.destination;level=liftTravel.to;liftTravel=null;camera.position.y=level*LEVEL+1.68;liftDoorTime=1;clearMovement();if(destination)goRoom(destination)}
+  if(t>travel+1.3){const destination=liftTravel.destination;level=liftTravel.to;liftTravel=null;camera.position.set(6.48,level*LEVEL+1.68,LIFT.z);yaw=Math.PI/2;pitch=0;liftDoorTime=1;clearMovement();if(destination)goRoom(destination)}
  }else{
   // Rest the empty cabin on the visitor's level; room shortcuts remain available.
   liftCabin.position.y=level*LEVEL;liftDoorTime=1
@@ -570,28 +550,51 @@ function updateDome(dt,now){
  if(!domeInside&&domeVideo.volume<.025&&!domeVideo.paused){domeVideo.pause();domeVideo.volume=0}
  if(domeMaterial)domeMaterial.uniforms.uClock.value=now*.001;if(inside)updateDomeUI();else if(!$('dome-hud').hidden)$('dome-hud').hidden=true
 }
+// Real 3D forest: tapered bark trunks and branches plus many small fixed-orientation
+// needle sprigs; never an entire-tree plane or camera-facing billboard.
 const forestLOD=[];
 function buildForest(){
  let seed=3819;const rand=()=>{seed=seed*16807%2147483647;return seed/2147483647};
- const bark=material(0x4c4233,.98);const trunkGeo=new THREE.CylinderGeometry(.12,.27,1,8);
- for(const kind of ['maple','cypress']){
- textureLoader.load('assets/images/elsewhere-garden-'+kind+'.webp',t=>{
- t.colorSpace=THREE.SRGBColorSpace;const ratio=t.image.width/t.image.height,mat=new THREE.MeshBasicMaterial({map:t,alphaTest:.42,side:THREE.DoubleSide,toneMapped:false});
- const total=kind==='maple'?110:95;
- for(let i=0;i<total;i++){
-  const a=rand()*Math.PI*2,r=35+rand()*53,x=Math.cos(a)*r,z=-7+Math.sin(a)*r;
-  if((Math.abs(x)<34&&Math.abs(z)<14)||(Math.abs(x)<14&&z>-32&&z<35)||(Math.abs(x)<18&&z<-28&&z>-57))continue;
-  const h=(kind==='maple'?8:10)+rand()*8.5,w=h*ratio,g=new THREE.Group();g.position.set(x,0,z);scene.add(g);const lod=new THREE.LOD();g.add(lod);
-  const near=new THREE.Group(),far=new THREE.Group();
-  const a1=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);a1.position.y=h*.5;near.add(a1);
-  const a2=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);a2.rotation.y=Math.PI/2;a2.position.y=h*.5;near.add(a2);
-  const trunk=new THREE.Mesh(trunkGeo,bark);trunk.scale.y=h*.31;trunk.position.y=h*.155;near.add(trunk);
-  const f=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);f.position.y=h*.5;far.add(f);
-  lod.addLevel(near,0);lod.addLevel(far,29);forestLOD.push({g,lod,near,far,mat,phase:rand()*6.28});if(r<53){trunk.castShadow=true;a1.castShadow=true;}
-  if(Math.abs(x)<47&&z>-58&&z<47)walls.push({mesh:trunk,x0:x-.45,x1:x+.45,z0:z-.45,z1:z+.45});
- }renderer.shadowMap.needsUpdate=true;
- },undefined,()=>{});
+ const bark=material(0xc8c0b0,.92,0,{map:pbrTexture('bark-color',true),normalMap:pbrTexture('bark-normal'),normalScale:new THREE.Vector2(.42,.42),envMapIntensity:.15});
+ const foliage=material(0xffffff,.90,0,{map:pbrTexture('twig-color',true),alphaMap:pbrTexture('twig-alpha'),alphaTest:.20,side:THREE.DoubleSide,envMapIntensity:.15});
+ // Mesh UVs isolate a single needle sprig in the original texture atlas.
+ const poly=[[35,35],[208,35],[224,95],[218,205],[191,310],[151,438],[99,438],[43,335],[37,180]];
+ const vs=[],uv=[],idx=[];for(const [x,y] of poly){vs.push((x-130)/410,(438-y)/410,0);uv.push(x/1024,1-y/1024)}
+ for(let i=1;i<poly.length-1;i++)idx.push(0,i,i+1);
+ const sprig=new THREE.BufferGeometry();sprig.setAttribute('position',new THREE.Float32BufferAttribute(vs,3));sprig.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));sprig.setIndex(idx);sprig.computeVertexNormals();
+ const trunkGeo=uvScale(new THREE.CylinderGeometry(.27,.60,1,10,1),2,8);
+ const branchGeo=uvScale(new THREE.CylinderGeometry(.035,.12,1,7,1),.6,4);
+ const trunks=[],branches=[],leaves=[];const up=new THREE.Vector3(0,1,0),obj=new THREE.Object3D();
+ const add=(arr,pos,dir,sx,sy,sz,col,roll=0)=>{obj.position.copy(pos);obj.quaternion.setFromUnitVectors(up,dir.clone().normalize());if(roll)obj.rotateY(roll);obj.scale.set(sx,sy,sz);obj.updateMatrix();arr.push({m:obj.matrix.clone(),col})};
+ const v=(x,y,z)=>new THREE.Vector3(x,y,z);
+ const distRect=(x,z,x0,x1,z0,z1)=>Math.hypot(Math.max(x0-x,0,x-x1),Math.max(z0-z,0,z-z1));
+ const clear=(x,z,r)=>distRect(x,z,-32,32,-11,11)>r+2&&distRect(x,z,-12,12,-29,11)>r+2&&Math.hypot(x,z-21.5)>12+r+2;
+ const accepted=[];
+ for(let i=0;i<340&&accepted.length<96;i++){
+  const a=rand()*Math.PI*2,r=35+rand()*53,x=Math.cos(a)*r,z=-7+Math.sin(a)*r,h=12+rand()*7,crown=h*.22+1.1;
+  if(!clear(x,z,crown+3.1)||accepted.some(p=>Math.hypot(x-p.x,z-p.z)<3.1))continue;
+  // Preserve the main garden path, pond and wide clearings next to gallery entrances.
+  if(Math.abs(x)<19&&z<-28&&z>-59)continue;
+  accepted.push({x,z,r:crown});
+  const base=v(x,0,z);const trCol=new THREE.Color().setRGB(.83+rand()*.16,.79+rand()*.17,.73+rand()*.2);
+  add(trunks,base.clone().add(v(0,h*.5,0)),up,h*.047,h,h*.047,trCol);
+  const tiers=r<58?11:8;
+  for(let t=0;t<tiers;t++){
+   const k=t/(tiers-1),height=h*(.20+.75*k),len=crown*(.94-k*.75)*(.82+rand()*.26),count=5+(t%2),phase=rand()*6.283;
+   for(let j=0;j<count;j++){
+    const angle=phase+j/count*6.283,dir=v(Math.cos(angle),.05+(.19*rand()),Math.sin(angle)).normalize(),start=base.clone().add(v(0,height,0)),end=start.clone().addScaledVector(dir,len),mid=start.clone().lerp(end,.5);
+    add(branches,mid,dir,(1-k*.68)*.78,len,(1-k*.68)*.78,trCol);
+    const sprigs=r<58?7:5;for(let n=0;n<sprigs;n++){
+     const along=.22+.76*n/(sprigs-1),at=start.clone().lerp(end,along),ang=angle+(n%2?1:-1)*(.35+rand()*.65),d=v(Math.cos(ang),.25+rand()*.5,Math.sin(ang)).normalize(),size=h*.165*(1.17-k*.55)*(.85+rand()*.36);
+     const c=new THREE.Color().setRGB(.72+rand()*.26,.78+rand()*.21,.65+rand()*.24);
+     add(leaves,at,d,size,size,1,c,rand()*6.28);add(leaves,at,d,size*.90,size*.83,1,c,rand()*6.28);
+    }
+   }
+  }
+  if(Math.abs(x)<46&&z>-58&&z<46)walls.push({mesh:null,x0:x-.45,x1:x+.45,z0:z-.45,z1:z+.45});
  }
+ const mesh=(geo,mat,data,shadow)=>{const m=new THREE.InstancedMesh(geo,mat,data.length);data.forEach((v,i)=>{m.setMatrixAt(i,v.m);m.setColorAt(i,v.col)});m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.castShadow=shadow;m.receiveShadow=true;m.computeBoundingSphere();scene.add(m);return m};
+ mesh(trunkGeo,bark,trunks,true);mesh(branchGeo,bark,branches,false);mesh(sprig,foliage,leaves,false);
 }
 function buildWorld(){
  const lawnTex=gardenGroundTexture('grass');lawnTex.repeat.set(46,46);
@@ -601,8 +604,7 @@ function buildWorld(){
  gardenPath([[-35,-2],[-38,-15],[-21,-30],[0,-32],[22,-30],[39,-15],[39,9],[24,22],[16,34],[0,38],[-17,34],[-29,19],[-37,9]],3.5,pathMat,true);
  gardenPath([[0,-30],[0,-27]],3.35,pathMat);
  setupSky();buildForest();
- const exteriorPlants={cypress:[[-42,-15],[-41,10],[-28,28],[-13,39],[15,40],[34,27],[42,10],[40,-18],[29,-31],[-30,-33]],maple:[[-37,-25],[35,-26],[-39,20],[37,20],[-23,38],[24,38]],boxwood:[[-34,-7],[-34,11],[34,-8],[34,10],[-15,33],[15,31],[-20,-30],[20,-30]],flowers:[[-35,-13],[35,-14],[-27,24],[28,24],[-14,-32],[13,-32]]};
- for(const [kind,positions] of Object.entries(exteriorPlants)){if(kind==='flowers'||kind==='boxwood')continue;textureLoader.load('assets/images/elsewhere-garden-'+kind+'.webp',t=>{t.colorSpace=THREE.SRGBColorSpace;const mat=new THREE.MeshBasicMaterial({map:t,alphaTest:.37,side:THREE.DoubleSide,toneMapped:false});const ratio=t.image.width/t.image.height;positions.forEach(([x,z],i)=>{const h=kind==='cypress'?7.8:kind==='maple'?7.3:kind==='flowers'?1.1:1.55;const p=makePlane(h*ratio,h,mat,x,h/2-.035,z);gardenPlants.push(p);floorShadow(x,z,Math.max(1.7,h*ratio*.75),Math.max(1.3,h*ratio*.42));if(h>3)walls.push({mesh:p,x0:x-.45,x1:x+.45,z0:z-.45,z1:z+.45})})})}
+
 }
 // Architectural sliding doors, synchronized with distance from the listener.
 function buildSlidingDoors(){
@@ -731,15 +733,15 @@ function setupSky(){
  const panoMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:skyUniforms,toneMapped:false,
  vertexShader:shaderVS,fragmentShader:`varying vec3 vWorld;varying vec2 vUV;uniform sampler2D uPhoto;${skyGLSL}
  void main(){vec3 dir=normalize(vWorld-vec3(0.,0.,-7.));vec3 sky=skyColor(dir);
- vec2 p=vec2(vUV.x*2.,vUV.y);vec3 photo=texture2D(uPhoto,p).rgb;
+ vec2 p=vec2(vUV.x*8.,vUV.y);vec3 photo=texture2D(uPhoto,p).rgb;
  // Dim the actual landscape, not only the sky. A blue nocturnal grade removes baked daylight.
  photo=mix(photo*vec3(.012,.026,.060)+vec3(.002,.004,.009),photo*vec3(.66,.76,.68),uDay);
  photo=mix(photo,photo*vec3(1.14,.86,.69),uTwilight*.45);
- float horizonMask=1.-smoothstep(.52,.98,vUV.y);
+ float horizonMask=1.-smoothstep(.64,.99,vUV.y);
  gl_FragColor=vec4(mix(sky,photo,horizonMask),1.);
  #include <colorspace_fragment>
  }`});
- const horizon=new THREE.Mesh(new THREE.CylinderGeometry(116,116,76,144,1,true),panoMat);horizon.position.set(0,28,-7);horizon.renderOrder=-90;horizon.visible=false;scene.add(horizon);
+ const horizon=new THREE.Mesh(new THREE.CylinderGeometry(116,116,56,144,1,true),panoMat);horizon.position.set(0,25,-7);horizon.renderOrder=-90;horizon.visible=false;scene.add(horizon);
  textureLoader.load('assets/images/elsewhere-forest.webp',t=>{t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.MirroredRepeatWrapping;skyUniforms.uPhoto.value=t;horizon.visible=true});
 }
 function addNightLighting(){
@@ -758,6 +760,11 @@ function addNightLighting(){
   const glow=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),glowMat);glow.position.set(x,.77,z);scene.add(glow)
  }
 }
+let activeLightLevel=-99;
+function updateLightVisibility(){
+ if(activeLightLevel===level)return;activeLightLevel=level;
+ for(const [l] of interiorLights){let height=l.getWorldPosition(new THREE.Vector3()).y;let floor=height>=LEVEL*2-.5?2:height>=LEVEL-.5?1:0;l.visible=floor===level||Math.abs(floor-level)===1&&level!==2}
+}
 function setTimeOfDay(hour){
  dayHour=((Number(hour)%24)+24)%24;const theta=(dayHour-6)/24*Math.PI*2,alt=Math.sin(theta);
  daylight=THREE.MathUtils.smoothstep(alt,-.18,.34);nightAmount=1-daylight;
@@ -765,11 +772,11 @@ function setTimeOfDay(hour){
  const dir=new THREE.Vector3(Math.cos(theta)*.88,Math.max(-.25,alt),-.42).normalize();
  if(skyUniforms){skyUniforms.uDay.value=daylight;skyUniforms.uTwilight.value=twilight;skyUniforms.uSunDir.value.copy(dir)}
  if(sunLight){sunLight.position.copy(dir).multiplyScalar(44).add(new THREE.Vector3(0,5,-12));sunLight.position.y=Math.max(4,sunLight.position.y);sunLight.intensity=2.3*THREE.MathUtils.smoothstep(alt,-.04,.5);sunLight.color.setRGB(1,.89+.10*daylight,.72+.24*daylight);sunLight.castShadow=alt>-.025}
- if(ambientLight){ambientLight.intensity=.10+.69*daylight;ambientLight.color.setRGB(.42+.49*daylight,.55+.40*daylight,.85+.15*daylight);ambientLight.groundColor.setRGB(.17+.49*daylight,.19+.44*daylight,.25+.33*daylight)}
- for(const [light,base] of interiorLights)light.intensity=base*(.80+nightAmount*.28);
+ if(ambientLight){ambientLight.intensity=.32+1.38*daylight;ambientLight.color.setRGB(.42+.49*daylight,.55+.40*daylight,.85+.15*daylight);ambientLight.groundColor.setRGB(.17+.49*daylight,.19+.44*daylight,.25+.33*daylight)}
+ for(const [light,base] of interiorLights)light.intensity=base*(.94+nightAmount*.25);
  for(const [light,base] of exteriorLights){light.intensity=base*nightAmount*.55;light.visible=nightAmount>.012}
  if(glass){glass.color.setRGB(.70+.15*daylight,.78+.17*daylight,.79+.17*daylight);glass.emissive=new THREE.Color(0xffcf88);glass.emissiveIntensity=.20*nightAmount}
- if(panel)panel.color.setRGB(.63+.10*daylight,.51+.10*daylight,.38+.13*daylight);
+ if(panel)panel.color.setRGB(.86+.10*daylight,.76+.12*daylight,.62+.15*daylight);
  if(amber)amber.color.setRGB(1,.65+.16*daylight,.31+.24*daylight);
  if(!gardenTint)gardenTint=new THREE.Color();gardenTint.setRGB(.055+.745*daylight,.075+.805*daylight,.12+.68*daylight);
  if(scene.fog)scene.fog.color.setRGB(.009+.30*daylight,.014+.36*daylight,.025+.31*daylight);
@@ -799,7 +806,7 @@ function makeReflectingWater(geo,x,z,rx,rz){
  const normal=new THREE.Vector3(0,1,0),plane=new THREE.Plane(),clip=new THREE.Vector4(),q=new THREE.Vector4(),direction=new THREE.Vector3(),up=new THREE.Vector3(),target=new THREE.Vector3();
  let lastReflection=-1,previousPos=new THREE.Vector3(1e6,0,0),previousQuat=new THREE.Quaternion();
  pond.onBeforeRender=(renderer,scene,viewCamera)=>{
-  if(viewCamera===mirror||viewCamera.position.y<waterY||viewCamera.position.distanceTo(pond.position)>48)return;
+  if(viewCamera===mirror||viewCamera.position.y<waterY||viewCamera.position.distanceTo(pond.position)>32)return;
   const now=performance.now();const moved=previousPos.distanceToSquared(viewCamera.position)>.0009||1-Math.abs(previousQuat.dot(viewCamera.quaternion))>.000005;
   if(!moved&&now-lastReflection<70)return;
   if(now-lastReflection<30)return;
@@ -846,10 +853,13 @@ function updatePondAudio(){
 }
 
 function build(){
- const detail=concreteTextures();
- stone=concreteMaterial(0x96928a,.47,detail);wall=concreteMaterial(0x85817d,.86,detail);ceiling=concreteMaterial(0x63615d,.88,detail,THREE.DoubleSide);archStone=concreteMaterial(0x827e79,.73,detail);
- glass=new THREE.MeshPhysicalMaterial({color:0x9ca5a1,roughness:.13,metalness:.10,transparent:true,opacity:.20,depthWrite:false,side:THREE.DoubleSide});
- wood=material(0x503825,.57);metal=material(0x303030,.37,.45);plinth=material(0xded8c8,.72);panel=new THREE.MeshBasicMaterial({color:0xc2b5a0,side:THREE.DoubleSide});amber=new THREE.MeshBasicMaterial({color:0xd9a96f});darkWall=concreteMaterial(0x484644,.93,detail,THREE.DoubleSide);darkFloor=concreteMaterial(0x565450,.89,detail);softShadow=new THREE.MeshBasicMaterial({map:shadowTexture(),transparent:true,depthWrite:false});
+ const detail=pbrSet('wall'),marble=pbrSet('marble'),timber=pbrSet('wood');
+ stone=concreteMaterial(0xffffff,.55,marble);stone.normalScale.set(.21,.21);stone.envMapIntensity=.55;
+ wall=concreteMaterial(0xe5e2dc,.90,detail);ceiling=concreteMaterial(0xece7df,.91,detail,THREE.DoubleSide);archStone=concreteMaterial(0xd0cdc6,.85,detail);
+ glass=new THREE.MeshPhysicalMaterial({color:0xc9d2d0,roughness:.08,metalness:.08,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide,envMapIntensity:.7});
+ wood=material(0xdfc9af,.70,.0,{...timber,normalScale:new THREE.Vector2(.25,.25),envMapIntensity:.45});wood.userData.wood=true;
+ metal=material(0x494845,.35,.60,{envMapIntensity:.55});plinth=material(0xe5dece,.72);panel=new THREE.MeshBasicMaterial({color:0xe9deca,side:THREE.DoubleSide});amber=new THREE.MeshBasicMaterial({color:0xeccba3});
+ darkWall=concreteMaterial(0x272725,.93,detail,THREE.DoubleSide);darkFloor=concreteMaterial(0x393631,.89,detail);softShadow=new THREE.MeshBasicMaterial({map:shadowTexture(),transparent:true,depthWrite:false});
  floor(20,18,0,0);for(const [x,z] of [[0,-18],[-20,0],[20,0]]){floor(20,18,x,z);overhead(x,z,20,18)}
  horizontal(9.15,-30,-10);horizontal(9.15,10,30);horizontal(9,-10,10,5.2);horizontal(-27.15,-10,10,5.2);archPortal(0,-27.15,0);vertical(-10.15,-27,-9);vertical(10.15,-27,-9);
  horizontal(-9.15,-30,-10);horizontal(-9.15,10,30);vertical(-30.15,-9,9);vertical(30.15,-9,9);
@@ -875,9 +885,9 @@ function build(){
  productShelf(20,-7.7,0,'Music & merchandise',others.slice(0,8));
  productShelf(20,7.7,Math.PI,'Editions & collections',others.slice(8,16));
  renderer.shadowMap.needsUpdate=true
- });buildWorld();buildGarden();buildUpperGallery();buildStairs();buildLibrary();buildLift();buildDome();buildSlidingDoors();exteriorShell();
+ });buildWorld();buildGarden();closeAtriumRoofCorners();buildUpperGallery();buildStairs();buildLibrary();buildLift();buildDome();buildSlidingDoors();exteriorShell();
  // Architectural sky: a single soft directional source and diffuse environmental fill.
- const hemi=new THREE.HemisphereLight(0xeaf4ff,0xa7a092,1.7);ambientLight=hemi;scene.add(hemi);const sun=new THREE.DirectionalLight(0xfff4df,2.1);sunLight=sun;sun.position.set(-25,40,5);sun.target.position.set(0,0,-23);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-59,right:59,top:59,bottom:-59,near:1,far:145});sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;sun.shadow.radius=3;scene.add(sun,sun.target);addNightLighting();setTimeOfDay(dayHour)
+ for(const [x,z] of [[-5,-4],[5,-4],[-5,4],[5,4]]){const lamp=new THREE.PointLight(0xffe9cf,39,12,2);lamp.position.set(x,5.75,z);scene.add(lamp)}const hemi=new THREE.HemisphereLight(0xeaf4ff,0xb6aea1,1.7);ambientLight=hemi;scene.add(hemi);const sun=new THREE.DirectionalLight(0xfff4df,2.1);sunLight=sun;sun.position.set(-25,40,5);sun.target.position.set(0,0,-23);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-59,right:59,top:59,bottom:-59,near:1,far:145});sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;sun.shadow.radius=3;scene.add(sun,sun.target);addNightLighting();setTimeOfDay(dayHour);updateLightVisibility()
 }
 function groundBuilding(x,z){return (Math.abs(x)<10.3&&z>-27.35&&z<9.3)||(Math.abs(x)<30.3&&Math.abs(z)<9.3)||(Math.abs(x)<2.85&&z>8.6&&z<13.1)||Math.hypot(x,z-DOME.z)<DOME.r+.25}
 function walkable(x,z){
@@ -905,45 +915,22 @@ function controls(){
  canvas.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5)drag.moved=true;if(drag.moved){const sensitivity=4.014/Math.max(500,canvas.clientWidth);yaw-=(e.clientX-drag.lastX)*sensitivity;pitch=Math.max(-1.52,Math.min(1.52,pitch-(e.clientY-drag.lastY)*sensitivity))}drag.lastX=e.clientX;drag.lastY=e.clientY});
  canvas.addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.id)return;if(!drag.moved){const r=canvas.getBoundingClientRect();pick(e.clientX-r.left,e.clientY-r.top)}drag=null});canvas.addEventListener('pointercancel',()=>drag=null)
 }
-let quality='high',post=null,focusDistance=7,focusTick=0;
-function setupPost(){
- if(!renderer.capabilities.isWebGL2)return;
- const rt=new THREE.WebGLRenderTarget(1,1,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true});
- rt.depthTexture=new THREE.DepthTexture(1,1,THREE.UnsignedIntType);
- const uniforms={tColor:{value:rt.texture},tDepth:{value:rt.depthTexture},uResolution:{value:new THREE.Vector2(1,1)},uNear:{value:camera.near},uFar:{value:camera.far},uFocus:{value:7},uStrength:{value:.55}};
- const mat=new THREE.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,
- vertexShader:'varying vec2 vUV;void main(){vUV=uv;gl_Position=vec4(position.xy,0.,1.);}',
- fragmentShader:`varying vec2 vUV;uniform sampler2D tColor,tDepth;uniform vec2 uResolution;uniform float uNear,uFar,uFocus,uStrength;
- float d(vec2 p){float z=texture2D(tDepth,p).r;return uNear*uFar/(uFar-z*(uFar-uNear));}
- void main(){float dep=d(vUV);float coc=clamp(abs(dep-uFocus)/max(dep,1.)*.95,0.,1.);vec2 stepUV=vec2(1.)/uResolution;float radius=coc*uStrength*4.5;
- vec3 acc=texture2D(tColor,vUV).rgb;float wt=1.;
- for(int i=0;i<12;i++){float a=float(i)*2.399963;float r=sqrt((float(i)+1.)/12.);vec2 p=clamp(vUV+vec2(cos(a),sin(a))*r*stepUV*radius,vec2(0.),vec2(1.));float nd=d(p);float w=exp(-abs(nd-dep)/max(.4,dep*.16));acc+=texture2D(tColor,p).rgb*w;wt+=w;}
- gl_FragColor=vec4(acc/wt,1.);
- #include <tonemapping_fragment>
- #include <colorspace_fragment>
- }`});
- const world=new THREE.Scene(),cam=new THREE.Camera();world.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),mat));post={rt,uniforms,world,cam};
-}
-function drawGallery(dt,now){
- if(!post||quality==='standard'||dialog.open||liftTravel||room==='cinema'){renderer.render(scene,camera);return}
- if(now-focusTick>140){focusTick=now;scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(0,0),camera);const hit=ray.intersectObjects(targets.filter(o=>o.visible&&o.userData.item),false)[0];const desired=hit&&hit.distance<12?Math.max(1.2,hit.distance):7;post.desired=desired;}
- focusDistance+=( (post.desired||7)-focusDistance)*Math.min(1,dt*2.7);post.uniforms.uFocus.value=focusDistance;post.uniforms.uStrength.value=quality==='ultra'?.85:.52;
- renderer.setRenderTarget(post.rt);renderer.render(scene,camera);renderer.setRenderTarget(null);renderer.render(post.world,post.cam);
-}
-function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;const cap=quality==='ultra'?3000000:quality==='standard'?1000000:1800000;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,quality==='standard'?1:quality==='ultra'?2:1.5,Math.sqrt(cap/(w*h))));renderer.setSize(w,h);if(post){const size=renderer.getDrawingBufferSize(new THREE.Vector2());post.rt.setSize(size.x,size.y);post.uniforms.uResolution.value.copy(size)}camera.aspect=w/h;camera.updateProjectionMatrix()}
+let quality='high';
+function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;const cap=quality==='ultra'?8500000:quality==='standard'?2400000:5300000;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,quality==='standard'?1.25:quality==='ultra'?2.5:2,Math.sqrt(cap/(w*h))));renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
 let last=0;
 function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){last=now;return}const dt=Math.min(.05,(now-(last||now))/1000);last=now;
  if(!dialog.open&&!liftTravel&&!seated){const forward=Number(keys.has('w'))-Number(keys.has('s')),strafe=Number(keys.has('d'))-Number(keys.has('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
- updateLift(now);const p=camera.position;setRoom(liftTravel?'lift':stairProgress!==null?'stairs':level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updateSeatUI();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updatePondAudio();drawGallery(dt,now);updateProjected()
+ updateLift(now);const p=camera.position;setRoom(liftTravel?'lift':stairProgress!==null?'stairs':level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updateSeatUI();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updatePondAudio();updateLightVisibility();renderer.render(scene,camera);updateProjected()
 }
 async function start(){
  try{
   try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js')}catch{THREE=await import('https://unpkg.com/three@0.160.1/build/three.module.js')}
-  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.94;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
-  scene=new THREE.Scene();scene.background=new THREE.Color(0xc9dce7);scene.fog=new THREE.Fog(0x65746a,38,112);camera=new THREE.PerspectiveCamera(Number($('fov-slider').value)||72,innerWidth/innerHeight,.10,190);textureLoader=new THREE.TextureLoader();$('view').append(renderer.domElement);build();quality=innerWidth<700?'standard':'high';$('graphics-quality').value=quality;setupPost();resize();$('graphics-quality').onchange=e=>{quality=e.target.value;resize()};window.addEventListener('resize',resize);goRoom('atrium');controls();started=true;$('loading').hidden=true;requestAnimationFrame(frame);
+  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
+  scene=new THREE.Scene();scene.background=new THREE.Color(0xc9dce7);scene.fog=new THREE.Fog(0x65746a,38,112);camera=new THREE.PerspectiveCamera(Number($('fov-slider').value)||72,innerWidth/innerHeight,.10,190);textureLoader=new THREE.TextureLoader();$('view').append(renderer.domElement);build();quality=innerWidth<700?'standard':'high';$('graphics-quality').value=quality;architecturalEnvironment();resize();$('graphics-quality').onchange=e=>{quality=e.target.value;resize()};window.addEventListener('resize',resize);goRoom('atrium');controls();started=true;$('loading').hidden=true;requestAnimationFrame(frame);
   renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};$('load-status').textContent='3D graphics are unavailable on this device.';$('loading').hidden=false});
  }catch(e){console.warn('Elsewhere gallery:',e);$('load-status').textContent='3D graphics could not start. You can still browse the exhibition and shop.'}
 }
 start();
+
 
