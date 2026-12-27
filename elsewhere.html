@@ -157,7 +157,7 @@ body:not(.lounge) .section-head{margin-bottom:16px}
 </section>
 <main class="content">
 <section class="section wrap" id="rotation">
-<div class="section-head"><div><p class="kicker">Elsewhere radio</p><h2>The rotation</h2></div><p>A hand-picked starting selection from the Black Unicorn archive, playing continuously in a loop.</p></div>
+<div class="section-head"><div><p class="kicker">Elsewhere radio</p><h2>The rotation</h2></div><p>A selection from the Elsewhere library and the Black Unicorn archive, playing continuously in a loop.</p></div>
 <div class="queue" id="queue"></div>
 </section>
 <section class="section wrap" id="audio-fiction">
@@ -243,12 +243,37 @@ const tracks=[
  {title:'The Queen And The Eclipse',artist:'New London School of Electronics',album:'The Deepest Cut',cover:'https://f4.bcbits.com/img/a4236162145_5.jpg',file:'New London School of Electronics - The Deepest Cut (21st Anniversary Producer Edi - 02 The Queen And The Eclipse.mp3'},
  {title:'Mistersorphine',artist:'New London School of Electronics',album:'The Deepest Cut',cover:'https://f4.bcbits.com/img/a4236162145_5.jpg',file:'New London School of Electronics - The Deepest Cut (21st Anniversary Producer Edi - 05 Mistersorphine.mp3'}
 ];
+const cloudRoot=new URL('https://black-unicorn-radio.blackunirecords.workers.dev/');
 const audio=$('audio');let current=0,shuffle=false,bag=[],sleepUntil=0,timerTick=0,loaded=false;
+const titleFromFilename=name=>name.replace(/\.mp3$/i,'').replace(/^\d+\s*(?:[-_.]\s*|\s+)/,'').trim()||name;
+async function refreshCloudTracks(){
+ try{
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),6000);
+  const response=await fetch(new URL('playlists/elsewhere.json',cloudRoot),{cache:'no-store',signal:controller.signal}).finally(()=>clearTimeout(timeout));
+  if(!response.ok)return;
+  const data=await response.json();if(!Array.isArray(data))return;
+  const ids=new Set(),cloud=[];
+  for(const entry of data){
+   if(!entry||typeof entry.filename!=='string'||typeof entry.id!=='string'||!/^([a-f0-9]{64})$/.test(entry.id)||entry.key!=='audio/'+entry.id+'.mp3'||ids.has(entry.id))continue;
+   ids.add(entry.id);
+   cloud.push({title:typeof entry.title==='string'&&entry.title.trim()?entry.title:titleFromFilename(entry.filename),artist:typeof entry.artist==='string'&&entry.artist.trim()?entry.artist:'Black Unicorn Music',album:typeof entry.album==='string'?entry.album:'',cover:'assets/images/elsewhere-abstract-1.webp',file:entry.filename,url:new URL(entry.key,cloudRoot).href});
+  }
+  if(!cloud.length)return;
+  const names=new Set(cloud.map(t=>t.file.toLowerCase()));
+  if(loaded){ // Keep the currently loaded track and its queue index stable.
+   tracks.push(...cloud.filter(t=>!tracks.some(x=>x.file.toLowerCase()===t.file.toLowerCase())));
+  }else{
+   const legacy=tracks.filter(t=>!names.has(t.file.toLowerCase()));
+   tracks.splice(0,tracks.length,...cloud,...legacy);current=0;
+  }
+  bag=[];renderQueue();render();
+ }catch{}  // The original local catalogue remains usable if Cloudflare is unavailable.
+}
 const fmt=t=>Number.isFinite(t)&&t>=0?Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'):'–:–';
 const announce=msg=>{$('feedback').textContent=msg};
 const setStatus=t=>{$('status').textContent=t};
 function render(){
- const t=tracks[current];$('cover').src=t.cover;$('track-name').textContent=t.title;$('artist').textContent=t.artist+' · '+t.album;
+ const t=tracks[current];$('cover').src=t.cover;$('track-name').textContent=t.title;$('artist').textContent=[t.artist,t.album].filter(Boolean).join(' · ');
  Array.from($('queue').children).forEach((el,i)=>el.setAttribute('aria-current',String(i===current)));
  if('mediaSession' in navigator&&typeof MediaMetadata==='function'){
   try{navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist,album:t.album,artwork:[{src:new URL(t.cover,location.href).href}]})}catch{}
@@ -257,7 +282,7 @@ function render(){
 function load(i,autoplay){
  current=(i+tracks.length)%tracks.length;loaded=true;render();setStatus('Connecting…');
  $('seek').value=0;$('seek').disabled=true;$('elapsed').textContent='0:00';$('duration').textContent='–:–';
- audio.src='arcade-music/'+encodeURIComponent(tracks[current].file);announce('');
+ audio.src=tracks[current].url||'arcade-music/'+encodeURIComponent(tracks[current].file);announce('');
  if(autoplay)playAudio();else{setStatus('Ready to listen');syncButtons()}
 }
 function playAudio(){
@@ -269,6 +294,7 @@ function playAudio(){
 function toggle(){if(!audio.paused)audio.pause();else playAudio()}
 function next(autoplay=true){
  if(!shuffle){load(current+1,autoplay);return}
+ if(tracks.length===1){load(0,autoplay);return}
  if(!bag.length){bag=tracks.map((_,i)=>i).filter(i=>i!==current);for(let i=bag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}}
  load(bag.pop(),autoplay);
 }
@@ -279,6 +305,8 @@ function syncButtons(){
  $('play').textContent=active?'❚❚':'▶';$('play').setAttribute('aria-label',active?'Pause':'Play');$('play').title=active?'Pause':'Play';
  $('start-label').textContent=active?'Pause Elsewhere':'Listen to Elsewhere';$('start').firstElementChild.textContent=active?'❚❚':'▶';
 }
+function renderQueue(){
+$('queue').replaceChildren();
 tracks.forEach((t,i)=>{
  const b=document.createElement('button');b.type='button';b.setAttribute('aria-label','Play '+t.title+' by '+t.artist);
  const img=document.createElement('img');img.src=t.cover;img.alt='';img.loading='lazy';
@@ -286,6 +314,8 @@ tracks.forEach((t,i)=>{
  const icon=document.createElement('span');icon.className='q-icon';icon.textContent='▶';icon.setAttribute('aria-hidden','true');b.append(img,copy,icon);
  b.addEventListener('click',()=>{bag=bag.filter(x=>x!==i);load(i,true)});$('queue').append(b);
 });
+}
+renderQueue();
 $('play').onclick=$('start').onclick=toggle;$('prev').onclick=previous;$('next').onclick=()=>next(!audio.paused);
 $('shuffle').onclick=()=>{shuffle=!shuffle;bag=[];$('shuffle').setAttribute('aria-pressed',String(shuffle));announce(shuffle?'Shuffle on':'Shuffle off')};
 audio.volume=Number($('volume').value);
@@ -392,7 +422,7 @@ try{
  activate(primary,'webgl');
 }catch(e){console.info('Elsewhere: using Canvas visual engine');canvasFallback()}
 if('mediaSession' in navigator){for(const [action,handler] of [['play',playAudio],['pause',()=>audio.pause()],['previoustrack',previous],['nexttrack',()=>next(true)]])try{navigator.mediaSession.setActionHandler(action,handler)}catch{}}
-render();syncButtons();
+render();syncButtons();refreshCloudTracks();
 })();
 </script>
 </body>
