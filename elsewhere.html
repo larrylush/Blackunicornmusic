@@ -110,6 +110,8 @@ body:not(.lounge) .section-head{margin-bottom:16px}
 .watch-dialog{position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#000;overflow:hidden}.watch-shell{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;width:100%;height:100%;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:#000}.watch-shell:fullscreen,.watch-shell:-webkit-full-screen{width:100%;height:100%;background:#000}.watch-dialog-head{margin:0}.watch-player{aspect-ratio:auto;min-width:0;min-height:0;display:grid;place-items:center}.watch-player iframe{max-width:100%;max-height:100%}.watch-external{margin:0;justify-self:center}.watch-dialog-head .round{background:#242424;color:#fff;width:44px;height:44px;font-size:26px}
 .watch-feature{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(16px,4vw,48px);align-items:center;width:100%;text-align:left;background:#12242b;border:1px solid var(--line);border-radius:16px;overflow:hidden;padding:0;margin:0 0 24px;color:var(--text);cursor:pointer}.watch-feature:hover,.watch-feature:focus-visible{border-color:var(--accent);background:#1b3037}.watch-feature .watch-thumb{height:100%;width:100%}.watch-feature-copy{padding:20px 24px 20px 0}.watch-feature-copy h3{margin:4px 0 14px;font:400 clamp(27px,4vw,45px)/1.1 var(--serif)}.watch-feature-copy .kicker{margin:0}.watch-feature-copy .watch-action{display:inline-flex;align-items:center;gap:8px;color:var(--accent)}@media(max-width:600px){.watch-feature{grid-template-columns:1fr;gap:0}.watch-feature-copy{padding:16px}.watch-feature-copy h3{margin-bottom:8px}}
 .watch-feature-title{display:block;margin:4px 0 14px;font:400 clamp(27px,4vw,45px)/1.1 var(--serif)}.watch-shelf-title{font:400 22px/1.2 var(--serif);margin:0}.watch-card{flex-basis:clamp(235px,36%,420px)}@media(max-width:600px){.watch-card{flex-basis:78%}.watch-feature-title{margin-bottom:8px}}
+/* Cinema / windowed player share a single iframe, so resizing never restarts playback. */
+.watch-dialog:not(.cinema){inset:0;width:min(960px,94vw);height:auto;max-height:92vh;margin:auto;border:1px solid var(--line);border-radius:16px;background:#101d23}.watch-dialog:not(.cinema) .watch-shell{height:auto;grid-template-rows:auto auto auto;background:#101d23;padding:clamp(10px,2vw,20px)}.watch-dialog:not(.cinema) .watch-player{aspect-ratio:16/9;max-height:70vh}.watch-dialog:not(.cinema) .watch-player iframe{width:100%;height:100%}.watch-dialog-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}.watch-size{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:50px;background:#242424;color:#fff;font-size:13px}.watch-size:hover{border-color:var(--accent)}@media(max-width:420px){.watch-size{padding-inline:10px;font-size:12px}.watch-dialog-head h3{font-size:21px}}
 </style>
 </head>
 <body>
@@ -249,7 +251,7 @@ body:not(.lounge) .section-head{margin-bottom:16px}
 <button type="button" class="watch-card" data-video="b_eLcfwnf6Y" aria-label="Watch video 4"><span class="watch-thumb"><img src="https://i.ytimg.com/vi/b_eLcfwnf6Y/hqdefault.jpg" alt="" loading="lazy" draggable="false"><span class="watch-play" aria-hidden="true"><span>▶</span></span></span><span class="watch-caption"><span>Watch video</span><span aria-hidden="true">↗</span></span></button>
 </div></section>
 </main>
-<dialog class="watch-dialog" id="watch-dialog" aria-labelledby="watch-dialog-title"><div class="watch-shell" id="watch-shell"><div class="watch-dialog-head"><h3 id="watch-dialog-title">Watch</h3><button type="button" class="round" id="watch-close" aria-label="Close video">×</button></div><div class="watch-player" id="watch-player"></div><a class="watch-external" id="watch-external" target="_blank" rel="noopener noreferrer">Open on YouTube ↗</a></div></dialog>
+<dialog class="watch-dialog" id="watch-dialog" aria-labelledby="watch-dialog-title"><div class="watch-shell" id="watch-shell"><div class="watch-dialog-head"><h3 id="watch-dialog-title">Watch</h3><div class="watch-dialog-actions"><button type="button" class="watch-size" id="watch-size" aria-label="Minimise fullscreen">Minimise ⤡</button><button type="button" class="round" id="watch-close" aria-label="Close video" title="Close video">×</button></div></div><div class="watch-player" id="watch-player"></div><a class="watch-external" id="watch-external" target="_blank" rel="noopener noreferrer">Open on YouTube ↗</a></div></dialog>
 <footer class="wrap bottom"><a href="index.html">← Back to Black Unicorn Music</a><span>© 2026 Black Unicorn Records &amp; Audio</span></footer>
 <audio id="audio" preload="none"></audio>
 <script src="elsewhere-visuals.js?v=6"></script>
@@ -489,23 +491,47 @@ try{
 if('mediaSession' in navigator){for(const [action,handler] of [['play',playAudio],['pause',pauseListening],['previoustrack',previous],['nexttrack',()=>next(true)]])try{navigator.mediaSession.setActionHandler(action,handler)}catch{}}
 /* Only one listening source at a time. Video embeds exist only while open. */
 const watchDialog=$('watch-dialog'),watchTrack=$('watch-track'),watchPlayer=$('watch-player');
-let watchTrigger=null;
+let watchTrigger=null,watchNativePending=false,watchNativeWasActive=false,watchSession=0;
+const watchShell=$('watch-shell'),watchSize=$('watch-size');
+function watchFullscreenElement(){return document.fullscreenElement||document.webkitFullscreenElement||null}
+function watchNativeActive(){const active=watchFullscreenElement();return !!(active&&watchDialog.contains(active))}
+function setWatchCinema(on){watchDialog.classList.toggle('cinema',on);watchSize.textContent=on?'Minimise ⤡':'Fullscreen ⤢';watchSize.setAttribute('aria-label',on?'Minimise fullscreen':'Enter fullscreen')}
+function leaveWatchNative(){
+ if(!watchNativeActive())return;
+ const exit=document.exitFullscreen||document.webkitExitFullscreen;
+ if(exit){try{const result=exit.call(document);if(result&&result.catch)result.catch(()=>{})}catch{}}
+}
+function expandWatch(){
+ setWatchCinema(true);watchNativeWasActive=false;
+ const request=watchShell.requestFullscreen||watchShell.webkitRequestFullscreen;
+ if(!request)return;
+ const session=watchSession;watchNativePending=true;
+ try{const result=request.call(watchShell);if(result&&typeof result.then==='function')result.then(()=>{if(session!==watchSession||!watchDialog.open||!watchDialog.classList.contains('cinema'))leaveWatchNative()}).catch(()=>{}).finally(()=>{if(session===watchSession)watchNativePending=false});else watchNativePending=false}catch{watchNativePending=false}
+}
+function minimiseWatch(){setWatchCinema(false);watchNativeWasActive=false;leaveWatchNative()}
+function watchFullscreenChanged(){
+ if(watchNativeActive()){
+  if(!watchDialog.open||!watchDialog.classList.contains('cinema')){leaveWatchNative();return}
+  watchNativeWasActive=true;watchNativePending=false;
+ }else if(watchNativeWasActive){watchNativeWasActive=false;if(watchDialog.open)setWatchCinema(false)}
+}
+document.addEventListener('fullscreenchange',watchFullscreenChanged);
+document.addEventListener('webkitfullscreenchange',watchFullscreenChanged);
+watchSize.onclick=()=>watchDialog.classList.contains('cinema')?minimiseWatch():expandWatch();
 function openVideo(card){
  const id=card.dataset.video;if(!/^[A-Za-z0-9_-]{11}$/.test(id))return;
- pauseListening();watchTrigger=card;
- const iframe=document.createElement('iframe');iframe.title='YouTube video';iframe.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';iframe.allowFullscreen=true;iframe.referrerPolicy='strict-origin-when-cross-origin';
- iframe.src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&rel=0&playsinline=1';
+ pauseListening();watchTrigger=card;watchSession++;
+ const iframe=document.createElement('iframe');iframe.title='YouTube video';iframe.allow='autoplay; encrypted-media; picture-in-picture';iframe.referrerPolicy='strict-origin-when-cross-origin';
+ iframe.src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&rel=0&playsinline=1&fs=0';
  $('watch-external').href='https://www.youtube.com/watch?v='+id;
  $('watch-dialog-title').textContent=card.dataset.title||'Watch';
- watchDialog.showModal();watchPlayer.replaceChildren(iframe);
- const shell=$('watch-shell'),request=shell.requestFullscreen||shell.webkitRequestFullscreen;
- if(request){try{const result=request.call(shell);if(result&&result.catch)result.catch(()=>{})}catch{}}
- $('watch-close').focus();
+ setWatchCinema(true);watchDialog.showModal();watchPlayer.replaceChildren(iframe);
+ expandWatch();watchSize.focus();
 }
-function closeVideo(){watchPlayer.replaceChildren();const active=document.fullscreenElement||document.webkitFullscreenElement;if(active&&watchDialog.contains(active)){const exit=document.exitFullscreen||document.webkitExitFullscreen;try{const result=exit.call(document);if(result&&result.catch)result.catch(()=>{})}catch{}}if(watchDialog.open)watchDialog.close()}
+function closeVideo(){watchSession++;watchNativePending=false;minimiseWatch();watchPlayer.replaceChildren();if(watchDialog.open)watchDialog.close()}
 $('watch-close').onclick=closeVideo;
-watchDialog.addEventListener('cancel',e=>{e.preventDefault();closeVideo()});
-watchDialog.addEventListener('close',()=>{watchPlayer.replaceChildren();if(watchTrigger)watchTrigger.focus({preventScroll:true})});
+watchDialog.addEventListener('cancel',e=>{e.preventDefault();if(watchDialog.classList.contains('cinema'))minimiseWatch();else closeVideo()});
+watchDialog.addEventListener('close',()=>{if(watchDialog.open)return;minimiseWatch();watchPlayer.replaceChildren();if(watchTrigger)watchTrigger.focus({preventScroll:true})});
 watchDialog.addEventListener('click',e=>{if(e.target===watchDialog){const r=watchDialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeVideo()}});
 $('watch-external').addEventListener('click',()=>{pauseListening();closeVideo()});
 document.querySelectorAll('#watch [data-video]').forEach(card=>card.addEventListener('click',()=>openVideo(card)));
