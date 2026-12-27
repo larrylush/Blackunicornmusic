@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="description" content="Elsewhere — ambient music, deep listening and a moment of calm from Black Unicorn Music.">
+<meta name="description" content="Elsewhere — ambient music, deep listening, fiction and art from Black Unicorn Music.">
 <meta name="theme-color" content="#101a22">
 <title>Elsewhere — Black Unicorn Music</title>
 <style>
@@ -65,6 +65,35 @@ body:not(.lounge) .scene::before{background:linear-gradient(0deg,#091219ed 0%,#0
 body:not(.lounge) .section{padding-block:36px}
 body:not(.lounge) .section-head{margin-bottom:16px}
 }
+
+/* Editorial fiction collection — independent of the listening controls. */
+.fiction-feature{display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center;padding:clamp(18px,3vw,32px);border:1px solid var(--line);border-radius:16px;background:#15252b}
+.fiction-feature img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px}
+.fiction-copy h3,.fiction-card h3{margin:8px 0;font:400 clamp(25px,3.8vw,40px)/1.15 var(--serif);letter-spacing:-.025em}
+.fiction-copy p,.fiction-card p{color:var(--muted);margin:8px 0 16px}
+.fiction-copy .kicker,.fiction-card .kicker{margin:0;color:var(--accent)}
+.fiction-link{display:inline-block;color:var(--accent);border-bottom:1px solid #c5e3df75;padding:5px 0;font-size:14px}
+.fiction-link:hover{border-color:var(--accent)}
+.fiction-shelf{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+.fiction-card{min-width:0;border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2.5vw,25px);background:#101d23}
+.fiction-card h3{font-size:clamp(24px,3vw,32px)}
+.fiction-card summary{cursor:pointer;color:var(--accent);padding-block:7px;list-style-position:inside}
+.fiction-card summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.fiction-story{max-width:65ch;padding-top:12px;border-top:1px solid var(--line)}
+.fiction-story p{font:400 17px/1.8 var(--serif);color:var(--text);margin:0 0 15px}
+.fiction-art{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.fiction-art a{display:block;min-width:0}
+.fiction-art img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;border-radius:8px;transition:opacity .2s}
+.fiction-art a:hover img{opacity:.8}
+@media(max-width:600px){
+.fiction-feature{grid-template-columns:108px minmax(0,1fr);gap:14px;padding:14px;align-items:start}
+.fiction-copy h3{font-size:25px;margin:6px 0}
+.fiction-copy p{font-size:13px;margin:6px 0 8px}
+.fiction-shelf{grid-template-columns:1fr;gap:12px;margin-top:12px}
+.fiction-card h3{margin:6px 0}
+}
+@media(max-width:340px){.fiction-feature{grid-template-columns:1fr}.fiction-feature img{max-width:160px}}
+
 </style>
 </head>
 <body>
@@ -76,14 +105,14 @@ body:not(.lounge) .section-head{margin-bottom:16px}
 </div>
 <header class="wrap top">
 <a class="brand" href="index.html"><img src="assets/images/black-unicorn-footer-300.png" alt="">BLACK UNICORN<br>MUSIC</a>
-<nav aria-label="Elsewhere"><a href="#rotation">The rotation</a><a href="#deep-listening">Deep listening</a></nav>
+<nav aria-label="Elsewhere"><a href="#rotation">The rotation</a><a href="#audio-fiction">Audio drama &amp; fiction</a><a href="#deep-listening">Deep listening</a></nav>
 <button type="button" class="text-button close-lounge" id="close-lounge">Exit lounge ×</button>
 </header>
 <div class="wrap hero">
 <p class="kicker">Black Unicorn Music presents</p>
 <h1>Elsewhere<span style="font-size:.46em;color:#bedbd2">.</span></h1>
 <p class="sub">Somewhere to go when you need to be somewhere else.</p>
-<p class="intro">Ambient music, deep listening and cosmic grooves. Take a little time away from the noise.</p>
+<p class="intro">Ambient music, deep listening, fiction and art. Take a little time away from the noise.</p>
 <div class="hero-controls"><button type="button" class="primary" id="start"><span class="triangle" aria-hidden="true">▶</span><span id="start-label">Listen to Elsewhere</span></button><button type="button" class="text-button" id="lounge">Enter visual lounge ↗</button><button type="button" class="text-button" id="motion" aria-pressed="false">Pause motion</button></div>
 <p class="little-note">Continuous rotation · No autoplay</p>
 <div class="visual-controls">
@@ -120,6 +149,34 @@ body:not(.lounge) .section-head{margin-bottom:16px}
 <section class="section wrap" id="rotation">
 <div class="section-head"><div><p class="kicker">Elsewhere radio</p><h2>The rotation</h2></div><p>A hand-picked starting selection from the Black Unicorn archive, playing continuously in a loop.</p></div>
 <div class="queue" id="queue"></div>
+</section>
+<section class="section wrap" id="audio-fiction">
+<div class="section-head"><div><p class="kicker">Elsewhere stories</p><h2>Audio drama &amp; fiction</h2></div><p>Musical adaptations, imagined worlds, short stories and art to linger over.</p></div>
+<article class="fiction-feature">
+<a href="https://quietmanmusic.bandcamp.com/album/aldous-huxleys-brave-new-world-a-musical-adaptation-by-quietman" target="_blank" rel="noopener"><img src="https://f4.bcbits.com/img/a0779410121_5.jpg" alt="Quietman's Brave New World album cover" loading="lazy"></a>
+<div class="fiction-copy"><p class="kicker">Musical adaptation</p><h3>Brave New World</h3><p>Aldous Huxley’s novel, interpreted through music by Quietman.</p><a class="fiction-link" href="https://quietmanmusic.bandcamp.com/album/aldous-huxleys-brave-new-world-a-musical-adaptation-by-quietman" target="_blank" rel="noopener">Listen on Bandcamp ↗</a></div>
+</article>
+<div class="fiction-shelf">
+<article class="fiction-card">
+<p class="kicker">Original short fiction</p><h3>The Station Between</h3><p>A traveller waits for a train that isn't on the timetable.</p>
+<details><summary>Read story · 2 min</summary><div class="fiction-story">
+<p>The station clock had stopped at eleven minutes past midnight. No trains had passed for years, yet someone had left a lamp burning on the platform.</p>
+<p>Mara sat beneath it, listening to the rain. Across the tracks, the fields disappeared into a darkness so complete that it seemed less like night than the edge of a map. She had come to the station with a suitcase and no particular destination.</p>
+<p>A man appeared at the other end of the platform, carrying a small wooden radio. He placed it on the bench, turned the dial, and walked away. For a moment there was only static. Then came the sound of the sea.</p>
+<p>Not the sea as it sounded on recordings, but the sea outside the house where she had grown up, with the loose garden gate rattling in the wind. She could almost smell the salt on the windows.</p>
+<p>She closed her eyes. The rain softened. The radio moved through other sounds: a kettle, distant laughter, a bird she could never name. Each arrived and departed without explanation.</p>
+<p>When the train finally came, it had no lights in its windows. The doors opened quietly.</p>
+<p>Mara looked at her suitcase, then at the lamp. She left the suitcase on the bench and stepped aboard.</p>
+<p>Somewhere, very far away, morning had begun.</p>
+</div></details>
+</article>
+<article class="fiction-card">
+<p class="kicker">Visual art</p><h3>Imagined spaces</h3><div class="fiction-art">
+<a href="assets/images/elsewhere-landscape-2.webp" target="_blank" rel="noopener" aria-label="View landscape artwork at full size"><img src="assets/images/elsewhere-landscape-2.webp" alt="Atmospheric landscape from the Elsewhere visual collection" loading="lazy"></a>
+<a href="assets/images/elsewhere-abstract-1.webp" target="_blank" rel="noopener" aria-label="View abstract artwork at full size"><img src="assets/images/elsewhere-abstract-1.webp" alt="Luminous abstract artwork from the Elsewhere visual collection" loading="lazy"></a>
+</div>
+</article>
+</div>
 </section>
 <section class="section wrap" id="deep-listening">
 <div class="section-head"><div><p class="kicker">The archive</p><h2>Deep listening</h2></div><p>Explore ambient albums, sound journeys and individual tracks from the Black Unicorn catalogue.</p></div>
