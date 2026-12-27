@@ -94,6 +94,15 @@ body:not(.lounge) .section-head{margin-bottom:16px}
 }
 @media(max-width:340px){.fiction-feature{grid-template-columns:1fr}.fiction-feature img{max-width:160px}}
 
+
+/* Keep visual settings out of the way until requested. */
+.visual-gear{width:44px;height:44px;display:inline-grid;place-items:center;flex:none;border:1px solid transparent;border-radius:50%;background:#09121938;color:#dce7e2;font-size:23px;line-height:1;opacity:.78;transition:opacity .2s,background .2s,border-color .2s}
+.visual-gear:hover,.visual-gear:focus-visible,.visual-gear[aria-expanded=true]{opacity:1;background:#09121990;border-color:#c5e3df55}
+#visual-settings-panel{padding:14px 16px;border:1px solid #c5e3df35;border-radius:14px;background:#091219c9;backdrop-filter:blur(16px);max-width:100%;margin-top:10px;gap:10px}
+#visual-settings-panel .visual-actions{display:flex;align-items:center}
+#visual-settings-panel #motion{padding:5px 0;color:var(--accent)}
+@media(max-width:600px){#visual-settings-panel{padding:12px;gap:8px}.visual-gear{font-size:21px}}
+
 </style>
 </head>
 <body>
@@ -113,9 +122,9 @@ body:not(.lounge) .section-head{margin-bottom:16px}
 <h1>Elsewhere<span style="font-size:.46em;color:#bedbd2">.</span></h1>
 <p class="sub">Somewhere to go when you need to be somewhere else.</p>
 <p class="intro">Ambient music, deep listening, fiction and art. Take a little time away from the noise.</p>
-<div class="hero-controls"><button type="button" class="primary" id="start"><span class="triangle" aria-hidden="true">▶</span><span id="start-label">Listen to Elsewhere</span></button><button type="button" class="text-button" id="lounge">Enter visual lounge ↗</button><button type="button" class="text-button" id="motion" aria-pressed="false">Pause motion</button></div>
+<div class="hero-controls"><button type="button" class="primary" id="start"><span class="triangle" aria-hidden="true">▶</span><span id="start-label">Listen to Elsewhere</span></button><button type="button" class="text-button" id="lounge">Enter visual lounge ↗</button><button type="button" class="visual-gear" id="visual-settings" aria-label="Visual settings" aria-expanded="false" aria-controls="visual-settings-panel" title="Visual settings"><span aria-hidden="true">⚙</span></button></div>
 <p class="little-note">Continuous rotation · No autoplay</p>
-<div class="visual-controls">
+<div class="visual-controls" id="visual-settings-panel" hidden>
 <span class="visual-title">Visual world</span>
 <div class="worlds" role="group" aria-label="Choose a visual world">
 <button type="button" data-world="mixed" aria-pressed="true">Mix</button>
@@ -123,6 +132,7 @@ body:not(.lounge) .section-head{margin-bottom:16px}
 <button type="button" data-world="abstract" aria-pressed="false">Abstract spaces</button>
 </div>
 <div class="scene-meta"><span id="scene-name">Drifting landscapes</span><button type="button" class="scene-next" id="scene-next" aria-label="Next visual scene">Next scene →</button><label class="abstract-style" id="abstract-style-label" hidden>Style <select id="abstract-style" aria-label="Abstract visual style"><option value="0">Silk currents</option><option value="1">Liquid aurora</option><option value="2">Prismatic glass</option><option value="3">Reflected silk</option><option value="4">Nebula drift</option><option value="5">Chromatic tides</option></select></label><label class="drift-speed" id="drift-speed-label">Drift speed <input id="visual-speed" type="range" min=".15" max="1.25" step=".05" value=".50" aria-label="Visual travel speed"></label></div>
+<div class="visual-actions"><button type="button" class="text-button" id="motion" aria-pressed="false">Pause motion</button></div>
 </div>
 </div>
 <div class="wrap radio-wrap">
@@ -294,9 +304,11 @@ $('timer').onchange=()=>{
  if(minutes){announce('Playback will stop in '+minutes+' minutes.');timerTick=setInterval(checkTimer,1000)}else announce('Sleep timer off.');
 };
 document.addEventListener('visibilitychange',checkTimer);
-function lounge(on){document.body.classList.toggle('lounge',on);window.scrollTo(0,0);(on?$('close-lounge'):$('lounge')).focus()}
+function visualSettings(open,restoreFocus=false){$('visual-settings-panel').hidden=!open;$('visual-settings').setAttribute('aria-expanded',String(open));if(restoreFocus)$('visual-settings').focus()}
+$('visual-settings').onclick=()=>visualSettings($('visual-settings-panel').hidden);
+function lounge(on){visualSettings(false);document.body.classList.toggle('lounge',on);window.scrollTo(0,0);(on?$('close-lounge'):$('lounge')).focus()}
 $('lounge').onclick=()=>lounge(true);$('close-lounge').onclick=()=>lounge(false);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('lounge'))lounge(false)});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('visual-settings-panel').hidden){visualSettings(false,true);return}if(document.body.classList.contains('lounge'))lounge(false)});
 /* Procedural worlds have a separate continuous clock, independent of music. */
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let motionPaused=reduced.matches;
