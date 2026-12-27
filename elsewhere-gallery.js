@@ -1,9 +1,9 @@
 const $=id=>document.getElementById(id);
 const art=Array.from({length:8},(_,i)=>({id:i,title:'Exhibit '+String(i+1).padStart(2,'0'),artist:'Wilf Frost',src:'sonic-deck-mobile-assets/wilf-'+String(i+1).padStart(2,'0')+'.webp'}));
-const names={atrium:'Atrium',north:'Gallery I',west:'Gallery II',shop:'Gift shop',cinema:'The cinema'};
+const names={atrium:'Atrium',north:'Gallery I',west:'Gallery II',shop:'Gift shop',cinema:'The cinema',garden:'The garden'};
 const films=[{id:'Rp7op43eUYw',title:'Light Machine'},{id:'ObaIEBai33Q',title:'Chill Out Space – Celestial Vision'},{id:'crDyjXmDb28',title:'Departures'},{id:'b_eLcfwnf6Y',title:'Film 4'}];
-const places={atrium:[0,6.8,0],north:[0,-12,0],west:[-13,0,Math.PI/2],shop:[13,0,-Math.PI/2],cinema:[0,12,Math.PI]};
-let THREE,scene,camera,renderer,started=false,room='atrium',yaw=0,pitch=0,keys=new Set(),walls=[],targets=[],textureLoader,dialog=$('detail'),productsPromise,projected=[],outlooks=[];
+const places={atrium:[0,0,0],north:[0,-12,0],west:[-13,0,Math.PI/2],shop:[13,0,-Math.PI/2],cinema:[0,12,Math.PI],garden:[0,-30.5,0]};
+let THREE,scene,camera,renderer,started=false,room='atrium',yaw=0,pitch=0,keys=new Set(),walls=[],targets=[],textureLoader,dialog=$('detail'),productsPromise,projected=[],outlooks=[],gardenPlants=[],gardenWater=null;
 const el=(tag,cls,text)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(text)a.textContent=text;return a};
 const clearMovement=()=>keys.clear();window.addEventListener('blur',clearMovement);document.addEventListener('visibilitychange',clearMovement);
 function showDialog(title,content){clearMovement();dialog.classList.remove('film-view');$('detail-title').textContent=title;$('detail-body').replaceChildren(content);if(!dialog.open)dialog.showModal()}
@@ -107,19 +107,24 @@ function photoSurface(mesh,url,w,h,kind){
  })
 }
 function updateProjected(){
- if(!projected.length)return;scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);const rect=renderer.domElement.getBoundingClientRect(),width=rect.width,height=rect.height;const ray=new THREE.Raycaster(),centre=new THREE.Vector3(),normal=new THREE.Vector3(),v=new THREE.Vector3();
- for(const a of projected){const {mesh,img,w,h}=a;mesh.getWorldPosition(centre);normal.set(0,0,1).transformDirection(mesh.matrixWorld);v.copy(camera.position).sub(centre);if(normal.dot(v)<=0||centre.distanceTo(camera.position)>38){img.style.display='none';continue}
-  ray.set(camera.position,centre.clone().sub(camera.position).normalize());const hit=ray.intersectObjects(walls.map(b=>b.mesh),false)[0];if(hit&&hit.distance<camera.position.distanceTo(centre)-.1){img.style.display='none';continue}
-  const corner=(x,y)=>{const p=mesh.localToWorld(new THREE.Vector3(x,y,0)).project(camera);return [(p.x+1)*width/2,(1-p.y)*height/2,p.z]};const A=corner(-w/2,h/2),B=corner(w/2,h/2),C=corner(-w/2,-h/2);if(A[2]<-1||A[2]>1||Math.max(A[0],B[0],C[0])<0||Math.min(A[0],B[0],C[0])>width){img.style.display='none';continue}
-  img.style.display='block';img.style.transform='matrix('+[(B[0]-A[0])/100,(B[1]-A[1])/100,(C[0]-A[0])/100,(C[1]-A[1])/100,A[0],A[1]].join(',')+')';
+ if(!projected.length)return;scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);const rect=renderer.domElement.getBoundingClientRect(),width=rect.width,height=rect.height;const ray=new THREE.Raycaster(),centre=new THREE.Vector3(),normal=new THREE.Vector3(),v=new THREE.Vector3();const blockers=walls.map(b=>b.mesh).filter(Boolean);
+ for(const a of projected){const {mesh,img,w,h,kind}=a;const hide=()=>{img.style.display='none'};if((kind==='product'&&room!=='shop')||(kind==='film'&&room!=='cinema')){hide();continue}
+  mesh.getWorldPosition(centre);normal.set(0,0,1).transformDirection(mesh.matrixWorld);v.copy(camera.position).sub(centre);const distance=v.length();if(normal.dot(v)<.40||distance<.75||distance>35){hide();continue}
+  ray.set(camera.position,centre.clone().sub(camera.position).normalize());const hit=ray.intersectObjects(blockers,false)[0];if(hit&&hit.distance<distance-.10){hide();continue}
+  const corner=(x,y)=>{const world=mesh.localToWorld(new THREE.Vector3(x,y,0)),p=world.clone().project(camera),view=world.clone().applyMatrix4(camera.matrixWorldInverse);return [(p.x+1)*width/2,(1-p.y)*height/2,p.z,view.z]};
+  const A=corner(-w/2,h/2),B=corner(w/2,h/2),C=corner(w/2,-h/2),D=corner(-w/2,-h/2),q=[A,B,C,D];if(q.some(p=>p[3]>-.4||p[2]<-1||p[2]>1||!Number.isFinite(p[0])||!Number.isFinite(p[1]))||Math.max(...q.map(p=>p[0]))<0||Math.min(...q.map(p=>p[0]))>width||Math.max(...q.map(p=>p[1]))<0||Math.min(...q.map(p=>p[1]))>height){hide();continue}
+  // Four projected corners define a homography, not an affine approximation. This prevents skewed or exploding shelf images when viewed obliquely.
+  const dx1=B[0]-C[0],dx2=D[0]-C[0],dx3=A[0]-B[0]+C[0]-D[0],dy1=B[1]-C[1],dy2=D[1]-C[1],dy3=A[1]-B[1]+C[1]-D[1],det=dx1*dy2-dx2*dy1;if(Math.abs(det)<.01){hide();continue}
+  const g=(dx3*dy2-dx2*dy3)/det,j=(dx1*dy3-dx3*dy1)/det;if([1+g,1+j,1+g+j].some(n=>n<.08||!Number.isFinite(n))){hide();continue}
+  const ax=B[0]-A[0]+g*B[0],bx=D[0]-A[0]+j*D[0],ay=B[1]-A[1]+g*B[1],by=D[1]-A[1]+j*D[1];const matrix=[ax/100,ay/100,0,g/100,bx/100,by/100,0,j/100,0,0,1,0,A[0],A[1],0,1];if(matrix.some(n=>!Number.isFinite(n))){hide();continue}img.style.display='block';img.style.zIndex=String(1000-Math.round(distance*20));img.style.transform='matrix3d('+matrix.join(',')+')';
  }
 }
 function productShelf(x,z,rot,title,items){
  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);const shelfMat=wood;const count=4,spacing=1.47;const width=count*spacing+.45;const base=box(width,.32,1.10,0,.16,0,shelfMat,{parent:g});const rotated=Math.abs(Math.sin(rot))>.5;walls.push({mesh:base,x0:x-(rotated?1.10:width)/2,x1:x+(rotated?1.10:width)/2,z0:z-(rotated?width:1.10)/2,z1:z+(rotated?width:1.10)/2});box(width,3.8,.12,0,2.1,-.46,archStone,{parent:g});
  for(let row=0;row<2;row++){const y=.67+row*1.52;box(width,.11,1.02,0,y,0,shelfMat,{parent:g});box(width,.035,.055,0,y+.045,.51,amber,{parent:g,shadow:false});for(let col=0;col<count;col++){const p=items[row*count+col];if(!p)continue;const xx=(col-(count-1)/2)*spacing,yy=y+.67;
-  const mat=new THREE.MeshBasicMaterial({color:0xbcb8ae});const size=1.10;let depth=p.category==='Art'?.055:p.category==='CDs'?.10:.20;
-  const body=box(size+.045,size+.045,depth,xx,yy,.12,plinth,{parent:g,shadow:true});body.userData.product=p;targets.push(body);const photo=makePlane(size,size,mat,xx,yy,.13+depth/2,0,g);photo.userData.product=p;targets.push(photo);photoSurface(photo,p.img,size,size,'product');
-  const label=makePlane(1.38,.29,new THREE.MeshBasicMaterial({map:textTexture([p.title.length>35?p.title.slice(0,32)+'…':p.title,p.sold?'Sold':p.price||'View details'],512,128),transparent:true,depthWrite:false}),xx,y+.075,.52,0,g);label.userData.product=p;targets.push(label)
+  const mat=new THREE.MeshBasicMaterial({color:0xbcb8ae,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});const size=1.10;let depth=p.category==='Art'?.055:p.category==='CDs'?.10:.20;
+  const body=box(size+.045,size+.045,depth,xx,yy,.12,plinth,{parent:g,shadow:true});body.userData.product=p;targets.push(body);const photo=makePlane(size,size,mat,xx,yy,.16+depth/2,0,g);photo.userData.product=p;targets.push(photo);photoSurface(photo,p.img,size,size,'product');
+  const label=makePlane(1.34,.22,new THREE.MeshBasicMaterial({map:textTexture([p.title.length>35?p.title.slice(0,32)+'…':p.title,p.sold?'Sold':p.price||'View details'],512,128),transparent:true,depthWrite:false}),xx,y-.055,.57,0,g);label.userData.product=p;targets.push(label)
  }}
  for(const xx of [-width/2,width/2])box(.13,3.8,1.12,xx,2.1,0,shelfMat,{parent:g});box(width,.19,1.09,0,4.0,0,shelfMat,{parent:g});const signmat=new THREE.MeshBasicMaterial({map:textTexture([title],1024,180),transparent:true,depthWrite:false});makePlane(width,0.68,signmat,0,4.4,.15,0,g)
 }
@@ -160,10 +165,74 @@ function outlook(x,z,rot){
  box(6.48,.055,.05,0,-.8,.16,metal,{parent:g,shadow:false});
 }
 function updateOutlooks(){for(const {group,shift} of outlooks){const pos=group.worldToLocal(camera.position.clone());if(pos.z<.4)continue;const d=Math.max(2.5,pos.z);shift.value.set(THREE.MathUtils.clamp(pos.x/d,-1.2,1.2)*.045,THREE.MathUtils.clamp((pos.y-.3)/d,-1.2,1.2)*.035)}}
+
+function gardenGroundTexture(kind){
+ const c=document.createElement('canvas');c.width=c.height=512;const ctx=c.getContext('2d');let seed=731;const rand=()=>{seed=seed*16807%2147483647;return seed/2147483647};
+ ctx.fillStyle=kind==='grass'?'#627b3b':'#b9aa89';ctx.fillRect(0,0,512,512);
+ for(let i=0;i<47000;i++){const x=rand()*512,y=rand()*512,L=rand();ctx.fillStyle=kind==='grass'?(L<.33?'#354e2e':L<.67?'#8c9b50':'#a7a268'):(L<.34?'#8f826b':L<.68?'#dbcfac':'#a89b81');ctx.globalAlpha=.32+rand()*.45;ctx.fillRect(x,y,kind==='grass'?1+rand()*1.8:1+rand()*3,kind==='grass'?2+rand()*5:1+rand()*2.5)}
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t
+}
+function gardenPath(points,width,mat,closed=false){
+ const curve=new THREE.CatmullRomCurve3(points.map(([x,z])=>new THREE.Vector3(x,.025,z)),closed);const n=closed?160:60,vs=[],uv=[],idx=[];
+ for(let i=0;i<=n;i++){const u=i/n,p=curve.getPointAt(u),t=curve.getTangentAt(u);for(const d of [-1,1]){const x=p.x+t.z*width*.5*d,z=p.z-t.x*width*.5*d;vs.push(x,.025,z);uv.push(x/2,z/2)}if(i<n){const j=i*2;idx.push(j,j+2,j+1,j+1,j+2,j+3)}}
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vs,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,mat);mesh.receiveShadow=true;scene.add(mesh)
+}
+function buildGarden(){
+ const grassTex=gardenGroundTexture('grass');grassTex.repeat.set(16,12);
+ const lawn=material(0xffffff,.98,0,{map:grassTex});floor(42,30.5,0,-42.25,lawn);
+ const farLawn=new THREE.Mesh(new THREE.PlaneGeometry(90,60),lawn);farLawn.rotation.x=-Math.PI/2;farLawn.position.set(0,-.055,-46);scene.add(farLawn);
+ const gravel=material(0xffffff,.94,0,{map:gardenGroundTexture('gravel'),side:THREE.DoubleSide});
+ const loop=Array.from({length:16},(_,i)=>{const a=i/16*Math.PI*2;return [8.8*Math.sin(a),-44+10.3*Math.cos(a)]});
+ gardenPath(loop,2.7,gravel,true);gardenPath([[0,-27.1],[0,-30.8],[0,-33.95]],2.8,gravel);
+ gardenPath([[-8.75,-44],[-11.8,-44.5],[-14,-48],[-15,-52.7]],2.1,gravel);
+ gardenPath([[8.75,-44],[12,-44.4],[14.5,-39],[15,-34]],2.1,gravel);
+ gardenPath([[0,-54.1],[0,-55.65]],2.2,gravel);
+ const coping=material(0xc4bda9,.82);const rim=Array.from({length:97},(_,i)=>{const a=i/96*2*Math.PI;return new THREE.Vector3(5.43*Math.sin(a),.12,-44+7.43*Math.cos(a))});tube(rim,.15,coping);
+ const pondGeo=new THREE.CircleGeometry(1,96);const uniforms={uTime:{value:0}};
+ const pondMat=new THREE.ShaderMaterial({uniforms,vertexShader:'varying vec2 vUV; varying vec3 vWorld; void main(){vUV=uv; vWorld=(modelMatrix*vec4(position,1.0)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.0);}',fragmentShader:`varying vec2 vUV; varying vec3 vWorld; uniform float uTime;
+ void main(){vec2 p=vWorld.xz; float a=sin(dot(p,vec2(2.4,1.2))+uTime*.68);float b=sin(dot(p,vec2(-1.3,3.8))-uTime*.52);float c=sin(dot(p,vec2(5.0,-2.9))+uTime*.86);
+ vec3 n=normalize(vec3(.045*a+.014*c,1.,.04*b+.016*c));vec3 v=normalize(cameraPosition-vWorld);float f=pow(1.-clamp(dot(n,v),0.,1.),3.);
+ vec3 col=mix(vec3(.055,.20,.16),vec3(.39,.55,.60),.45*f+.16);float gleam=pow(max(0.,dot(reflect(-normalize(vec3(-.6,.8,.25)),n),v)),72.);col+=vec3(.50,.40,.23)*gleam;col+=.012*(a+b);
+ gl_FragColor=vec4(col,1.); 
+ #include <colorspace_fragment>
+ }`});
+ const pond=new THREE.Mesh(pondGeo,pondMat);pond.rotation.x=-Math.PI/2;pond.scale.set(5.34,7.34,1);pond.position.set(0,.045,-44);scene.add(pond);gardenWater=uniforms.uTime;
+ // The distant photograph is set on a large curved horizon, not attached to the camera.
+ const panoramaMat=new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.BackSide,toneMapped:false});
+ const panorama=new THREE.Mesh(new THREE.CylinderGeometry(44,44,43,72,1,true,Math.PI/2,Math.PI),panoramaMat);panorama.position.set(0,17,-43);scene.add(panorama);
+ const path='assets/images/elsewhere-garden-';
+ textureLoader.load(path+'panorama.webp',t=>{t.colorSpace=THREE.SRGBColorSpace;panoramaMat.map=t;panoramaMat.needsUpdate=true});
+ const plants={
+ maple:[[-16,-32,7.9],[16,-36,8.0],[-18,-48,8.2],[15.4,-52,7.2],[-9,-56,6.6],[18,-56,8.1]],
+ cypress:[[-19,-35,7.7],[-19.5,-41,8.4],[-20,-53,7.2],[-17,-56,7.9],[-13,-56.5,7.0],[11,-56.7,7.8],[18.5,-48,8.6],[19.4,-41,7.2],[18.5,-32,6.5],[7.3,-57,6.6]],
+ boxwood:[[-10.8,-34.9,1.35],[-13,-36.8,1.65],[-16,-41,1.8],[-12.6,-49.8,1.25],[-7,-55,1.7],[5.3,-55.5,1.8],[11.3,-52,1.6],[15,-45.9,1.45],[12,-36,1.7],[7.8,-31.6,1.3],[-7.6,-31.6,1.3],[-17.8,-55,1.55]],
+ flowers:[[-5.7,-32.3,1.15],[-7.6,-33,1.1],[-11.9,-34.2,1.3],[-12.6,-41.8,1.45],[-7.9,-50.5,1.1],[-11,-53.8,1.35],[-17.5,-50.9,1.5],[9.2,-50.6,1.3],[6.1,-54.8,1.1],[12.6,-55,1.4],[16.4,-48,1.5],[15.1,-39.2,1.3],[11.4,-34.5,1.3],[5.7,-32.3,1.1],[-18.3,-37.4,1.3],[19,-53,1.35]]
+ };
+ for(const [kind,positions] of Object.entries(plants)){
+  textureLoader.load(path+kind+'.webp',t=>{
+   t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+   const mat=new THREE.MeshBasicMaterial({map:t,alphaTest:.37,side:THREE.DoubleSide,toneMapped:false});
+   const ratio=t.image.width/t.image.height;
+   for(let i=0;i<positions.length;i++){const [x,z,height]=positions[i],w=height*ratio;const mesh=makePlane(w,height,mat,x,height*.5-.035,z);mesh.rotation.y=Math.atan2(-x,-30-z);gardenPlants.push(mesh);floorShadow(x,z,Math.max(1.6,w*.84),Math.max(1.2,w*.47));if(kind==='maple'||kind==='cypress'){const collision=kind==='maple'?.44:.52;walls.push({mesh,x0:x-collision,x1:x+collision,z0:z-collision,z1:z+collision})}}
+  });
+ }
+ // Actual furniture and planters occupy the walkable garden.
+ bench(-12.4,-39,true);bench(12.1,-49,true);bench(-4.2,-55.2);bench(4.2,-32.1);
+ const planterMat=material(0xb7aa94,.84);
+ for(const x of [-3.6,3.6]){const pot=new THREE.Mesh(new THREE.CylinderGeometry(.63,.48,.66,32),planterMat);pot.position.set(x,.33,-29.4);pot.castShadow=true;pot.receiveShadow=true;scene.add(pot);walls.push({mesh:pot,x0:x-.58,x1:x+.58,z0:-30,z1:-28.8});}
+ textureLoader.load(path+'boxwood.webp',t=>{t.colorSpace=THREE.SRGBColorSpace;const mat=new THREE.MeshBasicMaterial({map:t,alphaTest:.37,side:THREE.DoubleSide,toneMapped:false});for(const x of [-3.6,3.6]){const mesh=makePlane(1.3,1.15,mat,x,1.17,-29.4);gardenPlants.push(mesh)}});
+ sign(['ELSEWHERE'],0,6.25,-27.39,Math.PI,4.7,1);
+}
+function updateGarden(now){
+ if(camera.position.z>-18)return;
+ if(gardenWater)gardenWater.value=now*.001;
+ for(const p of gardenPlants)p.rotation.y=Math.atan2(camera.position.x-p.position.x,camera.position.z-p.position.z);
+}
+
 function build(){
  stone=material(0xffffff,.28,.10,{map:makeNoiseTexture()});const plaster=makeNoiseTexture();plaster.repeat.set(4,4);wall=material(0xf0e3d1,.84,0,{map:plaster});ceiling=material(0xeee5d7,.76,0,{side:THREE.DoubleSide});archStone=material(0xe6d2b7,.55,0,{map:plaster});wood=material(0x926a48,.45);metal=material(0x323837,.34,.50);plinth=material(0xe1ddce,.67);panel=new THREE.MeshBasicMaterial({color:0xfff6df,side:THREE.DoubleSide});amber=new THREE.MeshBasicMaterial({color:0xffd49a});darkWall=material(0x171b20,.94,0,{side:THREE.DoubleSide});darkFloor=material(0x15191e,.89);softShadow=new THREE.MeshBasicMaterial({map:shadowTexture(),transparent:true,depthWrite:false});
  for(const [x,z] of [[0,0],[0,-18],[-20,0],[20,0]]){floor(20,18,x,z);overhead(x,z,20,18)}
- horizontal(9.15,-30,-10);horizontal(9.15,10,30);horizontal(9,-10,10,5.2);horizontal(-27.15,-10,10);vertical(-10.15,-27,-9);vertical(10.15,-27,-9);
+ horizontal(9.15,-30,-10);horizontal(9.15,10,30);horizontal(9,-10,10,5.2);horizontal(-27.15,-10,10,5.2);archPortal(0,-27.15,0);vertical(-10.15,-27,-9);vertical(10.15,-27,-9);
  horizontal(-9.15,-30,-10);horizontal(-9.15,10,30);vertical(-30.15,-9,9);vertical(30.15,-9,9);
  horizontal(-9,-10,10,5.2);vertical(-10,-9,9,5.2);vertical(10,-9,9,5.2);archPortal(0,-9,0);archPortal(-10,0,Math.PI/2);archPortal(10,0,-Math.PI/2);sculptedAtrium();
  for(const x of [-7,7])for(const z of [-5,5]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.28,.50,5.3,36),archStone);p.position.set(x,2.65,z);p.castShadow=true;p.receiveShadow=true;scene.add(p);walls.push({mesh:p,x0:x-.45,x1:x+.45,z0:z-.45,z1:z+.45});floorShadow(x,z,1.8,1.8)}
@@ -172,7 +241,7 @@ function build(){
  sign(['GALLERY II'], -9.81,5.75,0,Math.PI/2,4.8,1.1);
  sign(['GIFT SHOP'],9.81,5.75,0,-Math.PI/2,4.8,1.1);
  outlook(-6.1,8.78,Math.PI);outlook(6.1,8.78,Math.PI);sign(['THE CINEMA'],0,6.25,8.78,Math.PI,5,1.1);
- artFrame(art[0],-5,-26.91,0);artFrame(art[1],5,-26.91,0);artFrame(art[2],-9.91,-18,Math.PI/2);artFrame(art[3],9.91,-18,-Math.PI/2);
+ sign(['THE GARDEN'],0,6.28,-26.91,0,4.7,1.0);artFrame(art[0],-5,-26.91,0);artFrame(art[1],5,-26.91,0);artFrame(art[2],-9.91,-18,Math.PI/2);artFrame(art[3],9.91,-18,-Math.PI/2);
  artFrame(art[4],-29.91,-4,Math.PI/2);artFrame(art[5],-29.91,4,Math.PI/2);artFrame(art[6],-20,-8.91,0);artFrame(art[7],-20,8.91,Math.PI);
  bench(0,-20);bench(-22,0,true);bench(-4.3,2,true);bench(4.3,2,true);
  sign(['The gift shop','ORIGINAL ART · MUSIC · MERCHANDISE'],20,4.5,-8.97,0,8,1.6);
@@ -183,12 +252,13 @@ function build(){
  productShelf(20,-7.7,0,'Music & merchandise',others.slice(0,8));
  productShelf(20,7.7,Math.PI,'Editions & collections',others.slice(8,16));
  renderer.shadowMap.needsUpdate=true
- });bench(20,3);cinema();
+ });bench(20,3);cinema();buildGarden();
  // Architectural sky: a single soft directional source and diffuse environmental fill.
- const hemi=new THREE.HemisphereLight(0xeef4fd,0x887663,1.35);scene.add(hemi);const sun=new THREE.DirectionalLight(0xfff2d9,2.5);sun.position.set(-14,28,12);sun.target.position.set(0,0,-6);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-36,right:36,top:36,bottom:-36,near:1,far:80});sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;sun.shadow.radius=3;scene.add(sun,sun.target)
+ const hemi=new THREE.HemisphereLight(0xeef4fd,0x887663,1.35);scene.add(hemi);const sun=new THREE.DirectionalLight(0xfff2d9,2.5);sun.position.set(-25,40,5);sun.target.position.set(0,0,-23);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-53,right:53,top:51,bottom:-51,near:1,far:120});sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;sun.shadow.radius=3;scene.add(sun,sun.target)
 }
 function walkable(x,z){
- const r=.34;const inPlan=(x>-10+r&&x<10-r&&z>-27+r&&z<27-r)||(x>-30+r&&x<30-r&&z>-9+r&&z<9-r);if(!inPlan)return false;
+ const r=.34;const garden=(x>-21+r&&x<21-r&&z>-57.5+r&&z<-27.35)||(Math.abs(x)<2.65&&z<-26.3&&z>-28.4);const inPlan=garden||(x>-10+r&&x<10-r&&z>-27+r&&z<27-r)||(x>-30+r&&x<30-r&&z>-9+r&&z<9-r);if(!inPlan)return false;
+ if(garden&&(x/5.65)**2+((z+44)/7.65)**2<1)return false;
  return !walls.some(b=>x>b.x0-r&&x<b.x1+r&&z>b.z0-r&&z<b.z1+r)
 }
 function pick(x,y){if(dialog.open||!renderer)return;const rect=renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(x/rect.width*2-1,-y/rect.height*2+1),camera);const hit=ray.intersectObjects([...targets,...walls.map(w=>w.mesh)],false)[0];if(hit?.object.userData.item)inspect(hit.object.userData.item);else if(hit?.object.userData.product)openProduct(hit.object.userData.product);else if(hit?.object.userData.film)openFilm(hit.object.userData.film);else if(hit?.object.userData.shop)openShop(hit.object.userData.shop)}
@@ -203,13 +273,13 @@ let last=0;
 function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){last=now;return}const dt=Math.min(.05,(now-(last||now))/1000);last=now;
  if(!dialog.open){const forward=Number(keys.has('w'))-Number(keys.has('s')),strafe=Number(keys.has('d'))-Number(keys.has('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;if(walkable(p.x+dx,p.z))p.x+=dx;if(walkable(p.x,p.z+dz))p.z+=dz}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
- const p=camera.position;setRoom(p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':p.z>9?'cinema':'atrium');updateOutlooks();renderer.render(scene,camera);updateProjected()
+ const p=camera.position;setRoom(p.z<-27.35?'garden':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':p.z>9?'cinema':'atrium');updateGarden(now);updateOutlooks();renderer.render(scene,camera);updateProjected()
 }
 async function start(){
  try{
   try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js')}catch{THREE=await import('https://unpkg.com/three@0.160.1/build/three.module.js')}
   renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.04;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
-  scene=new THREE.Scene();scene.background=new THREE.Color(0xe1e7e5);camera=new THREE.PerspectiveCamera(73,innerWidth/innerHeight,.08,105);textureLoader=new THREE.TextureLoader();$('view').append(renderer.domElement);build();resize();window.addEventListener('resize',resize);goRoom('atrium');controls();started=true;$('loading').hidden=true;requestAnimationFrame(frame);
+  scene=new THREE.Scene();scene.background=new THREE.Color(0xe1e7e5);camera=new THREE.PerspectiveCamera(73,innerWidth/innerHeight,.10,160);textureLoader=new THREE.TextureLoader();$('view').append(renderer.domElement);build();resize();window.addEventListener('resize',resize);goRoom('atrium');controls();started=true;$('loading').hidden=true;requestAnimationFrame(frame);
   renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();started=false;$('load-status').textContent='3D graphics are unavailable on this device.';$('loading').hidden=false});
  }catch(e){console.warn('Elsewhere gallery:',e);$('load-status').textContent='3D graphics could not start. You can still browse the exhibition and shop.'}
 }
