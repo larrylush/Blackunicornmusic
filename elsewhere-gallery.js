@@ -1839,7 +1839,7 @@ function updateLightVisibility(){const now=performance.now();if(started&&now-las
   l.visible=floor===activeFloor&&reach&&lightInView(l,pos)&&(l.userData.sculptureAccent||buildingLightLevel>.001)&&(l.userData.libraryOverhead||!l.userData.libraryDaylight||daylight>.015);
   if(l.visible)candidates.push([l,camera.position.distanceToSquared(pos)]);
  }
- if(mobileRecovery){candidates.sort((a,b)=>a[1]-b[1]);for(let i=0;i<candidates.length;i++)candidates[i][0].visible=i<4;}
+ if(mobileRecovery){for(const [l] of interiorLights)if(l.parent!==liftCabin)l.visible=false;}
  const outsideCandidates=[];
  for(const [l] of exteriorLights){let pos=lightPositions.get(l);if(!pos){pos=l.getWorldPosition(new THREE.Vector3());lightPositions.set(l,pos)}
   const distance=camera.position.distanceToSquared(pos);l.visible=false;
@@ -1847,8 +1847,8 @@ function updateLightVisibility(){const now=performance.now();if(started&&now-las
  }
  // Keep the existing six-light exterior budget, but choose the nearest
  // potentially contributing lights rather than the first six in the list.
- outsideCandidates.sort((a,b)=>a[1]-b[1]);for(let i=0;i<Math.min(mobileRecovery?2:6,outsideCandidates.length);i++)outsideCandidates[i][0].visible=true;
- if(activeLightLevel!==key){activeLightLevel=key;updateLibraryLighting()}
+ outsideCandidates.sort((a,b)=>a[1]-b[1]);for(let i=0;i<Math.min(mobileRecovery?0:6,outsideCandidates.length);i++)outsideCandidates[i][0].visible=true;
+ if(activeLightLevel!==key){activeLightLevel=key;updateLibraryLighting()}if(mobileRecovery&&ambientLight)ambientLight.intensity=Math.max(ambientLight.intensity,1.35);
 }
 function setTimeOfDay(hour){
  dayHour=((Number(hour)%24)+24)%24;const theta=(dayHour-6)/24*Math.PI*2,alt=Math.sin(theta);
@@ -2118,7 +2118,7 @@ async function start(){
   const loading=$('loading'),status=$('load-status'),bar=document.createElement('progress');bar.max=100;bar.value=0;bar.setAttribute('aria-label','Gallery asset loading');bar.style.cssText='display:block;width:min(260px,65vw);height:6px;margin:18px auto;accent-color:#c5b99c';status.after(bar);status.textContent='Preparing Elsewhere…';
   const manager=new THREE.LoadingManager();let failures=0,settled=false,resolveAssets;const assets=new Promise(resolve=>{resolveAssets=resolve});manager.onProgress=(url,loaded,total)=>{bar.value=Math.min(95,Math.floor(loaded/Math.max(1,total)*95));status.textContent='Loading gallery · '+Math.floor(bar.value)+'%'};manager.onError=()=>{failures++};manager.onLoad=()=>{settled=true;resolveAssets()};
   textureLoader=new THREE.TextureLoader(manager);$('view').append(renderer.domElement);
-  await getProducts();manager.itemStart('gallery-construction');build();architecturalEnvironment();await Promise.resolve();manager.itemEnd('gallery-construction');
+  await getProducts();manager.itemStart('gallery-construction');build();architecturalEnvironment();if(mobileRecovery){scene.traverse(o=>{if(!o.isMesh)return;for(const m of Array.isArray(o.material)?o.material:[o.material]){if(!m||(!m.isMeshStandardMaterial&&!m.isMeshPhysicalMaterial))continue;m.normalMap=null;m.roughnessMap=null;if(m.isMeshPhysicalMaterial){m.clearcoat=0;m.transmission=0;}m.needsUpdate=true;}})}await Promise.resolve();manager.itemEnd('gallery-construction');
   if(!settled)await assets;
   status.textContent='Preparing the gallery…';bar.value=97;resize();window.addEventListener('resize',resize);goRoom('atrium');controls();await new Promise(resolve=>requestAnimationFrame(resolve));renderer.compile(scene,camera);renderer.render(scene,camera);bar.value=100;status.textContent=failures?'Gallery ready · some images unavailable':'Gallery ready · 100%';await new Promise(resolve=>setTimeout(resolve,failures?1200:250));started=true;loading.hidden=true;requestAnimationFrame(frame);
   renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};$('load-status').textContent='3D graphics are unavailable on this device.';$('loading').hidden=false});
