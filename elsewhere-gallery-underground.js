@@ -381,57 +381,6 @@ function driftwoodModel(item,photoSize,profile,depth,woodOffset,x,z,rotation,bas
  mat.customProgramCacheKey=()=> 'wilf-rounded-driftwood-v3';
  const mesh=new THREE.Mesh(geo,mat);mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.item=item;g.add(mesh);targets.push(mesh);return g;
 }
-let sculptureGlassReflection=null;
-function sculptureMirrorMaterial(){
- const rt=new THREE.WebGLRenderTarget(256,256,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true});
- const matrix=new THREE.Matrix4(),uniforms={uReflection:{value:rt.texture},uMatrix:{value:matrix},uReady:{value:0},uLight:{value:.3}};
- const mat=new THREE.ShaderMaterial({uniforms,toneMapped:false,
- vertexShader:`uniform mat4 uMatrix;varying vec3 vWorld;varying vec4 vReflect;void main(){vWorld=(modelMatrix*vec4(position,1.)).xyz;vReflect=uMatrix*vec4(vWorld,1.);gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);}`,
- fragmentShader:`uniform sampler2D uReflection;uniform float uReady;uniform float uLight;varying vec3 vWorld;varying vec4 vReflect;void main(){vec3 dir=normalize(cameraPosition-vWorld);vec3 tint=vec3(.32,.43,.42)*uLight;vec2 uv=vReflect.xy/max(.001,vReflect.w);vec3 r=texture2D(uReflection,clamp(uv,vec2(.002),vec2(.998))).rgb;float f=.42+.47*pow(1.-clamp(dir.y,0.,1.),3.);gl_FragColor=vec4(mix(tint,r,f*uReady),1.);#include <colorspace_fragment>
- }`.replace(';#include',';\n#include')});
- sculptureGlassReflection={target:rt,matrix,uniforms,mat,cap:null,local:null,sources:[],lights:[],last:-Infinity,previous:new THREE.Vector3(1e6,0,0),quat:new THREE.Quaternion(),lightKey:''};
- return mat;
-}
-function prepareSculptureReflection(){
- const r=sculptureGlassReflection;if(!r||!r.cap)return;
- // A separate render scene: no exterior, adjacent spaces, other floors, water,
- // skybox or the reflection plane itself can enter this pass.
- r.local=new THREE.Scene();r.local.background=new THREE.Color(0x171a1a);
- r.mirror=new THREE.PerspectiveCamera();r.normal=new THREE.Vector3(0,1,0);r.plane=new THREE.Plane();r.clip=new THREE.Vector4();r.q=new THREE.Vector4();r.direction=new THREE.Vector3();r.up=new THREE.Vector3();r.look=new THREE.Vector3();r.frustum=new THREE.Frustum();r.viewProj=new THREE.Matrix4();
- scene.updateMatrixWorld(true);const bounds=new THREE.Box3();
- scene.traverse(o=>{
-  if(o.isMesh&&o!==r.cap&&o.geometry&&o.material&&!Array.isArray(o.material)){
-   if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
-   bounds.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
-   if(bounds.min.x>=-30.85&&bounds.max.x<=-9.35&&bounds.min.z>=-9.85&&bounds.max.z<=9.85&&bounds.max.y>=.842&&bounds.min.y<9.8&&bounds.max.y<=10.5){
-    const proxy=new THREE.Mesh(o.geometry,o.material);proxy.matrixAutoUpdate=false;proxy.matrix.copy(o.matrixWorld);proxy.visible=o.visible;proxy.castShadow=false;proxy.receiveShadow=false;r.local.add(proxy);r.sources.push([o,proxy]);
-   }
-  }else if(o.isHemisphereLight||((o.isSpotLight||o.isPointLight)&&o.position.x<-10&&o.position.x>-31&&Math.abs(o.position.z)<10&&o.position.y<LEVEL)){
-   const proxy=o.clone();proxy.castShadow=false;r.local.add(proxy);
-   if(o.isSpotLight){proxy.target=new THREE.Object3D();r.local.add(proxy.target)}
-   r.lights.push([o,proxy]);
-  }
- });
-}
-function refreshSculptureReflection(now){
- const r=sculptureGlassReflection;if(!r?.local||room!=='west'||level!==0||camera.position.distanceTo(r.cap.position)>6.5||camera.position.y<.85)return;
- camera.updateMatrixWorld(true);r.frustum.setFromProjectionMatrix(r.viewProj.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));if(!r.frustum.intersectsObject(r.cap))return;
- const lightKey=buildingLightLevel+'|'+daylight,moved=r.previous.distanceToSquared(camera.position)>.004||1-Math.abs(r.quat.dot(camera.quaternion))>.000025;
- if(now-r.last<260||(!moved&&lightKey===r.lightKey&&now-r.last<1800))return;
- r.last=now;r.previous.copy(camera.position);r.quat.copy(camera.quaternion);r.lightKey=lightKey;r.uniforms.uLight.value=.13+.40*buildingLightLevel+.24*daylight;
- const mirror=r.mirror,normal=r.normal,height=.84;mirror.position.copy(camera.position);mirror.position.y=2*height-camera.position.y;
- camera.getWorldDirection(r.direction);r.direction.reflect(normal);r.up.set(0,1,0).applyQuaternion(camera.quaternion).reflect(normal);mirror.up.copy(r.up);mirror.lookAt(r.look.copy(mirror.position).add(r.direction));mirror.updateMatrixWorld(true);mirror.projectionMatrix.copy(camera.projectionMatrix);
- r.matrix.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(mirror.projectionMatrix).multiply(mirror.matrixWorldInverse);
- r.plane.setFromNormalAndCoplanarPoint(normal,new THREE.Vector3(-20,height,0)).applyMatrix4(mirror.matrixWorldInverse);
- r.clip.set(r.plane.normal.x,r.plane.normal.y,r.plane.normal.z,r.plane.constant);const p=mirror.projectionMatrix.elements,q=r.q;q.set((Math.sign(r.clip.x)+p[8])/p[0],(Math.sign(r.clip.y)+p[9])/p[5],-1.,(1.+p[10])/p[14]);const denom=r.clip.dot(q);if(Math.abs(denom)<.00001)return;
- r.clip.multiplyScalar(2/denom);p[2]=r.clip.x;p[6]=r.clip.y;p[10]=r.clip.z+1-.003;p[14]=r.clip.w;
- for(const [src,proxy] of r.sources){src.updateWorldMatrix(true,false);proxy.matrix.copy(src.matrixWorld);proxy.matrixWorldNeedsUpdate=true;proxy.visible=src.visible}
- for(const [src,proxy] of r.lights){proxy.intensity=src.intensity;proxy.visible=src.visible;proxy.color.copy(src.color);src.getWorldPosition(proxy.position);if(src.isHemisphereLight)proxy.groundColor.copy(src.groundColor);if(src.isSpotLight)src.target.getWorldPosition(proxy.target.position)}
- r.local.environment=scene.environment;
- const prior=renderer.getRenderTarget(),auto=renderer.shadowMap.autoUpdate,dirty=renderer.shadowMap.needsUpdate,xr=renderer.xr.enabled;
- try{renderer.xr.enabled=false;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=false;renderer.setRenderTarget(r.target);renderer.state.buffers.depth.setMask(true);renderer.clear();renderer.render(r.local,mirror);r.uniforms.uReady.value=1}
- finally{renderer.setRenderTarget(prior);renderer.xr.enabled=xr;renderer.shadowMap.autoUpdate=auto;renderer.shadowMap.needsUpdate=dirty}
-}
 function buildWilfDriftwood(){
  // Gallery II, the west side gallery; in the round on a compact cylindrical plinth.
  const x=-20,z=0,baseY=.84,radius=.455;
@@ -443,9 +392,9 @@ function buildWilfDriftwood(){
  }
  const body=cylinder(radius,radius,.785,.4225,baseMat);
  cylinder(.421,.421,.03,.015,recessMat);
- // Solid glass rim and room-local planar reflection on the upper surface only.
- const rim=material(0xa6b8b6,.19,.12,{envMapIntensity:.35});const mirrorMat=sculptureMirrorMaterial();
- sculptureGlassReflection.cap=cylinder(radius,radius-.015,.025,.8275,[rim,mirrorMat,rim]);
+ // Matte tinted glass: no environment reflection or extra render pass.
+ const matteCap=material(0xc9d2cf,.94,0,{envMapIntensity:0});
+ cylinder(radius,radius-.015,.025,.8275,matteCap);
  walls.push({mesh:body,cx:x,cz:z,radius,x0:x-radius,x1:x+radius,z0:z-radius,z1:z+radius});
  const backUniform={value:wood.map}; // preloaded timber is a temporary/failure fallback
  textureLoader.load('assets/images/gallery-materials/driftwood-color.jpg',t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;backUniform.value=t;renderer.shadowMap.needsUpdate=true});
@@ -2437,7 +2386,7 @@ function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){l
  if(guidedWalk)advanceGuidedWalk(dt);else if(artworkOrbit)advanceArtworkOrbit(dt);
  if(!guidedWalk&&!artworkOrbit&&!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
- updateLift(now,dt);updateUgDoors(dt);const p=camera.position;setRoom(liftTravel?'lift':stairProgress!==null?'stairs':level===-1?basementRoom(p.x,p.z):level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':isSaunaArea(p.x,p.z)?'sauna':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||liftTravel||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;if(transition){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly&&pondReflection?.refresh(camera)==='deferred')return;try{refreshSculptureReflection(now)}catch(e){if(sculptureGlassReflection){sculptureGlassReflection.local=null;sculptureGlassReflection.uniforms.uReady.value=0}console.warn('Sculpture reflection disabled:',e.message)}scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);renderer.render(scene,camera);if(!projectionOnly&&!ug.below)updateProjected();else if(ug.below)for(const a of projected)a.img.style.display='none'}
+ updateLift(now,dt);updateUgDoors(dt);const p=camera.position;setRoom(liftTravel?'lift':stairProgress!==null?'stairs':level===-1?basementRoom(p.x,p.z):level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':isSaunaArea(p.x,p.z)?'sauna':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||liftTravel||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;if(transition){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly&&pondReflection?.refresh(camera)==='deferred')return;scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);renderer.render(scene,camera);if(!projectionOnly&&!ug.below)updateProjected();else if(ug.below)for(const a of projected)a.img.style.display='none'}
 }
 // Loading progress is driven by actual preparation phases and tracked assets.
 let galleryLoadingManager=null,loadingPercent=0;
@@ -2472,7 +2421,6 @@ async function start(){
   await Promise.resolve();manager.itemEnd('gallery-scene-preparation');
   await assetsReady;galleryLoadingManager=null;
   galleryProgress(86,assetErrors?'Preparing the gallery with available images…':'Preparing lighting and reflections…');await paintLoading();
-  try{prepareSculptureReflection()}catch(e){if(sculptureGlassReflection)sculptureGlassReflection.local=null;console.warn('Sculpture reflection unavailable:',e.message)}
   resize();window.addEventListener('resize',resize);camera.position.set(0,1.68,0);setRoom('atrium');controls();
   // Build shader programs and upload visible assets before exposing the viewport.
   galleryProgress(92,'Preparing the first render…');await paintLoading();
