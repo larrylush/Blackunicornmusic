@@ -357,7 +357,7 @@ function furnitureBox(w,h,d,r,detail,mat,x,y,z,parent){
  const soft=!!mat.userData.weave,n=2*detail+(soft?2:1),geo=new THREE.BoxGeometry(1,1,1,n,n,n),p=geo.attributes.position,no=geo.attributes.normal,uv=geo.attributes.uv;
  const hw=w/2,hh=h/2,hd=d/2; r=Math.min(r,hw*.96,hh*.96,hd*.96);
  const remap=(v,half)=>{const i=Math.round((v+.5)*n);return i<=detail?-half+r*i/detail:soft&&i===detail+1?0:half-r*(n-i)/detail};
- const scale=mat.userData.weave?12:mat.userData.wood?.55:1,faceCount=(n+1)*(n+1);
+ const scale=mat.userData.weave?12:mat.userData.leather?5:mat.userData.wood?.55:1,faceCount=(n+1)*(n+1);
  for(let i=0;i<p.count;i++){
   const a=remap(p.getX(i),hw),b=remap(p.getY(i),hh),c=remap(p.getZ(i),hd);
   const u=THREE.MathUtils.clamp(a,-hw+r,hw-r),v=THREE.MathUtils.clamp(b,-hh+r,hh-r),q=THREE.MathUtils.clamp(c,-hd+r,hd-r);
@@ -411,6 +411,30 @@ function batchFurniture(parent){
   for(const mesh of list){const i=targets.indexOf(mesh);if(i>=0)targets.splice(i,1);parent.remove(mesh);mesh.geometry.dispose()}
  }
 }
+// A restrained leather-grain material and original gold-stamped bindings.
+function leatherGrain(){
+ const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d'),im=ctx.createImageData(256,256);let seed=6781;
+ for(let y=0;y<256;y++)for(let x=0;x<256;x++){
+  seed=seed*16807%2147483647;
+  const p=x*Math.PI/32,q=y*Math.PI/32,grain=Math.sin(p*7+Math.sin(q*5))*Math.cos(q*7+Math.sin(p*3));
+  const fine=Math.cos(p*11+q*9)*Math.cos(q*12-p*9),v=225+5*grain+3.4*fine+6*(seed/2147483647-.5),k=(y*256+x)*4;
+  im.data[k]=im.data[k+1]=im.data[k+2]=v;im.data[k+3]=255
+ }
+ ctx.putImageData(im,0,0);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t
+}
+function giltCover(book){
+ const c=document.createElement('canvas');c.width=768;c.height=1024;const ctx=c.getContext('2d');
+ ctx.strokeStyle='#cfb477';ctx.fillStyle='#e1ca8c';ctx.lineWidth=4;ctx.strokeRect(38,42,692,940);ctx.lineWidth=2;ctx.strokeRect(52,56,664,912);
+ for(const [x,y,sx,sy] of [[85,88,1,1],[683,88,-1,1],[85,936,1,-1],[683,936,-1,-1]]){
+  ctx.save();ctx.translate(x,y);ctx.scale(sx,sy);ctx.beginPath();ctx.moveTo(0,67);ctx.bezierCurveTo(0,15,12,0,67,0);ctx.moveTo(0,27);ctx.bezierCurveTo(17,44,33,23,27,0);ctx.stroke();ctx.restore()
+ }
+ ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='400 74px Georgia';
+ let lines=[],line='';for(const word of book.title.split(' ')){const candidate=line?line+' '+word:word;if(line&&ctx.measureText(candidate).width>590){lines.push(line);line=word}else line=candidate}if(line)lines.push(line);
+ const titleY=405-(lines.length-1)*42;lines.forEach((v,i)=>ctx.fillText(v,384,titleY+i*84,585));
+ ctx.font='32px Georgia';ctx.fillText(book.author.toUpperCase(),384,655,560);
+ ctx.beginPath();ctx.moveTo(260,737);ctx.lineTo(508,737);ctx.stroke();ctx.beginPath();ctx.arc(384,780,12,0,Math.PI*2);ctx.stroke();
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t
+}
 function furnitureContact(g,w,d){
  const sm=new THREE.Mesh(new THREE.PlaneGeometry(w,d),softShadow);sm.rotation.x=-Math.PI/2;sm.position.y=.008;g.add(sm)
 }
@@ -445,7 +469,7 @@ function buildLibrary(){
  for(const xx of [-w/2+.073,w/2-.073])cabinet(.145,2.11,d,.018,xx,1.12,0);
  for(const xx of [-w/6,w/6])cabinet(.08,1.89,d-.09,.012,xx,1.15,-.026);
  // The six readable titles are arranged with the front covers facing the viewer.
- const colors=[0x30443d,0x775641,0x534959,0x3c563f,0x8a6d4e,0x344653],bindings=colors.map(c=>material(c,.86)),accent=material(0xb6a481,.7,.15);
+ const colors=[0x284b3a,0x713b33,0x453544,0x31503a,0x775137,0x304452],grain=leatherGrain(),bindings=colors.map(c=>{const m=material(c,.58,0,{map:grain,bumpMap:grain,bumpScale:.0013,envMapIntensity:.30});m.userData.leather=true;return m}),accent=material(0xb79b5d,.43,.48);
  for(let i=0;i<libraryBooks.length;i++){
   const book=libraryBooks[i],xx=(i-2.5)*.80,bookH=.68+(i%3)*.035,bw=.49,base=1.164,thick=.105;
   const cover=bindings[i],pg=furnitureBox(bw-.03,bookH-.045,thick-.025,.009,1,pageMat,xx,base+bookH/2,.095,g);
@@ -453,9 +477,9 @@ function buildLibrary(){
   const back=furnitureBox(bw,bookH,.018,.007,1,cover,xx,base+bookH/2,.039,g);
   const spine=furnitureBox(.045,bookH,thick+.035,.016,2,cover,xx-bw/2+.012,base+bookH/2,.095,g);
   for(const item of [pg,volume,back,spine]){item.userData.book=book;targets.push(item)}
-  const titleMat=new THREE.MeshBasicMaterial({map:textTexture([book.title,book.author],1024,512,{dark:true}),transparent:true,depthWrite:false});
-  const label=makePlane(bw-.055,.35,titleMat,xx,base+bookH*.60,.166,0,g);label.userData.book=book;targets.push(label);
-  for(const oy of [.07,bookH-.075])box(bw*.68,.008,.003,xx,base+oy,.167,accent,{parent:g,shadow:false});
+  const titleMat=new THREE.MeshBasicMaterial({map:giltCover(book),transparent:true,depthWrite:false});
+  const label=makePlane(bw-.025,bookH-.025,titleMat,xx,base+bookH*.50,.166,0,g);label.userData.book=book;targets.push(label);
+  for(const oy of [.10,.23,bookH-.11]){const band=box(.049,.019,thick+.035,xx-bw/2+.011,base+oy,.095,cover,{parent:g,shadow:false});band.userData.book=book;targets.push(band)}
  }
  // Three small groups of unlabelled decorative volumes beneath the readable books.
  // Vary the thickness, height and muted jewel tones; use small book-shaped solids.
@@ -463,9 +487,15 @@ function buildLibrary(){
   let cx=(bay-1)*w/3-.54;
   for(let j=0;j<6;j++){
    const bw=.105+.062*((j*7+bay*3)%5)/4,bh=.51+.26*((j*3+bay)%7)/6,dep=.36+.045*(j%3),color=bindings[(j+bay*2)%colors.length];
-   cx+=bw/2;const spine=furnitureBox(bw,bh,dep,.012,1,color,cx,.242+bh*.5,.035,g);
-   // Fine horizontal spine bands: no invented titles.
-   for(const pos of [.09,bh-.095])box(bw*.82,.012,.004,cx,.242+pos,.035+dep*.5+.002,bookTrim,{parent:g,shadow:false});
+   cx+=bw/2;
+   // Real page blocks and paired leather boards with rounded, ribbed spines.
+   box(bw-.023,bh-.035,dep-.045,cx,.242+bh*.5,.014,pageMat,{parent:g});
+   for(const side of [-1,1])box(.014,bh,dep,cx+side*(bw/2-.007),.242+bh*.5,.035,color,{parent:g});
+   furnitureBox(bw,bh,.068,.015,1,color,cx,.242+bh*.5,.035+dep*.5-.026,g);
+   for(const pos of [.09,bh*.32,bh*.67,bh-.085]){
+    box(bw*.96,.018,.012,cx,.242+pos,.035+dep*.5+.009,color,{parent:g,shadow:false});
+    box(bw*.76,.006,.003,cx,.242+pos+.023,.035+dep*.5+.011,accent,{parent:g,shadow:false});
+   }
    cx+=bw/2+.017;
   }
  }
@@ -628,31 +658,56 @@ function updateLiftUI(){const b=$('lift-panel');if(!b||!camera)return;const insi
 function buildDome(){
  const {z,r,base}=DOME, outer=concreteClone(archStone);outer.side=THREE.DoubleSide;
  // A dark passage provides a light lock between the atrium and the dome.
- floorPlane(5.6,4.6,0,.005,10.75,darkFloor);
- for(const x of [-2.7,2.7])box(.25,4.2,4.25,x,2.1,10.85,darkWall,{collide:true});
- box(5.6,.24,4.4,0,4.2,10.85,darkWall);archPortal(0,9,0,5.2,true);
+ floorPlane(5.6,2.85,0,.005,10.1,darkFloor);
+ for(const x of [-2.7,2.7])box(.25,3.8,2.63,x,1.9,10.205,darkWall,{collide:true});
+ box(5.6,.20,2.3,0,3.83,10.04,darkWall);archPortal(0,9,0,5.2,true);
  const disc=new THREE.Mesh(new THREE.CircleGeometry(r,128),darkFloor);disc.rotation.x=-Math.PI/2;disc.position.set(0,.01,z);disc.receiveShadow=true;scene.add(disc);
- // The opaque outside and the optical inside are separate shells.
- const hemisphere=new THREE.SphereGeometry(r+.15,80,40,0,Math.PI*2,0,Math.PI/2);
- const domeShell=new THREE.Mesh(hemisphere,outer);domeShell.position.set(0,base,z);domeShell.castShadow=true;domeShell.receiveShadow=true;scene.add(domeShell);
- const skirtMat=concreteClone(darkWall);skirtMat.side=THREE.DoubleSide;
- // Door opening is at the north-facing side of the circular skirt.
- const gap=Math.asin(2.6/r);
- const skirt=new THREE.Mesh(new THREE.CylinderGeometry(r,r,base,128,1,true,gap,Math.PI*2-2*gap),skirtMat);skirt.rotation.y=Math.PI;skirt.position.set(0,base/2,z);scene.add(skirt);
- const outerSkirt=new THREE.Mesh(new THREE.CylinderGeometry(r+.14,r+.14,base,128,1,true,gap,Math.PI*2-2*gap),outer);outerSkirt.rotation.y=Math.PI;outerSkirt.position.set(0,base/2,z);scene.add(outerSkirt);
- const screenGeo=new THREE.SphereGeometry(r-.04,80,40,0,Math.PI*2,0,Math.PI/2);
- // Equidistant 180° fisheye projection: zenith is the centre of the square master,
- // horizon the edge of its inscribed circle. No stretching of the master.
- const uniforms={uFilm:{value:null},uReady:{value:0},uClock:{value:0},uRotation:{value:0}};
+ // The optical and outer shells share the same doorway cut-out. The original
+ // entrance is recessed behind the dome wall, with no freestanding frame.
+ const radius=r-.055,entryHeight=3.63;
+ function domeSurface(rad,fullWall){
+  const gap=Math.asin(2.6/rad),doorStart=Math.PI*1.5-gap,doorEnd=Math.PI*1.5+gap;
+  const azimuths=Array.from({length:81},(_,i)=>i*Math.PI*2/80);
+  azimuths.push(doorStart,doorEnd);azimuths.sort((a,b)=>a-b);
+  const angles=azimuths.filter((a,i)=>i===0||Math.abs(a-azimuths[i-1])>1e-8),stride=angles.length;
+  const cutoff=Math.acos((entryHeight-base)/rad),polar=Array.from({length:41},(_,i)=>i*Math.PI/80);
+  polar.push(cutoff);polar.sort((a,b)=>a-b);
+  const p=[],uv=[],indices=[];
+  for(const t of polar){
+   const rr=rad*Math.sin(t),yy=rad*Math.cos(t);
+   for(const a of angles){p.push(rr*Math.cos(a),yy,rr*Math.sin(a));uv.push(a*rad*.55,yy*.55)}
+  }
+  if(fullWall)for(const a of angles){p.push(rad*Math.cos(a),-base,rad*Math.sin(a));uv.push(a*rad*.55,-base*.55)}
+  const last=polar.length+(fullWall?1:0)-1;
+  for(let j=0;j<last;j++)for(let i=0;i<stride-1;i++){
+   const midpoint=(angles[i]+angles[i+1])/2;
+   if(polar[j]>=cutoff-1e-8&&midpoint>doorStart&&midpoint<doorEnd)continue;
+   const k=j*stride+i;
+   if(j!==0)indices.push(k,k+1,k+stride);
+   indices.push(k+1,k+stride+1,k+stride)
+  }
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(p,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(indices);geo.computeVertexNormals();geo.computeBoundingSphere();return geo
+ }
+ const domeShell=new THREE.Mesh(domeSurface(r+.15,true),outer);domeShell.position.set(0,base,z);domeShell.castShadow=true;domeShell.receiveShadow=true;scene.add(domeShell);
+ const screenGeo=domeSurface(radius,true);
+ // The original circular 180-degree master is remapped continuously over the
+ // slightly larger angular field. Its outer edge now reaches the floor, without
+ // repeating pixels, cropping the image, or mirroring it on the lower walls.
+ const uniforms={uFilm:{value:null},uReady:{value:0},uClock:{value:0},uRotation:{value:0},uMaxTheta:{value:Math.atan2(radius,-base)}};
  domeMaterial=new THREE.ShaderMaterial({side:THREE.BackSide,uniforms,toneMapped:false,
   vertexShader:'varying vec3 vDome;void main(){vDome=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:`varying vec3 vDome;uniform sampler2D uFilm;uniform float uReady;uniform float uClock;uniform float uRotation;
-  void main(){vec3 n=normalize(vDome);float t=acos(clamp(n.y,0.,1.));float a=atan(n.z,n.x)+uRotation;vec2 uv=vec2(.5)+t/3.14159265359*vec2(cos(a),sin(a));
+  fragmentShader:`varying vec3 vDome;uniform sampler2D uFilm;uniform float uReady;uniform float uClock;uniform float uRotation;uniform float uMaxTheta;
+  void main(){vec3 n=normalize(vDome);float t=acos(clamp(n.y,-1.,1.));float a=atan(n.z,n.x)+uRotation;vec2 uv=vec2(.5)+(.5*clamp(t/uMaxTheta,0.,1.))*vec2(cos(a),sin(a));
   vec3 c=vec3(.012,.017,.025);if(uReady>.5){c=texture2D(uFilm,uv).rgb;}else{float fade=pow(max(0.,n.y),5.);c+=vec3(.022,.035,.055)*fade;}gl_FragColor=vec4(c,1.);}`});
- const screen=new THREE.Mesh(screenGeo,domeMaterial);screen.position.set(0,base,z);scene.add(screen);
- // Discreet edge marker and floor lighting, no screens or seats.
- const edge=ringCurve(r-.22,r-.22,.035,0).map(p=>{p.z+=z;return p});tube(edge,.018,amber);
- for(const x of [-2.25,2.25]){box(.055,.028,3.3,x,.026,10.75,amber,{shadow:false})}
+ const screen=new THREE.Mesh(screenGeo,domeMaterial);screen.position.set(0,base,z);screen.name='floor-to-zenith projection';scene.add(screen);
+ // Discreet floor wayfinding: no portal frame or large signage in the dome.
+ const doorwayGap=Math.asin(2.75/(r-.22)),edge=ringArc(r-.22,r-.22,.035,0,Math.PI*1.5+doorwayGap,Math.PI*3.5-doorwayGap).map(p=>{p.z+=z;return p});tube(edge,.012,amber);
+ const exitMarker=document.createElement('canvas');exitMarker.width=512;exitMarker.height=512;const ec=exitMarker.getContext('2d');
+ ec.fillStyle='#e7d8af';ec.strokeStyle='#e7d8af';ec.lineWidth=18;ec.lineCap='round';ec.lineJoin='round';
+ ec.beginPath();ec.moveTo(256,210);ec.lineTo(256,77);ec.moveTo(202,132);ec.lineTo(256,77);ec.lineTo(310,132);ec.stroke();
+ ec.font='600 74px Arial';ec.textAlign='center';ec.fillText('EXIT',256,335);
+ const exitTex=new THREE.CanvasTexture(exitMarker);exitTex.colorSpace=THREE.SRGBColorSpace;
+ const marker=new THREE.Mesh(new THREE.PlaneGeometry(2.05,2.05),new THREE.MeshBasicMaterial({map:exitTex,transparent:true,opacity:.94,depthWrite:false,toneMapped:false}));marker.rotation.x=-Math.PI/2;marker.position.set(0,.026,z-r+2.35);scene.add(marker);
  
  const plaque=makePlane(4.0,1.1,new THREE.MeshBasicMaterial({map:textTexture(['The Light Machine','FULLDOME EXHIBITION'],1024,256,{dark:true}),transparent:true,depthWrite:false}),0,2.2,z+r-.18,Math.PI);plaque.userData.film=films[0];targets.push(plaque);
  // Optional first-party square video source. The original catalogue remains untouched.
@@ -674,9 +729,9 @@ function playDome(){
 function updateDomeUI(){
  const dock=$('dome-hud'),b=$('dome-play'),status=$('dome-status');
  if(!dock||!domeVideo)return;dock.hidden=!domeInside;
- if(!domeSource){status.textContent='The Light Machine';b.textContent='Watch film';b.hidden=false}else if(domeLoadError){status.textContent=domeLoadError;b.textContent='Watch film';b.hidden=false}
- else if(domeReady){status.textContent='The Light Machine';b.textContent=domeVideo.ended?'Replay film':domeVideo.paused?'Start projection':'Pause projection';b.hidden=false}
- else{status.textContent='Preparing The Light Machine…';b.textContent='Start projection';b.hidden=false}
+ if(!domeSource){status.textContent='The Light Machine';b.textContent='Watch';b.title='Watch film';b.hidden=false}else if(domeLoadError){status.textContent=domeLoadError;b.textContent='Watch';b.title='Watch film';b.hidden=false}
+ else if(domeReady){status.textContent='The Light Machine';b.textContent=domeVideo.ended?'Replay':domeVideo.paused?'Play':'Pause';b.title=domeVideo.ended?'Replay film':domeVideo.paused?'Start projection':'Pause projection';b.hidden=false}
+ else{status.textContent='Preparing film…';b.textContent='Play';b.title='Start projection';b.hidden=false}
 }
 function updateDome(dt,now){
  if(!domeVideo)return;const inside=!level&&!liftTravel&&stairProgress===null&&isDome(camera.position.x,camera.position.z);
