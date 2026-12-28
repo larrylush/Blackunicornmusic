@@ -686,14 +686,26 @@ function buildLift(){
  const base=box(2.65,.17,2.55,0,-.055,0,plinth,{parent:liftCabin});box(2.65,.14,2.55,0,2.96,0,metal,{parent:liftCabin});
  box(2.66,2.84,.12,0,1.42,-1.2,wall,{parent:liftCabin});
  for(const x of [-1.25,1.25])box(.12,2.85,2.52,x,1.42,0,wall,{parent:liftCabin});
- const doorMat=material(0x92908a,.34,.65);
- // The landing doors stay shut unless the car is actually at that floor.
+ // Glazed lift leaves, built from shared low-poly meshes. A single pane
+ // and a slim continuous aluminium surround avoid a costly transmission pass.
+ const doorGlass=glass.clone();doorGlass.color.set(0xc8d7d9);doorGlass.opacity=.22;doorGlass.roughness=.12;doorGlass.metalness=.08;doorGlass.envMapIntensity=.6;doorGlass.depthWrite=false;doorGlass.forceSinglePass=true;
+ const doorFrame=material(0x626963,.35,.64),w=1.28,h=2.82,rim=.055;
+ const shape=new THREE.Shape();shape.moveTo(-w/2,-h/2);shape.lineTo(w/2,-h/2);shape.lineTo(w/2,h/2);shape.lineTo(-w/2,h/2);shape.closePath();
+ const hole=new THREE.Path();hole.moveTo(-w/2+rim,-h/2+rim);hole.lineTo(-w/2+rim,h/2-rim);hole.lineTo(w/2-rim,h/2-rim);hole.lineTo(w/2-rim,-h/2+rim);hole.closePath();shape.holes.push(hole);
+ const borderGeometry=new THREE.ExtrudeGeometry(shape,{depth:.052,bevelEnabled:false,steps:1,curveSegments:1});borderGeometry.translate(0,0,-.026);
+ const paneGeometry=new THREE.PlaneGeometry(w-2*rim,h-2*rim);
+ function glazedLeaf(parent,x,y,z,rot=0){
+  const leaf=new THREE.Group();leaf.name='glazed-lift-door';leaf.position.set(x,y,z);parent.add(leaf);
+  const glazing=new THREE.Group();glazing.rotation.y=rot;leaf.add(glazing);
+  const frame=new THREE.Mesh(borderGeometry,doorFrame);frame.receiveShadow=true;glazing.add(frame);
+  const pane=new THREE.Mesh(paneGeometry,doorGlass);pane.castShadow=false;pane.receiveShadow=false;glazing.add(pane);return leaf;
+ }
+ // Only the occupied landing may open; the transparent doors stay closed
+ // across unused landings.
  for(let f=0;f<3;f++){const doors=[];for(const sign of [-1,1]){
-  const panel=box(.08,2.82,1.28,7.27,f*LEVEL+1.42,LIFT.z+sign*.64,doorMat,{shadow:false});
-  doors.push(panel)
+  doors.push(glazedLeaf(scene,7.27,f*LEVEL+1.42,LIFT.z+sign*.64,Math.PI/2))
  }liftLandingDoors.push(doors)}
-
- for(const x of [-.64,.64]){const door=box(1.28,2.82,.095,x,1.42,1.26,doorMat,{parent:liftCabin,shadow:false});liftDoors.push(door)}
+ for(const x of [-.64,.64])liftDoors.push(glazedLeaf(liftCabin,x,1.42,1.26));
  const light=new THREE.PointLight(0xffedc4,18,5,2);light.position.set(0,2.65,0);liftCabin.add(light);
 }
 function updateLiftDoors(open){
