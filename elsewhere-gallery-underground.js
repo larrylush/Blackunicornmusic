@@ -488,7 +488,7 @@ function photoSurface(mesh,url,w,h,kind){
  mat.map=t;mat.color.set(0xffffff);mat.needsUpdate=true
  },undefined,()=>{
   // Cross-origin artwork may be displayed by the browser even when WebGL disallows sampling. Project an ordinary image precisely onto its 3D display.
-  const img=el('img','projected-image');img.src=src;img.alt='';img.draggable=false;img.style.objectFit=kind==='product'?'contain':'cover';$('view').append(img);projected.push({mesh,img,w,h,kind});
+  const img=el('img','projected-image');loadProjectedAsset(img,src);img.alt='';img.draggable=false;img.style.objectFit=kind==='product'?'contain':'cover';$('view').append(img);projected.push({mesh,img,w,h,kind});
  })
 }
 function updateProjected(){
@@ -570,7 +570,7 @@ function wrappedShelfProduct(parent,p,x,y,depth){
   // Remote sellers sometimes prohibit WebGL sampling. Keep the opaque
   // dark box and project the image edge-to-edge on its front, never a white mat.
   const face=makePlane(size,size,front,x,y+size/2,.12+depth/2+.002,0,parent);face.userData.product=p;targets.push(face);
-  const img=el('img','projected-image');img.src=src;img.alt='';img.draggable=false;img.style.objectFit='cover';$('view').append(img);projected.push({mesh:face,img,w:size,h:size,kind:'product'});
+  const img=el('img','projected-image');loadProjectedAsset(img,src);img.alt='';img.draggable=false;img.style.objectFit='cover';$('view').append(img);projected.push({mesh:face,img,w:size,h:size,kind:'product'});
  });
 }
 function productShelf(x,z,rot,title,items){
@@ -814,7 +814,7 @@ function buildSunleaf(){
  const logoMat=new THREE.MeshBasicMaterial({map:saunaLogo(),transparent:true,depthWrite:false,toneMapped:false});
  makePlane(2.48,2.48,logoMat,-2.15,1.65,5.197,0,root);
  const lanternGlow=new THREE.MeshBasicMaterial({color:0xffb86f,toneMapped:false});
- function light(color,power,distance,x,y,z,kind){const l=new THREE.PointLight(color,0,distance,2);l.position.set(x,y,z);l.userData.saunaLight=true;l.visible=false;root.add(l);saunaLights.push({light:l,power,kind});return l}
+ function light(color,power,distance,x,y,z,kind){const l=new THREE.PointLight(color,0,distance,2);l.position.set(a.x+x,y,a.z+z);l.userData.saunaLight=true;l.visible=false;scene.add(l);saunaLights.push({light:l,power,kind});return l}
  for(const side of [-1,1]){add(.16,.27,.12,side*1.05,2.35,5.20,black);add(.11,.12,.025,side*1.05,2.29,5.27,lanternGlow,root,false);light(0xffb36e,24,5.5,side*1.75,1.05,5.65,'exterior')}
  // Open courtyard furniture, usable by visitors. Every seat has a clear stand point.
  function benchSeat(x,z,w,d,top,faceX,faceZ,inside){
@@ -933,12 +933,13 @@ function updateSunleaf(dt){
  if(!saunaBounds){saunaBounds=new THREE.Box3(new THREE.Vector3(a.x-4.9,0,a.z-5.0),new THREE.Vector3(a.x+4.9,4.0,a.z+7.3));saunaFrustum=new THREE.Frustum();saunaProjection=new THREE.Matrix4()}
  camera.updateMatrixWorld(true);saunaFrustum.setFromProjectionMatrix(saunaProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
  const visible=level>=0&&!liftTravel&&(near||saunaFrustum.intersectsBox(saunaBounds));
- if(visible!==saunaRoot.visible){saunaRoot.visible=visible;if(visible&&near)renderer.shadowMap.needsUpdate=true}
+ if(visible!==saunaRoot.visible){saunaRoot.visible=visible;if(visible)renderer.shadowMap.needsUpdate=true}
  const nearDoor=ground&&Math.hypot(p.x-a.x-a.doorX,p.z-a.z)<1.9;
  saunaDoorOpen+=((nearDoor?1:0)-saunaDoorOpen)*Math.min(1,dt*4.5);saunaDoor.rotation.y=-Math.PI*.52*saunaDoorOpen;
  const mood={blue:0x66cfff,green:0x63e8a4,amber:0xffb473,off:0x000000}[saunaMood]??0x66cfff;
  for(const m of saunaLeds)m.color.set(mood).multiplyScalar(.20+.80*buildingLightLevel);if(saunaCeilingLed)saunaCeilingLed.color.set(saunaMood==='off'?0x000000:0xfce6cb).multiplyScalar(.20+.80*buildingLightLevel);
- for(const l of saunaLights){const outside=l.kind==='exterior';l.light.visible=visible&&near&&(outside?nightAmount>.015:area||inside);l.light.intensity=l.power*buildingLightLevel*(outside?nightAmount:saunaMood==='off'?0:1);if(l.kind==='mood')l.light.color.set(mood)}
+ // Sauna illumination is determined by the selected mood, dimmer and time of day, never by visitor distance.
+ for(const l of saunaLights){const outside=l.kind==='exterior';const power=l.power*buildingLightLevel*(outside?nightAmount:saunaMood==='off'?0:1);l.light.intensity=power;l.light.visible=level>=0&&!liftTravel&&power>.001&&(outside?nightAmount>.015:saunaMood!=='off');if(l.kind==='mood')l.light.color.set(mood)}
  const control=$('sauna-controls');if(control)control.hidden=!inside;
 }
 
@@ -2438,13 +2439,49 @@ function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){l
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
  updateLift(now,dt);updateUgDoors(dt);const p=camera.position;setRoom(liftTravel?'lift':stairProgress!==null?'stairs':level===-1?basementRoom(p.x,p.z):level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':isSaunaArea(p.x,p.z)?'sauna':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||liftTravel||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;if(transition){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly&&pondReflection?.refresh(camera)==='deferred')return;try{refreshSculptureReflection(now)}catch(e){if(sculptureGlassReflection){sculptureGlassReflection.local=null;sculptureGlassReflection.uniforms.uReady.value=0}console.warn('Sculpture reflection disabled:',e.message)}scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);renderer.render(scene,camera);if(!projectionOnly&&!ug.below)updateProjected();else if(ug.below)for(const a of projected)a.img.style.display='none'}
 }
+// Loading progress is driven by actual preparation phases and tracked assets.
+let galleryLoadingManager=null,loadingPercent=0;
+function galleryProgress(value,label){
+ loadingPercent=Math.max(loadingPercent,Math.min(100,Math.round(value)));
+ const meter=$('load-progress'),number=$('load-percent'),status=$('load-status');
+ if(meter)meter.value=loadingPercent;if(number)number.textContent=loadingPercent+'%';if(status&&label)status.textContent=label;
+}
+function loadProjectedAsset(img,src){
+ const manager=!started?galleryLoadingManager:null;
+ if(manager){manager.itemStart(src);let done=false;const finish=()=>{if(!done){done=true;manager.itemEnd(src)}};img.addEventListener('load',finish,{once:true});img.addEventListener('error',finish,{once:true})}
+ img.src=src;
+}
+const paintLoading=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 async function start(){
  try{
+  galleryProgress(5,'Starting the gallery…');
   try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js')}catch{THREE=await import('https://unpkg.com/three@0.160.1/build/three.module.js')}
-  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
-  scene=new THREE.Scene();scene.background=new THREE.Color(0xc9dce7);scene.fog=new THREE.Fog(0x65746a,38,112);camera=new THREE.PerspectiveCamera(Number($('fov-slider').value)||60,innerWidth/innerHeight,.10,310);textureLoader=new THREE.TextureLoader();$('view').append(renderer.domElement);build();architecturalEnvironment();try{prepareSculptureReflection()}catch(e){if(sculptureGlassReflection)sculptureGlassReflection.local=null;console.warn('Sculpture reflection unavailable:',e.message)}resize();window.addEventListener('resize',resize);camera.position.set(0,1.68,0);setRoom('atrium');controls();warmPondReflection();started=true;$('loading').hidden=true;requestAnimationFrame(frame);
-  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};$('load-status').textContent='3D graphics are unavailable on this device.';$('loading').hidden=false});
- }catch(e){console.warn('Elsewhere gallery:',e);$('load-status').textContent='3D graphics could not start. You can still browse the exhibition and shop.'}
+  galleryProgress(12,'Loading the shop catalogue…');await getProducts();
+  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
+  const manager=new THREE.LoadingManager();galleryLoadingManager=manager;let assetErrors=0,resolveAssets;const assetsReady=new Promise(r=>resolveAssets=r);
+  manager.onProgress=(_url,loaded,total)=>galleryProgress(32+52*loaded/Math.max(1,total),'Loading artwork and materials…');
+  manager.onError=()=>assetErrors++;manager.onLoad=()=>resolveAssets();
+  // A sentinel keeps the manager open until the build and asynchronous
+  // catalogue callbacks have registered all their image requests.
+  manager.itemStart('gallery-scene-preparation');
+  scene=new THREE.Scene();scene.background=new THREE.Color(0xc9dce7);scene.fog=new THREE.Fog(0x65746a,38,112);camera=new THREE.PerspectiveCamera(Number($('fov-slider').value)||60,innerWidth/innerHeight,.10,310);textureLoader=new THREE.TextureLoader(manager);$('view').append(renderer.domElement);
+  galleryProgress(26,'Building the exhibition spaces…');await paintLoading();build();architecturalEnvironment();
+  // Prepare the underground geometry now, but keep it out of the main
+  // scene until the lift or escape route requires it.
+  ensureUnderground();scene.remove(undergroundRoot);ugBuildPrimed=true;
+  await Promise.resolve();manager.itemEnd('gallery-scene-preparation');
+  await assetsReady;galleryLoadingManager=null;
+  galleryProgress(86,assetErrors?'Preparing the gallery with available images…':'Preparing lighting and reflections…');await paintLoading();
+  try{prepareSculptureReflection()}catch(e){if(sculptureGlassReflection)sculptureGlassReflection.local=null;console.warn('Sculpture reflection unavailable:',e.message)}
+  resize();window.addEventListener('resize',resize);camera.position.set(0,1.68,0);setRoom('atrium');controls();
+  // Build shader programs and upload visible assets before exposing the viewport.
+  galleryProgress(92,'Preparing the first render…');await paintLoading();
+  if(typeof renderer.compileAsync==='function')await renderer.compileAsync(scene,camera);else renderer.compile(scene,camera);
+  warmPondReflection();renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);
+  galleryProgress(100,'Gallery ready');await paintLoading();
+  started=true;$('loading').hidden=true;requestAnimationFrame(frame);
+  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};$('load-status').textContent='3D graphics are unavailable on this device.';$('gallery-load-meter').hidden=true;$('loading').hidden=false});
+ }catch(e){console.warn('Elsewhere gallery:',e);$('load-status').textContent='3D graphics could not start. You can still browse the exhibition and shop.';$('gallery-load-meter').hidden=true}
 }
 start();
 
