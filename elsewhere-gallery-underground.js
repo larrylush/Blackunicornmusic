@@ -1,4 +1,6 @@
 const $=id=>document.getElementById(id);
+const mobileVisitor=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
+const visitKey='elsewhere-gallery-visit-v1';
 let lowRes=matchMedia('(pointer:coarse)').matches;
 try{const saved=localStorage.getItem('elsewhere-low-res');if(saved!==null)lowRes=saved==='1'}catch{}
 function syncLowRes(){const b=$('low-res');if(b){b.textContent='Mobile / Low Res: '+(lowRes?'On':'Off');b.setAttribute('aria-pressed',String(lowRes))}}
@@ -1444,7 +1446,7 @@ function liftCall(target,destination=null,guided=false){
 }
 function updateLift(now,dt){
  if(!liftCabin)return;
- if(liftTravel){const t=liftTravel.guided?(liftTravel.elapsed+=dt):(now-liftTravel.start)/1000,travel=4.2*Math.abs(liftTravel.to-liftTravel.from);if(t>travel+.65&&!liftTravel.opened){liftTravel.opened=true;playDoorSound()}
+ if(liftTravel){const t=(liftTravel.elapsed+=dt),travel=4.2*Math.abs(liftTravel.to-liftTravel.from);if(t>travel+.65&&!liftTravel.opened){liftTravel.opened=true;playDoorSound()}
   liftDoorTime=t<.65?1-t/.65:t>travel+.65?Math.min(1,(t-travel-.65)/.65):0;
   let u=THREE.MathUtils.clamp((t-.65)/travel,0,1);u=u*u*(3-2*u);
   const height=LEVEL*THREE.MathUtils.lerp(liftTravel.from,liftTravel.to,u);
@@ -2390,6 +2392,49 @@ function updateCameraFov(dt){
 }
 function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;renderer.setPixelRatio(lowRes?Math.min(window.devicePixelRatio||1,.75,Math.sqrt(620000/(w*h))):Math.min(window.devicePixelRatio||1,1.15,Math.sqrt(2100000/(w*h))));renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
 let last=0,renderBusyUntil=0,lastRenderMask=null,lastRenderZone=null;
+// Store a lightweight checkpoint, not textures or GPU state. Keeping the page
+// resident preserves the live scene; an OS-evicted tab can reconstruct its view.
+let savedVisit=null,lastVisitWrite=0,lastVisitJSON='';
+if(mobileVisitor)try{savedVisit=JSON.parse(localStorage.getItem(visitKey)||'null')}catch{}
+function saveGalleryVisit(force=false){
+ if(!mobileVisitor||!started||!camera)return;
+ const now=performance.now();if(!force&&now-lastVisitWrite<1000)return;lastVisitWrite=now;
+ const p=camera.position;
+ const data={floor:level,x:p.x,y:p.y,z:p.z,yaw,pitch,fov:camera.fov,room,seat:!!seated,escape:escapeActive,
+  lift:liftTravel?{from:liftTravel.from,to:liftTravel.to,elapsed:liftTravel.elapsed}:null};
+ const json=JSON.stringify(data);if(json===lastVisitJSON)return;
+ try{localStorage.setItem(visitKey,json);lastVisitJSON=json}catch{}
+}
+window.addEventListener('pagehide',()=>saveGalleryVisit(true));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveGalleryVisit(true)});
+function currentGalleryRoom(){
+ const p=camera.position;
+ return liftTravel?'lift':stairProgress!==null?'stairs':level===-1?basementRoom(p.x,p.z):level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':isSaunaArea(p.x,p.z)?'sauna':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium';
+}
+function restoreGalleryVisit(){
+ const v=savedVisit;if(!v||![-1,0,1,2].includes(v.floor)||![v.x,v.y,v.z,v.yaw,v.pitch,v.fov].every(Number.isFinite)||Math.abs(v.x)>60||Math.abs(v.z)>65)return false;
+ level=v.floor;escapeActive=!!v.escape&&level===-1;seated=null;
+ if(v.seat){const pool=level===0?saunaSeats:level===2?librarySeats:[];seated=pool.find(s=>Math.hypot(s.x-v.x,s.z-v.z)<.06)||null}
+ if(v.lift&&[-1,0,1,2].includes(v.lift.from)&&[-1,0,1,2].includes(v.lift.to)&&v.lift.from!==v.lift.to&&Number.isFinite(v.lift.elapsed)){
+  const from=v.lift.from,to=v.lift.to,travel=4.2*Math.abs(to-from),elapsed=THREE.MathUtils.clamp(v.lift.elapsed,0,travel+1.29);
+  level=from;escapeActive=false;seated=null;liftTravel={from,to,elapsed,start:performance.now(),guided:false,destination:null,opened:elapsed>travel+.65};
+  const u=THREE.MathUtils.clamp((elapsed-.65)/travel,0,1),height=LEVEL*THREE.MathUtils.lerp(from,to,u*u*(3-2*u));camera.position.set(LIFT.x,height+1.68,LIFT.z);
+ }else{
+  const valid=!!seated||walkable(v.x,v.z,true)||(escapeGroundZone(v.x,v.z)&&v.room==='escape');
+  if(!valid){const d=guideDestination(v.room);if(!d||d.floor!==level){level=0;escapeActive=false;return false}camera.position.set(d.point[0],level*LEVEL+1.68,d.point[1]);yaw=d.point[2];pitch=0}
+  else {const y=seated?(seated.sauna?seated.y:LEVEL*2+1.13):level*LEVEL+1.68+(level===0?terrainHeight(v.x,v.z):0);camera.position.set(v.x,y,v.z);yaw=v.yaw;pitch=THREE.MathUtils.clamp(v.pitch,-1.45,1.45);if(level===-1&&!seated)updateEscapeElevation(v.x,v.z)}
+ }
+ if(liftTravel){yaw=v.yaw;pitch=THREE.MathUtils.clamp(v.pitch,-1.45,1.45)}
+ camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
+ fovDomeZone=level===0&&!liftTravel&&isDome(camera.position.x,camera.position.z);setCameraFov(v.fov);
+ return true;
+}
+function prepareGalleryView(now){
+ setRoom(currentGalleryRoom());updateLift(now,0);updateUgDoors(1);updateSlidingDoors(1);updateSunleaf(1);updateSeatUI();syncReadingLamp();updateLightVisibility();
+ const ug=updateUnderground(),p=camera.position;camera.layers.set(ug.below?3:0);
+ if(ug.needed&&(ug.nearExit||liftTravel||escapeActive)){camera.layers.enable(3);if(escapeActive&&p.y>-1.8)camera.layers.enable(0)}
+ scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);camera.updateMatrixWorld(true);
+}
 // Non-modal, composited indicator. Announce real long frames and give the browser a paint before known heavy transitions.
 function markRenderBusy(ms=300){if(!started||document.hidden)return;renderBusyUntil=Math.max(renderBusyUntil,performance.now()+ms);const el=$('render-busy');if(el&&el.hidden)el.hidden=false;}
 function updateRenderBusy(now){const el=$('render-busy');if(el&&!el.hidden&&now>=renderBusyUntil)el.hidden=true;}
@@ -2398,11 +2443,11 @@ function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){l
  if(guidedWalk)advanceGuidedWalk(dt);else if(artworkOrbit)advanceArtworkOrbit(dt);
  if(!guidedWalk&&!artworkOrbit&&!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
- updateLift(now,dt);updateUgDoors(dt);const p=camera.position;setRoom(liftTravel?'lift':stairProgress!==null?'stairs':level===-1?basementRoom(p.x,p.z):level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':isSaunaArea(p.x,p.z)?'sauna':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||liftTravel||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;if(transition){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly&&pondReflection?.refresh(camera)==='deferred')return;scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);renderer.render(scene,camera);if(!projectionOnly&&!ug.below)updateProjected();else if(ug.below)for(const a of projected)a.img.style.display='none'}
+ updateLift(now,dt);updateUgDoors(dt);const p=camera.position;setRoom(currentGalleryRoom());updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();saveGalleryVisit();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||liftTravel||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;if(transition){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly&&pondReflection?.refresh(camera)==='deferred')return;scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);renderer.render(scene,camera);if(!projectionOnly&&!ug.below)updateProjected();else if(ug.below)for(const a of projected)a.img.style.display='none'}
 }
 // Loading progress is driven by actual preparation phases and tracked assets.
 let galleryLoadingManager=null,loadingPercent=0,returningGallery=false;
-try{returningGallery=sessionStorage.getItem('elsewhere-gallery-ready')==='1'}catch{}
+try{returningGallery=sessionStorage.getItem('elsewhere-gallery-ready')==='1'||!!savedVisit}catch{}
 if(returningGallery){$('gallery-load-meter').hidden=true;$('load-status').textContent='Restoring the gallery…'}
 function galleryProgress(value,label){
  loadingPercent=Math.max(loadingPercent,Math.min(100,Math.round(value)));
@@ -2435,13 +2480,13 @@ async function start(){
   await Promise.resolve();manager.itemEnd('gallery-scene-preparation');
   await assetsReady;galleryLoadingManager=null;
   galleryProgress(86,assetErrors?'Preparing the gallery with available images…':'Preparing lighting and reflections…');await paintLoading();
-  resize();window.addEventListener('resize',resize);camera.position.set(0,1.68,0);setRoom('atrium');controls();
+  resize();window.addEventListener('resize',resize);camera.position.set(0,1.68,0);restoreGalleryVisit();controls();prepareGalleryView(performance.now());
   // Build shader programs and upload visible assets before exposing the viewport.
   galleryProgress(92,'Preparing the first render…');await paintLoading();
   if(typeof renderer.compileAsync==='function')await renderer.compileAsync(scene,camera);else renderer.compile(scene,camera);
   warmPondReflection();renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);
   galleryProgress(100,'Gallery ready');await paintLoading();
-  started=true;$('loading').hidden=true;try{sessionStorage.setItem('elsewhere-gallery-ready','1')}catch{}requestAnimationFrame(frame);
+  started=true;$('loading').hidden=true;try{sessionStorage.setItem('elsewhere-gallery-ready','1')}catch{}saveGalleryVisit(true);requestAnimationFrame(frame);
   renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};$('load-status').textContent='Restoring the gallery graphics…';$('gallery-load-meter').hidden=true;$('loading').hidden=false});
   renderer.domElement.addEventListener('webglcontextrestored',()=>{resize();renderer.shadowMap.needsUpdate=true;pondReflection?.invalidate();started=true;$('loading').hidden=true});
  }catch(e){console.warn('Elsewhere gallery:',e);$('load-status').textContent='3D graphics could not start. You can still browse the exhibition and shop.';$('gallery-load-meter').hidden=true}
