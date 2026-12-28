@@ -20,7 +20,7 @@ const driftwoodExhibits=[
 ];
 
 const lindeArt=Array.from({length:16},(_,i)=>({id:'linde-'+(i+1),artist:'Linde',title:'Work '+String(i+1).padStart(2,'0'),verified:false,linde:true,src:'assets/images/linde/linde-'+String(i+1).padStart(2,'0')+'.webp'}));
-const names={atrium:'Atrium',north:'Gallery I',west:'Gallery II',shop:'Gift shop',cinema:'Projection dome',garden:'The gardens',upper:'Linde · Upper gallery',library:'The library',terrace:'Library terrace',stairs:'Spiral staircase',lift:'Elevator'};
+const names={atrium:'Atrium',north:'Gallery I',west:'Gallery II',shop:'Gift shop',cinema:'Projection dome',garden:'The gardens',upper:'Linde · Upper gallery',library:'The library',terrace:'Library terrace',theatre:'Theatre · Live space',stairs:'Spiral staircase',lift:'Elevator'};
 const films=[{id:'Rp7op43eUYw',title:'Light Machine'},{id:'ObaIEBai33Q',title:'Chill Out Space – Celestial Vision'},{id:'crDyjXmDb28',title:'Departures'},{id:'b_eLcfwnf6Y',title:'Film 4'}];
 const places={atrium:[0,0,0],north:[0,-12,0],west:[-13,0,Math.PI/2],shop:[13,0,-Math.PI/2],cinema:[0,16.3,Math.PI],garden:[0,-30.5,0],upper:[8.75,4.7,Math.PI/2]};
 let THREE,scene,camera,renderer,started=false,room='atrium',yaw=0,pitch=0,keys=new Set(),walls=[],targets=[],textureLoader,dialog=$('detail'),productsPromise,projected=[],outlooks=[],gardenPlants=[],gardenWater=null;
@@ -67,9 +67,9 @@ function openFilm(film){
  const frame=el('div','film-player'),iframe=el('iframe');iframe.title=film.title;iframe.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';iframe.allowFullscreen=true;iframe.referrerPolicy='strict-origin-when-cross-origin';iframe.src='https://www.youtube-nocookie.com/embed/'+film.id+'?autoplay=1&rel=0&playsinline=1';frame.append(iframe);const controls=el('div','film-switch');for(const f of films){const b=el('button','pill',f.title);b.setAttribute('aria-pressed',String(f.id===film.id));b.onclick=()=>openFilm(f);controls.append(b)}const external=el('a','pill','Open on YouTube ↗');external.href='https://www.youtube.com/watch?v='+film.id;external.target='_blank';external.rel='noopener';external.onclick=()=>dialog.close();controls.append(external);const content=document.createDocumentFragment();content.append(frame,controls);showDialog(film.title,content);dialog.classList.add('film-view');if(!started)try{getAudioBridge()?.setGain(gallerySession,0)}catch{}
 }
 function fallback(){const content=el('div'),grid=el('div','fallback-grid');for(const item of [...art,...driftwoodExhibits,...lindeArt]){const b=el('button'),img=el('img');img.src=item.src;img.alt=item.artist+' '+item.title;b.append(img,el('small',null,item.title));b.onclick=()=>inspect(item);grid.append(b)}const bio=el('button','pill','About Wilf Frost');bio.onclick=showWilfBio;content.append(el('p','muted','Wilf Frost and Linde — the exhibitions in still images.'),bio,grid);const shop=el('button','pill','Visit the gift shop');shop.onclick=()=>openShop();content.append(shop);showDialog('The exhibitions',content)}
-$('fallback-btn').onclick=fallback;for(let i=0;i<3;i++){const b=$('floor-'+i);if(b)b.onclick=()=>liftCall(i)};$('dome-play').onclick=()=>{if(!domeSource||domeLoadError){openFilm(films[0]);return}if(domeVideo.ended)domeVideo.currentTime=0;if(domeVideo.paused)playDome();else domeVideo.pause();updateDomeUI()};$('fullscreen').onclick=()=>{try{if(document.fullscreenElement){document.exitFullscreen()?.catch(()=>{})}else{document.documentElement.requestFullscreen?.()?.catch(()=>{})}}catch{}};document.addEventListener('fullscreenchange',()=>{$('fullscreen').textContent=document.fullscreenElement?'Minimise ⤡':'Fullscreen ⤢'});
+$('fallback-btn').onclick=fallback;for(const i of [-1,0,1,2]){const b=$('floor-'+i);if(b)b.onclick=()=>liftCall(i)};$('dome-play').onclick=()=>{if(!domeSource||domeLoadError){openFilm(films[0]);return}if(domeVideo.ended)domeVideo.currentTime=0;if(domeVideo.paused)playDome();else domeVideo.pause();updateDomeUI()};$('fullscreen').onclick=()=>{try{if(document.fullscreenElement){document.exitFullscreen()?.catch(()=>{})}else{document.documentElement.requestFullscreen?.()?.catch(()=>{})}}catch{}};document.addEventListener('fullscreenchange',()=>{$('fullscreen').textContent=document.fullscreenElement?'Minimise ⤡':'Fullscreen ⤢'});
 function setRoom(n){if(n===room&&$('room-name').textContent===names[n])return;room=n;$('room-name').textContent=names[n];if($('mobile-room-name'))$('mobile-room-name').textContent=names[n];document.querySelectorAll('[data-room]').forEach(x=>x.setAttribute('aria-current',String(x.dataset.room===n)))}
-function goRoom(n){closeMobileMenus();clearMovement();if(!camera||liftTravel)return;standUp();if(stairProgress!==null){level=stairProgress>=.5?1:0;stairProgress=null;camera.position.y=LEVEL*level+1.68}if(n==='upper'||n==='library'){liftCall(n==='upper'?1:2);return}if(level){liftCall(0,n);return}const p=places[n];if(!p)return;camera.position.set(p[0],1.68,p[1]);yaw=p[2];pitch=0;setRoom(n);clearMovement()}
+function goRoom(n){closeMobileMenus();clearMovement();if(!camera||liftTravel)return;standUp();if(stairProgress!==null){level=stairProgress>=.5?1:0;stairProgress=null;camera.position.y=LEVEL*level+1.68}if(n==='theatre'){if(level===-1){camera.position.set(-3.5,-LEVEL+1.68,4.7);yaw=Math.PI/2;pitch=0;setRoom(n)}else liftCall(-1);return}if(n==='upper'||n==='library'){liftCall(n==='upper'?1:2);return}if(level){liftCall(0,n);return}const p=places[n];if(!p)return;camera.position.set(p[0],1.68,p[1]);yaw=p[2];pitch=0;setRoom(n);clearMovement()}
 document.querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>{if(started)goRoom(b.dataset.room);else if(b.dataset.room==='shop')openShop();else if(b.dataset.room==='cinema')openFilm(films[0]);else fallback()});
 for(const b of document.querySelectorAll('[data-move]')){
  const k=b.dataset.move;
@@ -438,7 +438,7 @@ function photoSurface(mesh,url,w,h,kind){
  })
 }
 function updateProjected(){
- if(!projected.length)return;scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);const rect=renderer.domElement.getBoundingClientRect(),width=rect.width,height=rect.height;const ray=new THREE.Raycaster(),centre=new THREE.Vector3(),normal=new THREE.Vector3(),v=new THREE.Vector3();const blockers=walls.map(b=>b.mesh).filter(Boolean);
+ if(!projected.length)return;if(level===-1||camera.layers.isEnabled(3)){for(const a of projected)a.img.style.display='none';return}scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);const rect=renderer.domElement.getBoundingClientRect(),width=rect.width,height=rect.height;const ray=new THREE.Raycaster(),centre=new THREE.Vector3(),normal=new THREE.Vector3(),v=new THREE.Vector3();const blockers=walls.map(b=>b.mesh).filter(Boolean);
  for(const a of projected){const {mesh,img,w,h,kind}=a;const hide=()=>{img.style.display='none'};if((kind==='product'&&room!=='shop')||(kind==='film'&&room!=='cinema')){hide();continue}
   mesh.getWorldPosition(centre);normal.set(0,0,1).transformDirection(mesh.matrixWorld);v.copy(camera.position).sub(centre);const distance=v.length();if(normal.dot(v)<.40||distance<.75||distance>35){hide();continue}
   ray.set(camera.position,centre.clone().sub(camera.position).normalize());const hit=ray.intersectObjects(blockers,false)[0];if(hit&&hit.distance<distance-.10){hide();continue}
@@ -931,7 +931,7 @@ $('library-books').onclick=showBooks;
 // Cut the real shaft from existing static architecture before adding the cabin.
 // Triangle clipping preserves texture coordinates/normals, including the curved slabs.
 // The ground floor remains intact and no per-frame clipping is needed.
-const liftShaft={x0:7.38,x1:10.22,z0:3.21,z1:6.19,y0:.12,y1:LEVEL*2+3.95};
+const liftShaft={x0:7.38,x1:10.22,z0:3.21,z1:6.19,y0:-.12,y1:LEVEL*2+3.95};
 function carveLiftShaft(){
  scene.updateMatrixWorld(true);
  const b=liftShaft,planes=[v=>v[0]-b.x0,v=>b.x1-v[0],v=>v[2]-b.z0,v=>b.z1-v[2],v=>v[1]-b.y0,v=>b.y1-v[1]];
@@ -965,7 +965,7 @@ function carveLiftShaft(){
   o.userData.liftShaftCut=true;
  }
 }
-const liftLandingDoors=[];
+const liftLandingDoors=[];let basementLandingDoors=[],createLiftLandingLeaf=null;
 function buildLift(){
  const shaftMat=concreteClone(archStone);shaftMat.side=THREE.DoubleSide;
  // A thick architectural pier surrounding the elevator. Doors face the atrium.
@@ -974,7 +974,7 @@ function buildLift(){
  box(3.65,.24,3.68,8.8,shaftTop,4.7,shaftMat);
  for(const y of [0,LEVEL,LEVEL*2]){const frameMat=metal;for(const z of [3.35,6.05])box(.15,3.08,.14,7.32,y+1.54,z,frameMat);
   box(.18,.28,2.84,7.32,y+3.1,LIFT.z,frameMat);box(.10,.026,2.8,7.26,y+.025,LIFT.z,metal,{shadow:false});
-  doorwayPlaque(y===0?['ELEVATOR','GALLERIES · LIBRARY']:y===LEVEL?['UPPER GALLERY','LINDE · EXHIBITION']:['THE LIBRARY','READING ROOM · TERRACE'],7.16,y+3.62,LIFT.z,-Math.PI/2,2.74)
+  doorwayPlaque(y===0?['ELEVATOR','THEATRE · GALLERIES · LIBRARY']:y===LEVEL?['UPPER GALLERY','LINDE · EXHIBITION']:['THE LIBRARY','READING ROOM · TERRACE'],7.16,y+3.62,LIFT.z,-Math.PI/2,2.74)
  }
  // Close the vertical shaft face between the actual floor openings.
  box(.20,LEVEL-3.24,3.28,7.325,(LEVEL+3.24)/2,LIFT.z,shaftMat);
@@ -998,6 +998,7 @@ function buildLift(){
   const frame=new THREE.Mesh(borderGeometry,doorFrame);frame.receiveShadow=true;glazing.add(frame);
   const pane=new THREE.Mesh(paneGeometry,doorGlass);pane.castShadow=false;pane.receiveShadow=false;glazing.add(pane);return leaf;
  }
+ createLiftLandingLeaf=glazedLeaf;
  // Only the occupied landing may open; the transparent doors stay closed
  // across unused landings.
  for(let f=0;f<3;f++){const doors=[];for(const sign of [-1,1]){
@@ -1005,16 +1006,108 @@ function buildLift(){
  }liftLandingDoors.push(doors)}
  for(const x of [-.64,.64])liftDoors.push(glazedLeaf(liftCabin,x,1.42,1.26));
  const light=new THREE.PointLight(0xffedc4,18,5,2);light.position.set(0,2.65,0);liftCabin.add(light);
+ // The same cabin serves the isolated basement render layer.
+ liftCabin.traverse(o=>o.layers.enable(3));
+}
+// A separate, lazy-created below-ground black box. The room and its lamps use
+// layer 3; only the existing lift cabin is shared with the main building.
+const THEATRE={west:-16.5,east:7.25,north:-8.5,south:8.5,height:5.7};
+let theatreGroup=null,theatreBackdrop=null,theatreMode='house',theatreLightingKey='';
+let theatreSpots=[],theatreLenses=[],theatreFill=null;
+function theatreWalkable(x,z,r=.33){
+ const t=THEATRE,room=x>t.west+r&&x<t.east-r&&z>t.north+r&&z<t.south-r;
+ // The doorway and cabin have an overlapping navigable footprint.
+ const annex=x>6.70&&x<10.1&&z>3.43&&z<5.96;
+ return room||annex;
+}
+function buildTheatre(){
+ const t=THEATRE,y=-LEVEL,root=new THREE.Group();root.name='Underground black-box theatre';
+ const w=t.east-t.west,d=t.south-t.north,cx=(t.east+t.west)/2,H=t.height;
+ const matte=(color,roughness=.91)=>material(color,roughness,0,{envMapIntensity:0,fog:false});
+ const black=matte(0x171719),floorMat=matte(0x2a292c,.77),roof=matte(0x111114),acoustic=matte(0x202023),rig=matte(0x343338,.48);
+ const add=(w,h,d,x,Y,z,mat)=>box(w,h,d,x,Y,z,mat,{parent:root,shadow:false});
+ add(w+.32,.18,d+.32,cx,y-.09,0,floorMat);
+ add(w+.32,.24,d+.32,cx,y+H+.12,0,roof);
+ add(.24,H,d+.24,t.west-.12,y+H/2,0,black);
+ for(const z of [t.north-.12,t.south+.12])add(w+.48,H,.24,cx,y+H/2,z,black);
+ // The east wall is solid except for the actual lift doorway.
+ const doorLo=3.35,doorHi=6.05,doorH=3.10;
+ for(const [a,b] of [[t.north,doorLo],[doorHi,t.south]])add(.24,H,b-a,t.east+.12,y+H/2,(a+b)/2,black);
+ add(.24,H-doorH,doorHi-doorLo,t.east+.12,y+(doorH+H)/2,LIFT.z,black);
+ // Fully enclosed shaft extends up to the ground-floor shaft seam. Its
+ // upper part is drawn only during a basement transition, never outdoors.
+ const shaftH=LEVEL+2.9;
+ add(.42,shaftH,3.42,10.43,y+shaftH/2,LIFT.z,black);
+ for(const z of [3.04,6.36])add(3.52,shaftH,.34,8.78,y+shaftH/2,z,black);
+ add(.20,shaftH-doorH,3.28,7.325,y+(shaftH+doorH)/2,LIFT.z,black);
+ add(3.48,.18,3.3,8.82,y-.12,LIFT.z,black);
+ for(const z of [doorLo,doorHi])add(.15,3.08,.14,7.32,y+1.54,z,rig);
+ add(.18,.28,2.84,7.32,y+3.1,LIFT.z,rig);
+ add(.10,.026,2.8,7.26,y+.025,LIFT.z,rig);
+ basementLandingDoors=[-1,1].map(sign=>createLiftLandingLeaf(root,7.27,y+1.42,LIFT.z+sign*.64,Math.PI/2));
+ // Flat acoustic treatment with no protruding structures, furniture or stage.
+ for(const z of [t.north+.04,t.south-.04])for(let i=0;i<7;i++)add(2.94,3.85,.075,t.west+2.0+i*3.22,y+2.62,z,acoustic);
+ for(let i=0;i<5;i++)add(.075,3.85,2.62,t.west+.04,y+2.62,-6.45+i*3.22,acoustic);
+ // Discreet illuminated wayfinding above the only entrance; no permanent stage.
+ const plaque=new THREE.MeshBasicMaterial({map:textTexture(['ELEVATOR','GALLERIES · LIBRARY'],1024,256,{dark:true}),transparent:true,depthWrite:false,toneMapped:false});
+ makePlane(2.72,.60,plaque,7.12,y+3.58,LIFT.z,-Math.PI/2,root);
+ const marker=new THREE.MeshBasicMaterial({color:0x9ed6af,toneMapped:false});add(.026,.035,.68,7.10,y+3.19,LIFT.z,marker);
+ // Three ceiling pipes, twelve physical PAR cans, six modest actual light
+ // sources. No shadow maps or volumetric passes; all are isolated below ground.
+ const bodyGeo=new THREE.CylinderGeometry(.13,.21,.38,12),lensGeo=new THREE.CylinderGeometry(.174,.174,.025,12);
+ const colors=[0xffae6b,0x718cff,0xe68ecf,0x70d7cf],down=new THREE.Vector3(0,-1,0);
+ for(let j=0;j<3;j++){
+  const x=-12.3+j*8.15,barY=y+H-.48;
+  add(.115,.115,14.4,x,barY,0,rig);
+  for(const z of [-6.65,6.65])add(.055,.48,.055,x,barY+.24,z,rig);
+  for(let k=0;k<4;k++){
+   const z=-5.85+k*3.90,spotX=x+(j===0?2.45:j===2?-2.45:0),spotZ=z*.57;
+   const fixture=new THREE.Group();fixture.position.set(x,barY-.33,z);const direction=new THREE.Vector3(spotX-x,y+.04-fixture.position.y,spotZ-z).normalize();fixture.quaternion.setFromUnitVectors(down,direction);root.add(fixture);
+   const body=new THREE.Mesh(bodyGeo,rig);fixture.add(body);
+   const lensMat=new THREE.MeshBasicMaterial({color:0xffe6bf,toneMapped:false}),lens=new THREE.Mesh(lensGeo,lensMat);lens.position.y=-.203;fixture.add(lens);
+   const gel=colors[Math.floor((j*4+k)/2)%colors.length];theatreLenses.push({mat:lensMat,color:gel});
+   if((j+k)%2===0){const lamp=new THREE.SpotLight(0xffe8ce,0,13,Math.PI/4.5,.68,2);lamp.position.set(x,barY-.47,z);lamp.target.position.set(spotX,y+.025,spotZ);root.add(lamp,lamp.target);theatreSpots.push({light:lamp,color:gel});}
+  }
+ }
+ theatreFill=new THREE.HemisphereLight(0xd6d9e8,0x49454c,.42);root.add(theatreFill);
+ // Merge repetitive opaque meshes to reduce the room's draw calls.
+ batchFurniture(root);
+ root.traverse(o=>o.layers.set(3));theatreBackdrop=new THREE.Color(0x09090b);
+ theatreLightingKey='';return root;
+}
+function ensureTheatre(){
+ if(!theatreGroup)theatreGroup=buildTheatre();
+ if(theatreGroup.parent!==scene)scene.add(theatreGroup);
+ updateTheatreLighting();
+}
+function updateTheatreLighting(){
+ if(!theatreGroup)return;
+ const key=theatreMode+'|'+buildingLightLevel;
+ if(key===theatreLightingKey)return;theatreLightingKey=key;
+ const master=buildingLightLevel,show=theatreMode==='show',blackout=theatreMode==='blackout';
+ theatreFill.intensity=(blackout?.025:show?.20:.72)*master;
+ for(const {light,color} of theatreSpots){light.color.set(show?color:0xffe8ce);light.intensity=(blackout?0:show?185:165)*master;light.visible=!blackout&&master>.001}
+ for(const {mat,color} of theatreLenses)mat.color.set(show?color:0xffe6bf).multiplyScalar((blackout?.035:.22+.78*master)*master);
+}
+function syncTheatre(){
+ const needed=level===-1||!!(liftTravel&&(liftTravel.from===-1||liftTravel.to===-1));
+ if(needed)ensureTheatre();
+ else if(theatreGroup?.parent===scene)scene.remove(theatreGroup);
+ const control=$('theatre-controls');if(control)control.hidden=level!==-1||!!liftTravel;
+ // While the cabin crosses the underground threshold, switch to the dark
+ // enclosed shaft. Above it, the existing gallery remains the sole scene.
+ return needed&&(level===-1&&!liftTravel||liftCabin.position.y< -1.50);
 }
 function updateLiftDoors(open){
  for(let i=0;i<liftDoors.length;i++){const d=liftDoors[i];d.position.x=(i===0?-1:1)*(.64+.64*open);d.scale.x=Math.max(.001,1-open);d.visible=open<.997}
- for(let f=0;f<liftLandingDoors.length;f++){
-  const amount=Math.abs(liftCabin.position.y-f*LEVEL)<.035?open:0;
-  liftLandingDoors[f].forEach((d,i)=>{d.position.z=LIFT.z+(i===0?-1:1)*(.64+.64*amount);d.scale.z=Math.max(.001,1-amount);d.visible=amount<.997})
+ for(const f of [-1,0,1,2]){
+  const amount=Math.abs(liftCabin.position.y-f*LEVEL)<.035?open:0,doors=f===-1?basementLandingDoors:liftLandingDoors[f];
+  doors.forEach((d,i)=>{d.position.z=LIFT.z+(i===0?-1:1)*(.64+.64*amount);d.scale.z=Math.max(.001,1-amount);d.visible=amount<.997})
  }
 }
 function liftCall(target,destination=null){
- if(liftTravel||!camera)return;stopArtworkOrbit();standUp();if(stairProgress!==null){level=stairProgress>=.5?1:0;stairProgress=null;}
+ if(liftTravel||!camera||![-1,0,1,2].includes(target))return;stopArtworkOrbit();standUp();if(stairProgress!==null){level=stairProgress>=.5?1:0;stairProgress=null;}
+ if(target===-1||level===-1)ensureTheatre();
  if(target===level){camera.position.set(6.48,1.68+level*LEVEL,LIFT.z);yaw=Math.PI/2;pitch=0;updateLiftUI();return}
  clearMovement();camera.position.set(LIFT.x,1.68+level*LEVEL,LIFT.z);yaw=Math.PI/2;pitch=0;
  // Entering from the current level summons the empty cabin before the trip if necessary.
@@ -1036,7 +1129,7 @@ function updateLift(now){
  }
  updateLiftDoors(liftDoorTime);updateLiftUI();
 }
-function updateLiftUI(){const b=$('lift-panel');if(!b||!camera)return;const inside=Math.abs(camera.position.x-LIFT.x)<1.17&&Math.abs(camera.position.z-LIFT.z)<1.19&&stairProgress===null;b.hidden=!inside;for(let i=0;i<3;i++){const btn=$('floor-'+i);if(btn){btn.disabled=!!liftTravel||i===level;btn.setAttribute('aria-current',String(i===level))}}}
+function updateLiftUI(){const b=$('lift-panel');if(!b||!camera)return;const inside=Math.abs(camera.position.x-LIFT.x)<1.17&&Math.abs(camera.position.z-LIFT.z)<1.19&&stairProgress===null;b.hidden=!inside;for(const i of [-1,0,1,2]){const btn=$('floor-'+i);if(btn){btn.disabled=!!liftTravel||i===level;btn.setAttribute('aria-current',String(i===level))}}}
 function buildDome(){
  const {z,r,base}=DOME, outer=concreteClone(archStone);outer.side=THREE.DoubleSide;
  // A dark passage provides a light lock between the atrium and the dome.
@@ -1574,6 +1667,7 @@ function build(){
 function groundBuilding(x,z){return (Math.abs(x)<10.3&&z>-27.35&&z<9.3)||(Math.abs(x)<30.3&&Math.abs(z)<9.3)||(Math.abs(x)<2.85&&z>8.6&&z<13.1)||Math.hypot(x,z-DOME.z)<DOME.r+.25}
 function walkable(x,z){
  const r=.33;if(liftTravel)return false;
+ if(level===-1)return theatreWalkable(x,z,r);
  if(level===2)return libraryWalkable(x,z);
  if(level){const d=ellipse(x,z,9.8,8.75),annex=x>6.70&&x<10.1&&z>3.43&&z<5.96;return annex||(d>.48+r/8.75&&d<1-r/8.75&&!(x>7.23&&z>3.0&&z<3.43)&&!(x>7.23&&z>5.96&&z<6.45))}
  if(x<-47||x>47||z<-58||z>47)return false;
@@ -1659,6 +1753,7 @@ function controls(){
  $('art-orbit').onclick=startArtworkOrbit;
  $('time-slider').addEventListener('input',e=>{setFollowLocalTime(false);setTimeOfDay(Number(e.target.value)/60)});
  $('time-local').onclick=()=>setFollowLocalTime(!followLocalTime);
+ $('theatre-lighting').addEventListener('change',e=>{theatreMode=['house','show','blackout'].includes(e.target.value)?e.target.value:'house';updateTheatreLighting()});
  $('water-sound').onclick=()=>{soundEnabled=!soundEnabled;initPondAudio();unlockAmbience();$('water-sound').textContent=soundEnabled?'Sound on':'Sound off';$('water-sound').setAttribute('aria-pressed',String(soundEnabled))};
  $('dome-load').onclick=()=>$('dome-file').click();
  const unlock=()=>{initPondAudio();if(pondCtx?.state==='suspended')pondCtx.resume().catch(()=>{});unlockAmbience()};
@@ -1699,7 +1794,7 @@ function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){l
  if(artworkOrbit)advanceArtworkOrbit(dt);
  else if(!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
- updateLift(now);const p=camera.position;setRoom(liftTravel?'lift':stairProgress!==null?'stairs':level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updateSeatUI();updateArtworkOrbitUI();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updatePondAudio();updateLightVisibility();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;camera.layers.set(projectionOnly?2:0);if(!dialog.open){if(sculptureGlassReflection)sculptureGlassReflection.update(now,camera);renderer.render(scene,camera);if(!projectionOnly)updateProjected()}
+ updateLift(now);const theatreOnly=syncTheatre();const p=camera.position;setRoom(liftTravel?'lift':level===-1?'theatre':stairProgress!==null?'stairs':level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updateSeatUI();updateArtworkOrbitUI();updateGalleryMusic(dt);updateAmbience(dt);if(!theatreOnly){updateGarden(now);updateOutlooks()}updateDome(dt,now);updatePondAudio();updateLightVisibility();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;camera.layers.set(theatreOnly?3:projectionOnly?2:0);if(!dialog.open){if(theatreOnly){const bg=scene.background;scene.background=theatreBackdrop;try{renderer.render(scene,camera)}finally{scene.background=bg}}else{if(sculptureGlassReflection)sculptureGlassReflection.update(now,camera);renderer.render(scene,camera)}if(!projectionOnly)updateProjected()}
 }
 async function start(){
  try{
