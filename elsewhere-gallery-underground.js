@@ -78,8 +78,33 @@ function guideDestination(n){
  return places[n]?{floor:0,point:places[n]}:null;
 }
 function guideLine(a,b){const d=Math.hypot(b.x-a.x,b.z-a.z),steps=Math.max(1,Math.ceil(d/.20));for(let i=1;i<=steps;i++){const t=i/steps;if(!walkable(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t,true))return false}return true}
+// Round route corners only if every sampled curve segment is collision-free.
+function guideCenterPenalty(x,z){
+ const gates=level===0?[['z',-9,0,2.6],['z',-27.15,0,2.6],['x',-10,0,2.6],['x',10,0,2.6],['z',9,0,2.6],['z',10.98,0,2.45],['z',SAUNA.z,SAUNA.x+SAUNA.doorX,SAUNA.doorW/2],['z',SAUNA.z+5.08,SAUNA.x,.79]]:level===-1?[['x',-12,0,2.1],['z',-7,-2,2.7],['z',UG.stair.z1,(UG.stair.x0+UG.stair.x1)/2,(UG.stair.x1-UG.stair.x0)/2]]:[];
+ gates.push(['x',7.27,LIFT.z,1.28]);let cost=0;
+ for(const [axis,pos,mid,half] of gates){const along=Math.abs((axis==='x'?x:z)-pos),side=Math.abs((axis==='x'?z:x)-mid);if(along<1.6&&side<half+.2)cost=Math.max(cost,Math.max(0,side-.16)/Math.max(.15,half-.16)*(1-along/1.6))}
+ return cost;
+}
+function guideCenteredLine(a,b){const count=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.24));for(let i=1;i<=count;i++){const t=i/count;if(guideCenterPenalty(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t)>.27)return false}return true}
+function guideWideLine(a,b){const dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);if(!guideCenteredLine(a,b))return false;if(d<.15)return guideLine(a,b);const ox=-dz/d*.18,oz=dx/d*.18;return guideLine(a,b)&&guideLine({x:a.x+ox,z:a.z+oz},{x:b.x+ox,z:b.z+oz})&&guideLine({x:a.x-ox,z:a.z-oz},{x:b.x-ox,z:b.z-oz})}
+function roundGuidePath(start,path){
+ if(path.length<2)return path;
+ const out=[];let prior=start;
+ for(let i=0;i<path.length-1;i++){
+  const a=i?path[i-1]:start,b=path[i],c=path[i+1],la=Math.hypot(b.x-a.x,b.z-a.z),lb=Math.hypot(c.x-b.x,c.z-b.z);
+  let radius=Math.min(1.65,la*.43,lb*.43),rounded=false;
+  while(radius>=.12){
+   const p={x:b.x+(a.x-b.x)*radius/la,z:b.z+(a.z-b.z)*radius/la},q={x:b.x+(c.x-b.x)*radius/lb,z:b.z+(c.z-b.z)*radius/lb};
+   const points=[p];const count=Math.max(3,Math.ceil(radius*2/.22));
+   for(let j=1;j<=count;j++){const t=j/count,u=1-t;points.push({x:u*u*p.x+2*u*t*b.x+t*t*q.x,z:u*u*p.z+2*u*t*b.z+t*t*q.z})}
+   if(points.every((v,j)=>guideLine(j?points[j-1]:prior,v)&&guideCenteredLine(j?points[j-1]:prior,v))){out.push(...points);prior=q;rounded=true;break}radius*=.5;
+  }
+  if(!rounded){out.push(b);prior=b}
+ }
+ out.push(path[path.length-1]);return out;
+}
 function guidePath(start,goal){
- if(guideLine(start,goal))return [goal];
+ if(guideWideLine(start,goal))return [goal];
  const step=.5, key=(x,z)=>x+','+z,pt=(x,z)=>({x:x*step,z:z*step}),cache=new Map();
  const free=(x,z)=>{const k=key(x,z);if(!cache.has(k)){const p=pt(x,z);cache.set(k,walkable(p.x,p.z,true))}return cache.get(k)};
  const anchors=(p,reverse=false)=>{const cx=Math.round(p.x/step),cz=Math.round(p.z/step),out=[];for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){const x=cx+i,z=cz+j,q=pt(x,z);if(free(x,z)&&(reverse?guideLine(q,p):guideLine(p,q)))out.push({x,z,k:key(x,z),g:Math.hypot(p.x-q.x,p.z-q.z)})}return out};
@@ -90,17 +115,27 @@ function guidePath(start,goal){
  for(const a of starts){best.set(a.k,a.g);push({...a,f:a.g+heuristic(a.x,a.z)})}
  let found=null,examined=0;
  while(heap.length&&examined<28000){const a=pop();if(closed.has(a.k)||a.g!==best.get(a.k))continue;closed.add(a.k);examined++;if(endKeys.has(a.k)){found=a;break}
-  for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const x=a.x+dx,z=a.z+dz,k=key(x,z);if(closed.has(k)||!free(x,z)||!guideLine(pt(a.x,a.z),pt(x,z)))continue;const g=a.g+step*Math.hypot(dx,dz);if(g>=(best.get(k)??Infinity))continue;best.set(k,g);parents.set(k,a.k);push({x,z,k,g,f:g+heuristic(x,z)})}
+  for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const x=a.x+dx,z=a.z+dz,k=key(x,z);if(closed.has(k)||!free(x,z)||!guideLine(pt(a.x,a.z),pt(x,z)))continue;const edge=(!free(x+1,z)||!free(x-1,z)||!free(x,z+1)||!free(x,z-1))?.30:0;const q=pt(x,z),g=a.g+step*Math.hypot(dx,dz)*(1+edge+4*guideCenterPenalty(q.x,q.z));if(g>=(best.get(k)??Infinity))continue;best.set(k,g);parents.set(k,a.k);push({x,z,k,g,f:g+heuristic(x,z)})}
  }
  if(!found)return null;const path=[goal];for(let k=found.k;k;k=parents.get(k)){const [x,z]=k.split(',').map(Number);path.push(pt(x,z))}path.reverse();
  // Simplify only along collision-checked straight segments.
- const result=[];let a=start,i=0;while(i<path.length){let j=path.length-1;while(j>i&&!guideLine(a,path[j]))j--;result.push(path[j]);a=path[j];i=j+1}return result;
+ const result=[];let a=start,i=0;while(i<path.length){let j=path.length-1;while(j>i&&!guideWideLine(a,path[j]))j--;if(j===i&&!guideLine(a,path[j]))return null;result.push(path[j]);a=path[j];i=j+1}return roundGuidePath(start,result);
+}
+const guideLanding=()=>({x:6.48,z:LIFT.z});
+const guideCabin=()=>({x:LIFT.x,z:LIFT.z});
+const guideInsideLift=()=>Math.abs(camera.position.x-LIFT.x)<1.17&&Math.abs(camera.position.z-LIFT.z)<1.19;
+function setGuidePath(g,phase,target,label){
+ const p=camera.position;g.phase=phase;g.legFloor=level;g.path=guidePath({x:p.x,z:p.z},target);g.index=0;g.blocked=0;
+ if(!g.path){stopGuidedWalk('No clear walking route — use manual controls');return false}
+ showGuideStatus(label,true);return true;
 }
 function planGuidedLeg(){const g=guidedWalk;if(!g||liftTravel)return;
- const target=g.floor!==level?{x:LIFT.x,z:LIFT.z}:{x:g.point[0],z:g.point[1]};
- g.phase=g.floor!==level?'board':'walk';g.legFloor=level;g.path=guidePath({x:camera.position.x,z:camera.position.z},target);g.index=0;g.blocked=0;
- if(!g.path){stopGuidedWalk('No clear walking route — use manual controls');return}
- showGuideStatus(g.phase==='board'?'Walking to elevator · '+names[g.name]:'Walking to '+names[g.name],true);
+ if(g.floor!==level){
+  if(guideInsideLift()){setGuidePath(g,'board',guideCabin(),'Boarding elevator · '+names[g.name]);return}
+  setGuidePath(g,'approach',guideLanding(),'Walking to elevator · '+names[g.name]);return;
+ }
+ if(guideInsideLift()){setGuidePath(g,'exit',guideLanding(),'Leaving elevator · '+names[g.name]);return}
+ setGuidePath(g,'walk',{x:g.point[0],z:g.point[1]},'Walking to '+names[g.name]);
 }
 function goRoom(n){if(!camera||liftTravel)return;closeMobileMenus();clearMovement();standUp();const d=guideDestination(n);if(!d)return;
  if(stairProgress!==null){showGuideStatus('Finish the stairs before selecting a room');return}
@@ -113,18 +148,34 @@ function guidedDoorClear(x,z){
 function advanceGuidedWalk(dt){const g=guidedWalk;if(!g||dialog.open)return;
  if(liftTravel)return;
  if(g.phase==='ride'||g.phase==='plan'){planGuidedLeg();return}
+ if(g.phase==='turn-lift'){
+  // Turn to face the glazed doors before the lift starts moving.
+  const turn=angDiff(Math.PI/2,yaw);yaw+=turn*Math.min(1,dt*4);pitch*=Math.max(0,1-dt*4);
+  if(Math.abs(turn)<.025){yaw=Math.PI/2;pitch=0;g.phase='ride';showGuideStatus('Elevator · '+names[g.name],true);liftCall(g.floor,null,true)}
+  return;
+ }
  if(g.phase==='arrive'){
   const turn=angDiff(g.point[2],yaw);yaw+=turn*Math.min(1,dt*4);pitch*=Math.max(0,1-dt*4);
   if(Math.abs(turn)<.025){yaw=g.point[2];pitch=0;stopGuidedWalk('Arrived · '+names[g.name])}return;
  }
- if(!g.path)return;const p=camera.position,q=g.path[g.index];
- if(!q){if(g.phase==='board'){g.phase='ride';showGuideStatus('Elevator · '+names[g.name],true);liftCall(g.floor,null,true)}else g.phase='arrive';return}
- const dx=q.x-p.x,dz=q.z-p.z,dist=Math.hypot(dx,dz);
- if(dist<.025){g.index++;g.blocked=0;return}
- const aim=Math.atan2(-dx,-dz),turn=angDiff(aim,yaw);yaw+=turn*Math.min(1,dt*4.5);pitch*=Math.max(0,1-dt*4);
- if(Math.abs(turn)>.70)return;const speed=Math.min(dist,dt*3.35),x=p.x+dx*speed/dist,z=p.z+dz*speed/dist;
- if(guidedDoorClear(x,z)&&tryWalk(x,z)){g.blocked=0;if(level!==g.legFloor){planGuidedLeg();return}}
- else if((g.blocked+=dt)>3){stopGuidedWalk('Route blocked — select a room again or walk manually')}
+ if(!g.path)return;
+ const p=camera.position;while(g.index<g.path.length&&Math.hypot(g.path[g.index].x-p.x,g.path[g.index].z-p.z)<.003)g.index++;let budget=dt*3.35,look=g.path[g.index],dist=look?Math.hypot(look.x-p.x,look.z-p.z):0;
+ // Aim ahead along the curve instead of stopping and rotating at each sample.
+ if(look){let remain=.65-dist,i=g.index;while(remain>0&&i+1<g.path.length){const a=g.path[i],b=g.path[++i],d=Math.hypot(b.x-a.x,b.z-a.z);const t=Math.min(1,remain/(d||1));look={x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t};remain-=d}const turn=angDiff(Math.atan2(p.x-look.x,p.z-look.z),yaw);yaw+=turn*Math.min(1,dt*5);pitch*=Math.max(0,1-dt*4);if(Math.abs(turn)>1.05)return;budget*=Math.max(.35,Math.cos(turn))}
+ while(budget>0&&g.index<g.path.length){
+  const q=g.path[g.index],dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,dz);
+  if(d<.003){g.index++;continue}
+  const move=Math.min(d,budget),x=p.x+dx*move/d,z=p.z+dz*move/d;
+  if(!guidedDoorClear(x,z)||!tryWalk(x,z)){if((g.blocked+=dt)>3)stopGuidedWalk('Route blocked — select a room again or walk manually');return}
+  budget-=move;g.blocked=0;if(move>=d-.001)g.index++;
+  if(level!==g.legFloor){planGuidedLeg();return}
+ }
+ if(g.index>=g.path.length){
+  if(g.phase==='approach'){setGuidePath(g,'board',guideCabin(),'Boarding elevator · '+names[g.name]);return}
+  if(g.phase==='board'){g.phase='turn-lift';return}
+  if(g.phase==='exit'){planGuidedLeg();return}
+  g.phase='arrive';
+ }
 }
 document.querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>{if(started)goRoom(b.dataset.room);else if(b.dataset.room==='shop')openShop();else if(b.dataset.room==='cinema')openFilm(films[0]);else fallback()});
 for(const b of document.querySelectorAll('[data-move]')){
@@ -447,7 +498,7 @@ function gardenPath(points,width,mat,closed=false){
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vs,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,mat);mesh.receiveShadow=true;scene.add(mesh)
 }
 const SAUNA={x:40.5,z:-51.5,half:2.08,y0:.10,y1:2.86,depth:3.85,doorX:-.94,doorW:1.08};
-let saunaRoot=null,saunaDoor=null,saunaDoorOpen=0,saunaMood='blue',saunaLights=[],saunaLeds=[],saunaSeats=[],saunaBenchPolygons=[];
+let saunaRoot=null,saunaDoor=null,saunaDoorOpen=0,saunaMood='blue',saunaCeilingLed=null,saunaLights=[],saunaLeds=[],saunaSeats=[],saunaBenchPolygons=[];
 const SAUNA_DETAIL={claddingY:1.28,artY0:1.30,artY1:1.925,artZ0:-2.85,artZ1:-2.23};
 const saunaEnabled=true;
 function isSaunaArea(x,z){return saunaEnabled&&Math.abs(x-SAUNA.x)<4.9&&z>SAUNA.z-4.55&&z<SAUNA.z+7.7}
@@ -488,12 +539,21 @@ function saunaTimberTexture(palette,count=18){
 }
 function saunaSunburstTexture(){
  return saunaCanvas(1024,680,(c,w,h)=>{
-  const x=w*.5,y=h*(SAUNA.y1-1.98)/(SAUNA.y1-SAUNA.y0),r=h*.59/(SAUNA.y1-SAUNA.y0),clad=h*(SAUNA.y1-SAUNA_DETAIL.claddingY)/(SAUNA.y1-SAUNA.y0),colors=['#e3c9a3','#77523b','#bf976b','#543629','#e3c49b','#986b49'];
+  const x=w*.5,y=h*(SAUNA.y1-1.98)/(SAUNA.y1-SAUNA.y0),r=h*.59/(SAUNA.y1-SAUNA.y0),clad=h*(SAUNA.y1-SAUNA_DETAIL.claddingY)/(SAUNA.y1-SAUNA.y0),colors=['#e3c9a3','#a67b54','#c69b72','#875e42','#e1bf95','#b58c63'];
   c.fillStyle='#be966a';c.fillRect(0,0,w,h);c.save();c.beginPath();c.rect(0,0,w,clad);c.clip();
-  for(let i=0;i<24;i++){const a=i*Math.PI/12,b=(i+1)*Math.PI/12;c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(a)*w*1.6,y+Math.sin(a)*w*1.6);c.lineTo(x+Math.cos(b)*w*1.6,y+Math.sin(b)*w*1.6);c.closePath();c.fillStyle=colors[i%colors.length];c.fill();c.save();c.clip();c.strokeStyle='rgba(46,27,18,.10)';c.lineWidth=1;for(let k=-15;k<=15;k++){const a2=(a+b)/2;c.beginPath();c.moveTo(x+k*4,y+k*3);c.lineTo(x+k*4+Math.cos(a2)*w*1.5,y+k*3+Math.sin(a2)*w*1.5);c.stroke()}c.restore();c.strokeStyle='rgba(44,23,14,.6)';c.lineWidth=2;c.stroke()}
-  c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle='#e3c69d';c.fill();c.save();c.clip();for(let i=0;i<110;i++){const xx=x-r+i*r/54;c.strokeStyle='rgba(100,62,28,'+(.03+.045*(i%4))+')';c.lineWidth=1;c.beginPath();c.moveTo(xx,y-r);c.bezierCurveTo(xx+3,y-r/2,xx-3,y+r/2,xx,y+r);c.stroke()}c.restore();c.strokeStyle='#4b2d1f';c.lineWidth=5;c.stroke();c.restore();
-  // The actual rear wall is bright horizontal cladding below the sunburst.
-  const board=h*.135/(SAUNA.y1-SAUNA.y0),palette=['#e6cfa9','#dac09b','#e2c7a2','#ead5b4'];for(let i=0;clad+i*board<h;i++){const yy=clad+i*board;c.fillStyle=palette[i%4];c.fillRect(0,yy,w,board);c.fillStyle='#9e805c';c.fillRect(0,yy, w,1.8);c.fillStyle='rgba(255,243,210,.48)';c.fillRect(0,yy+2,w,1.3);for(let j=0;j<13;j++){const q=yy+4+j*board/15;c.strokeStyle='rgba(131,91,49,.10)';c.lineWidth=.8;c.beginPath();c.moveTo(0,q);c.bezierCurveTo(w*.37,q+Math.sin(j)*1.8,w*.64,q-1.8,w,q);c.stroke()}}
+  let seed=3819;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+  // Each timber ray has its own clipped longitudinal grain. Rebuild the wedge
+  // path before stroking its seams: Canvas save/restore does not save paths.
+  for(let i=0;i<24;i++){
+   const a=i*Math.PI/12,b=a+Math.PI/12,mid=(a+b)/2,L=Math.hypot(w,h)*1.5,dx=Math.cos(mid),dy=Math.sin(mid),nx=-dy,ny=dx;
+   const wedge=()=>{c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(a)*L,y+Math.sin(a)*L);c.lineTo(x+Math.cos(b)*L,y+Math.sin(b)*L);c.closePath()};
+   wedge();c.fillStyle=colors[i%colors.length];c.fill();c.save();wedge();c.clip();
+   for(let j=0;j<90;j++){const off=(rand()-.5)*L*.38;c.strokeStyle='rgba(53,30,17,'+(.022+.065*rand())+')';c.lineWidth=.5+rand()*.75;c.beginPath();c.moveTo(x+nx*off,y+ny*off);c.bezierCurveTo(x+dx*L*.33+nx*(off+3),y+dy*L*.33+ny*(off+3),x+dx*L*.66+nx*(off-3),y+dy*L*.66+ny*(off-3),x+dx*L+nx*off,y+dy*L+ny*off);c.stroke()}
+   c.restore();wedge();c.strokeStyle='rgba(68,40,22,.55)';c.lineWidth=1.6;c.stroke();
+  }
+  c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle='#e3c69d';c.fill();c.save();c.clip();for(let i=0;i<110;i++){const xx=x-r+i*r/54;c.strokeStyle='rgba(100,62,28,'+(.03+.045*(i%4))+')';c.lineWidth=1;c.beginPath();c.moveTo(xx,y-r);c.bezierCurveTo(xx+3,y-r/2,xx-3,y+r/2,xx,y+r);c.stroke()}c.restore();
+  c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.strokeStyle='#6b4831';c.lineWidth=2.2;c.stroke();c.restore();
+  const board=h*.135/(SAUNA.y1-SAUNA.y0),palette=['#e6cfa9','#dac09b','#e2c7a2','#ead5b4'];for(let i=0;clad+i*board<h;i++){const yy=clad+i*board;c.fillStyle=palette[i%4];c.fillRect(0,yy,w,board);c.fillStyle='#9e805c';c.fillRect(0,yy,w,1.8);c.fillStyle='rgba(255,243,210,.48)';c.fillRect(0,yy+2,w,1.3);for(let j=0;j<13;j++){const q=yy+4+j*board/15;c.strokeStyle='rgba(131,91,49,.10)';c.lineWidth=.8;c.beginPath();c.moveTo(0,q);c.bezierCurveTo(w*.37,q+Math.sin(j)*1.8,w*.64,q-1.8,w,q);c.stroke()}}
  })
 }
 function saunaLogo(){
@@ -567,8 +627,8 @@ function buildSunleaf(){
  for(const side of [-1,1]){benchSeat(side*3.12,2.28,.68,2.55,.61,-side,0,false);benchSeat(side*2.15,6.08,2.32,.62,.56,0,1,false);add(.72,.12,.72,side*3.05,.68,4.02,deck);add(.47,.52,.47,side*3.05,.37,4.02,trim);block(side*3.05,4.02,.72,.72);
   for(const z of [4.02,6.1]){const x=side*3.05,y=z===4.02?.84:.66;add(.14,.20,.14,x,y,z,black);add(.09,.13,.09,x,y+.02,z,lanternGlow,root,false)}}
  // Real rounded pod shell with cut-out entry and round glass window.
- const edge=outer.map(([x,y])=>[x*.966,mid+(y-mid)*.936]);shell(outer,.16,-a.depth,cedar);shell(inner,.04,-a.depth+.06,innerMat,false,true);
- const roofPts=outer.map(([x,y])=>[x*1.021,mid+(y-mid)*1.025]);shell(roofPts,.29,-a.depth-.10,roof,true);
+ const edge=outer.map(([x,y])=>[x*.966,mid+(y-mid)*.936]);shell(outer,.16,-a.depth,cedar,false,true);shell(inner,.04,-a.depth+.06,innerMat,false,true);
+ const roofPts=outer.map(([x,y])=>[x*1.021,mid+(y-mid)*1.025]);shell(roofPts,.29,-a.depth-.10,roof,true,true);
  rim(outer,edge,.175,trim);rim(outer,edge,-a.depth-.015,trim);
  const doorLeft=a.doorX-a.doorW/2,doorRight=a.doorX+a.doorW/2,doorBottom=.18,doorTop=2.19,winX=.91,winY=1.46,winR=.79;
  const hole=new THREE.Path();hole.moveTo(doorLeft,doorBottom);hole.lineTo(doorLeft,doorTop);hole.lineTo(doorRight,doorTop);hole.lineTo(doorRight,doorBottom);hole.closePath();
@@ -613,24 +673,26 @@ function buildSunleaf(){
   add(.095,.18,2.54,side*1.847,1.12,-2.05,pale);const ledMat=new THREE.MeshBasicMaterial({color:0x5bdeff,toneMapped:false});saunaLeds.push(ledMat);
   add(.024,.024,2.50,side*1.787,1.025,-2.05,ledMat,root,false);add(.030,.022,2.43,side*1.62,.37,-2.02,ledMat,root,false);light(0x5bdeff,26,4.1,side*1.27,.42,-2.15,'mood')
  }
- const ceilLED=new THREE.MeshBasicMaterial({color:0xfce6cb,toneMapped:false});add(.026,.028,3.55,0,2.72,-1.9,ceilLED,root,false);light(0xffe6c6,25,5,0,2.49,-1.85,'interior');
+ const ceilLED=new THREE.MeshBasicMaterial({color:0xfce6cb,toneMapped:false});saunaCeilingLed=ceilLED;add(.026,.028,3.55,0,2.72,-1.9,ceilLED,root,false);light(0xffe6c6,25,5,0,2.49,-1.85,'interior');
  // True rectangular recesses in the vertical wall, not raised picture blocks.
  const det=SAUNA_DETAIL,iw=a.half*.948,cy=(det.artY0+det.artY1)/2,cz=(det.artZ0+det.artZ1)/2,wh=det.artY1-det.artY0,ww=det.artZ1-det.artZ0;
  for(const side of [-1,1]){
-  const lining=side*(iw+.035),back=side*(iw+.067),frame=side*(iw-.018);
-  add(.028,wh,ww,side*(iw+.078),cy,cz,dark);
-  for(const yy of [det.artY0+.021,det.artY1-.021])add(.082,.042,ww,lining,yy,cz,trim);
-  for(const zz of [det.artZ0+.023,det.artZ1-.023])add(.082,wh,.046,lining,cy,zz,trim);
+  const lining=side*(iw+.074),back=side*(iw+.055),frame=side*(iw-.018);
+  // Full-depth reveal: the stained glass spans the actual opening through both wall skins.
+  for(const yy of [det.artY0+.021,det.artY1-.021])add(.18,.042,ww,lining,yy,cz,trim);
+  for(const zz of [det.artZ0+.023,det.artZ1-.023])add(.18,wh,.046,lining,cy,zz,trim);
   for(const yy of [det.artY0,det.artY1])add(.039,.075,ww+.12,frame,yy,cz,trim);
   for(const zz of [det.artZ0,det.artZ1])add(.039,wh+.12,.075,frame,cy,zz,trim);
-  const stained=new THREE.MeshBasicMaterial({map:saunaStainedGlass(),toneMapped:true});makePlane(ww-.10,wh-.10,stained,back,cy,cz,side===1?-Math.PI/2:Math.PI/2,root);
+  const exteriorFrame=side*(a.half+.038);for(const yy of [det.artY0,det.artY1])add(.065,.067,ww+.10,exteriorFrame,yy,cz,trim);for(const zz of [det.artZ0,det.artZ1])add(.065,wh+.10,.067,exteriorFrame,cy,zz,trim);
+  const stained=new THREE.MeshBasicMaterial({map:saunaStainedGlass(),toneMapped:false,side:THREE.DoubleSide});const stainedGlass=makePlane(ww-.075,wh-.075,stained,back,cy,cz,side===1?-Math.PI/2:Math.PI/2,root);stainedGlass.name='Recessed Sunleaf stained glass';
   const g=new THREE.Group();g.position.set(side*1.47,2.38,-1.38);g.rotation.z=-side*.34;root.add(g);add(.34,.20,.63,0,0,0,pale,g);const speaker=new THREE.Mesh(new THREE.CircleGeometry(.111,24),black);speaker.rotation.x=Math.PI/2;speaker.position.set(0,-.102,0);g.add(speaker)
  }
  // Compact wood-burning heater, stones and stainless flue. Decorative only.
  function cyl(rt,rb,height,x,y,z,m,n=24){const mesh=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,height,n),m);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);return mesh}
  const sx=-1.24,sz=-3.00;cyl(.34,.36,.78,sx,.59,sz,black);cyl(.365,.365,.13,sx,1.02,sz,steel);cyl(.10,.10,2.60,sx,2.30,sz,steel,18);cyl(.15,.15,.07,sx,3.61,sz,steel,18);block(sx,sz,.77,.77);
  const rock=material(0x74706b,.95),basket=new THREE.Group();root.add(basket);for(let i=0;i<11;i++){const angle=i*2.39996,r=.26*Math.sqrt(i/11);const b=new THREE.Mesh(new THREE.IcosahedronGeometry(.075+(i%3)*.018,0),rock);b.position.set(sx+Math.cos(angle)*r,1.13+(i%3)*.025,sz+Math.sin(angle)*r);b.scale.set(1.2,.72,.88);basket.add(b)}
- add(.24,.23,.04,sx,.56,sz+.36,steel);add(.15,.025,.085,sx,.57,sz+.405,black);
+ // Firebox faces the central walking aisle rather than the bench.
+  add(.04,.23,.24,sx+.36,.56,sz,steel);add(.085,.025,.15,sx+.405,.57,sz,black);
  // Timber privacy panels and climbing greenery wrap around the retreat.
  // Keep the entire front entry and existing bench exits clear.
  const fenceSlatTexture=saunaTimberTexture(['#85705e','#8d7865','#796653','#907b66'],15);
@@ -673,9 +735,9 @@ function updateSunleaf(dt){
  if(visible!==saunaRoot.visible){saunaRoot.visible=visible;if(visible&&near)renderer.shadowMap.needsUpdate=true}
  const nearDoor=ground&&Math.hypot(p.x-a.x-a.doorX,p.z-a.z)<1.9;
  saunaDoorOpen+=((nearDoor?1:0)-saunaDoorOpen)*Math.min(1,dt*4.5);saunaDoor.rotation.y=-Math.PI*.52*saunaDoorOpen;
- const mood={blue:0x66cfff,green:0x63e8a4,amber:0xffb473}[saunaMood]||0x66cfff;
- for(const m of saunaLeds)m.color.set(mood).multiplyScalar(.20+.80*buildingLightLevel);
- for(const l of saunaLights){const outside=l.kind==='exterior';l.light.visible=visible&&near&&(outside?nightAmount>.015:area||inside);l.light.intensity=l.power*buildingLightLevel*(outside?nightAmount:1);if(l.kind==='mood')l.light.color.set(mood)}
+ const mood={blue:0x66cfff,green:0x63e8a4,amber:0xffb473,off:0x000000}[saunaMood]??0x66cfff;
+ for(const m of saunaLeds)m.color.set(mood).multiplyScalar(.20+.80*buildingLightLevel);if(saunaCeilingLed)saunaCeilingLed.color.set(saunaMood==='off'?0x000000:0xfce6cb).multiplyScalar(.20+.80*buildingLightLevel);
+ for(const l of saunaLights){const outside=l.kind==='exterior';l.light.visible=visible&&near&&(outside?nightAmount>.015:area||inside);l.light.intensity=l.power*buildingLightLevel*(outside?nightAmount:saunaMood==='off'?0:1);if(l.kind==='mood')l.light.color.set(mood)}
  const control=$('sauna-controls');if(control)control.hidden=!inside;
 }
 function buildGarden(){
@@ -1188,12 +1250,12 @@ function liftCall(target,destination=null,guided=false){
  if(!guided){clearMovement();camera.position.set(LIFT.x,1.68+level*LEVEL,LIFT.z);yaw=Math.PI/2;pitch=0;}else{camera.position.set(LIFT.x,1.68+level*LEVEL,LIFT.z);pitch=0;}
  // Entering from the current level summons the empty cabin before the trip if necessary.
  liftCabin.position.y=level*LEVEL;liftDoorTime=1;
- liftTravel={start:performance.now(),from:level,to:target,destination,guided,opened:false};playDoorSound();
+ liftTravel={start:performance.now(),from:level,to:target,destination,guided,elapsed:0,opened:false};playDoorSound();
  updateLiftUI()
 }
 function updateLift(now,dt){
  if(!liftCabin)return;
- if(liftTravel){const t=(now-liftTravel.start)/1000,travel=4.2*Math.abs(liftTravel.to-liftTravel.from);if(t>travel+.65&&!liftTravel.opened){liftTravel.opened=true;playDoorSound()}
+ if(liftTravel){const t=liftTravel.guided?(liftTravel.elapsed+=dt):(now-liftTravel.start)/1000,travel=4.2*Math.abs(liftTravel.to-liftTravel.from);if(t>travel+.65&&!liftTravel.opened){liftTravel.opened=true;playDoorSound()}
   liftDoorTime=t<.65?1-t/.65:t>travel+.65?Math.min(1,(t-travel-.65)/.65):0;
   let u=THREE.MathUtils.clamp((t-.65)/travel,0,1);u=u*u*(3-2*u);
   const height=LEVEL*THREE.MathUtils.lerp(liftTravel.from,liftTravel.to,u);
@@ -1236,17 +1298,17 @@ function escapeGroundWalkable(x,z,r){
 function makeUgDoor(parent,{x,z,y,width,height,rot=0,floor=-1,top=false,doorMat,frameMat,barMat}){
  const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rot;parent.add(g);
  const add=(p,w,h,d,X,Y,Z,m)=>box(w,h,d,X,Y,Z,m,{parent:p,shadow:false});
- const rim=.10,leafH=height-rim-.040,leafW=(width-2*rim-.026)/2,leaves=[];
+ const rim=.10,inset=.024,frameWidth=width-2*inset,frameHeight=height-inset,leafH=frameHeight-rim-.045,leafW=(frameWidth-2*rim-.034)/2,leaves=[];
  for(const sign of [-1,1]){
-  add(g,rim,height-rim,.22,sign*(width-rim)/2,(height-rim)/2,0,frameMat);
-  const pivot=new THREE.Group();pivot.position.set(sign*(width/2-rim-.006),0,0);g.add(pivot);
-  add(pivot,leafW,leafH,.10,-sign*leafW/2,leafH/2+.025,0,doorMat);
+  add(g,rim,frameHeight-rim-.008,.28,sign*(frameWidth-rim)/2,(frameHeight-rim-.008)/2,0,frameMat);
+  const pivot=new THREE.Group();pivot.position.set(sign*(frameWidth/2-rim-.008),0,0);g.add(pivot);
+  add(pivot,leafW,leafH,.088,-sign*leafW/2,leafH/2+.025,0,doorMat);
   // A push bar on each side of the leaf and two anchored hinges.
-  for(const s of [-1,1])add(pivot,leafW*.66,.075,.05,-sign*leafW/2,1.08,s*.075,barMat);
+  for(const s of [-1,1])add(pivot,leafW*.66,.075,.05,-sign*leafW/2,1.08,s*.082,barMat);
   for(const Y of [.35,leafH-.35])add(pivot,.085,.20,.14,0,Y,.015,frameMat);
   leaves.push({pivot,sign});
  }
- add(g,width,rim,.22,0,height-rim/2,0,frameMat);
+ add(g,frameWidth,rim,.28,0,frameHeight-rim/2,0,frameMat);
  const door={x,z,y,width,rot,floor,top,leaves,open:0};ugDoors.push(door);return door;
 }
 function ugDoorActive(d){return d.floor===level||(d.top&&level===-1&&escapeActive)}
@@ -2000,7 +2062,7 @@ function controls(){
  const canvas=renderer.domElement;
  $('art-orbit').onclick=startArtworkOrbit;
  $('guided-walk-cancel').onclick=()=>stopGuidedWalk();
- $('sauna-lighting').addEventListener('change',e=>{saunaMood=['blue','green','amber'].includes(e.target.value)?e.target.value:'blue'});
+ const saunaSelect=$('sauna-lighting'),setSaunaMood=e=>{saunaMood=['blue','green','amber','off'].includes(e.target.value)?e.target.value:'blue'};saunaSelect.addEventListener('change',setSaunaMood);saunaSelect.addEventListener('input',setSaunaMood);saunaSelect.addEventListener('pointerdown',clearMovement);
  $('building-light-slider').addEventListener('input',e=>setBuildingDimmer(e.target.value));
  $('reading-lamp').onclick=()=>{readingLampOn=!readingLampOn;applyBuildingLights();lastLibraryLighting='';updateLightVisibility();syncReadingLamp()};
  const theatreSelect=$('theatre-lighting');theatreSelect.addEventListener('change',e=>setUgLighting(e.target.value));theatreSelect.addEventListener('input',e=>setUgLighting(e.target.value));theatreSelect.addEventListener('pointerdown',clearMovement);
