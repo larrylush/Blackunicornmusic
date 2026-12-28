@@ -516,8 +516,8 @@ function productShelf(x,z,rot,title,items){
 }
 let postcardRack=null;
 function buildPostcardRack(){
- const x=12.45,z=7.02,root=new THREE.Group(),spin=new THREE.Group();root.name='Tourist-shop rotating postcard rack';root.position.set(x,0,z);scene.add(root);root.add(spin);
- const wire=material(0x232527,.61,.45),paper=new THREE.MeshBasicMaterial({color:0xf2eee3,toneMapped:false}),rubber=material(0x181818,.94);
+ const x=12.45,z=-5.55,root=new THREE.Group(),spin=new THREE.Group();root.name='Tourist-shop rotating postcard rack';root.position.set(x,0,z);scene.add(root);root.add(spin);
+ const wire=material(0x232527,.61,.45),paper=material(0xf2eee3,.87,0,{envMapIntensity:.12}),rubber=material(0x181818,.94);
  const add=(p,w,h,d,X,Y,Z,m=wire)=>box(w,h,d,X,Y,Z,m,{parent:p,shadow:false});
  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.032,.032,2.38,12),wire);pole.position.y=1.19;root.add(pole);
  const base=add(root,.81,.065,.09,0,.095,0);base.userData.rackSpin=true;targets.push(base);const cross=add(root,.09,.065,.81,0,.095,0);cross.userData.rackSpin=true;targets.push(cross);
@@ -537,7 +537,7 @@ function buildPostcardRack(){
    add(side,.275,.012,.09,0,Y-H/2-.006,.005);
    if(!item)continue;
    const backing=add(side,W,H,.010,0,Y,.012,paper);backing.userData.postcard=item;targets.push(backing);
-   const imgMat=new THREE.MeshBasicMaterial({color:0xc2bdb2,toneMapped:false});const card=makePlane(W-.008,H-.008,imgMat,0,Y,.018,0,side);card.userData.postcard=item;targets.push(card);
+   const imgMat=material(0xc2bdb2,.73,0,{envMapIntensity:.12});const card=makePlane(W-.008,H-.008,imgMat,0,Y,.018,0,side);card.userData.postcard=item;targets.push(card);
    textureLoader.load(item.src,t=>{t.colorSpace=THREE.SRGBColorSpace;const ratio=t.image.width/t.image.height,aspect=(W-.008)/(H-.008);if(ratio>aspect)card.scale.y=aspect/ratio;else card.scale.x=ratio/aspect;
     // Small local thumbnails rather than retaining full-resolution gallery art.
     const c=document.createElement('canvas'),scale=Math.min(1,384/Math.max(t.image.width,t.image.height));c.width=Math.max(1,Math.round(t.image.width*scale));c.height=Math.max(1,Math.round(t.image.height*scale));c.getContext('2d').drawImage(t.image,0,0,c.width,c.height);const thumb=new THREE.CanvasTexture(c);thumb.colorSpace=THREE.SRGBColorSpace;t.dispose();imgMat.map=thumb;imgMat.color.set(0xffffff);imgMat.needsUpdate=true;
@@ -546,6 +546,8 @@ function buildPostcardRack(){
   batchFurniture(side);for(const mesh of side.children)if(mesh.userData.rackSpin&&!targets.includes(mesh))targets.push(mesh);
  }
  walls.push({mesh:null,cx:x,cz:z,radius:.48});
+ // One modest, shadow-free retail accent; it participates in the existing building dimmer.
+ const accent=new THREE.SpotLight(0xffeed9,65,8,Math.PI/5,.85,2);accent.position.set(x+1.15,4.35,z+1.1);accent.target.position.set(x,1.30,z);accent.userData.rackAccent=true;scene.add(accent,accent.target);
  postcardRack={root,spin,velocity:0};
 }
 function rackHit(x,y){
@@ -1098,7 +1100,7 @@ function wovenUpholstery(){
 function batchFurniture(parent){
  const groups=new Map();
  for(const mesh of parent.children){
-  if(!mesh.isMesh||mesh.material.transparent||mesh.material.isMeshBasicMaterial)continue;
+  if(!mesh.isMesh||mesh.material.transparent||mesh.material.isMeshBasicMaterial||mesh.userData.postcard)continue;
   const tag=mesh.userData.seat?'seat':mesh.userData.book?.id||'static';
   const key=mesh.material.uuid+'|'+tag+'|'+Number(mesh.castShadow);
   if(!groups.has(key))groups.set(key,[]);groups.get(key).push(mesh)
@@ -2052,7 +2054,7 @@ function updateLightVisibility(){
  for(const [l] of interiorLights){
   if(l.parent===liftCabin){l.visible=true;continue}
   const pos=l.getWorldPosition(new THREE.Vector3()),floor=pos.y>=LEVEL*2-.5?2:pos.y>=LEVEL-.5?1:0;
-  l.visible=floor===activeFloor&&(!l.userData.muralAccent||room==='shop')&&(l.userData.sculptureAccent||l.userData.libraryReadingLamp?(!l.userData.libraryReadingLamp||readingLampOn):buildingLightLevel>.001)&&(l.userData.libraryOverhead?libraryOverheadLevel()>.001:(!l.userData.libraryDaylight||daylight>.015));
+  l.visible=floor===activeFloor&&(!(l.userData.muralAccent||l.userData.rackAccent)||room==='shop')&&(l.userData.sculptureAccent||l.userData.libraryReadingLamp?(!l.userData.libraryReadingLamp||readingLampOn):buildingLightLevel>.001)&&(l.userData.libraryOverhead?libraryOverheadLevel()>.001:(!l.userData.libraryDaylight||daylight>.015));
  }
  // Fixed exterior bank, never room/proximity triggered. At daytime its power is zero.
  // Select the four main facade washes and two garden entrance washes.
