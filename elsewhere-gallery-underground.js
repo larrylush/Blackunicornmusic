@@ -921,22 +921,22 @@ function escapeGroundWalkable(x,z,r){
  // The top pavilion can only be entered through its north-facing doorway.
  if(z<-27.95)return true;
  if(x<d.x0+r||x>d.x1-r)return false;
- return z<=d.z0+.10||escapeActive;
+ return z<=d.z0+.25||escapeActive;
 }
 function updateEscapeElevation(x,z){
  const d=UG.stair,inside=x>d.x0+.25&&x<d.x1-.25;
- if(level===0&&inside&&z>d.z0&&z<d.z0+.2){level=-1;escapeActive=true;ensureUnderground()}
+ if(level===0&&inside&&z>d.z0&&z<d.z0+.26){level=-1;escapeActive=true;ensureUnderground()}
  if(level!==-1)return;
  if(inside&&z<=d.z1&&z>=d.z0-.6){
   escapeActive=true;const u=THREE.MathUtils.clamp((d.z1-z)/(d.z1-d.z0),0,1);camera.position.y=-LEVEL+LEVEL*u+1.68;
-  if(z<=d.z0+.015){level=0;escapeActive=false;camera.position.y=1.68}
+  if(z<=d.z0){level=0;escapeActive=false;camera.position.y=1.68}
  }else{escapeActive=false;camera.position.y=-LEVEL+1.68}
 }
 function basementRoom(x,z){if(escapeActive||inRect(x,z,UG.stair))return 'escape';if(x<-12)return 'theatre';if(z<-7)return 'extra';return 'underground'}
 function buildUnderground(){
  const root=new THREE.Group(),y=-LEVEL,H=5.7;
  const mat=(c)=>material(c,.91,0,{envMapIntensity:0,fog:false});
- const pale=concreteClone(wall);pale.envMapIntensity=0;pale.roughness=.94;const floorMat=mat(0xa6a7a1),roof=mat(0xd0cec6),black=mat(0x171719),blackFloor=mat(0x2a292c),acoustic=mat(0x252528),rig=mat(0x343338),steel=mat(0x41494b);
+ const pale=concreteClone(wall);pale.envMapIntensity=0;pale.roughness=.94;pale.fog=false;const floorMat=mat(0xa6a7a1),roof=mat(0xd0cec6),black=mat(0x171719),blackFloor=mat(0x2a292c),acoustic=mat(0x252528),rig=mat(0x343338),steel=mat(0x41494b);
  const add=(parent,w,h,d,x,Y,z,m)=>box(w,h,d,x,Y,z,m,{parent,shadow:false});
  const plaque=(parent,lines,x,Y,z,rot,w=2.8,dark=false)=>makePlane(w,.68,new THREE.MeshBasicMaterial({map:textTexture(lines,1024,256,{dark}),transparent:true,depthWrite:false,toneMapped:false}),x,Y,z,rot,parent);
  function roomShell(key,R,m,f,c,open={}){
@@ -989,10 +989,10 @@ function buildUnderground(){
  const green=new THREE.MeshBasicMaterial({color:0x9ed6af,toneMapped:false});add(theatre,.7,.08,.05,-35.2,y+3.4,-8.36,green);
  // Real staircase, with a continuous collision height following its treads.
  const d=UG.stair,st=new THREE.Group();root.add(st);ugRooms.escape=st;
+ const count=45,run=(d.z1-d.z0)/count,rise=LEVEL/count,cx=(d.x0+d.x1)/2,sw=d.x1-d.x0;
  // Open fire-rated door leaves and luminous exit sign at the lower landing.
  for(const x of [d.x0+.10,d.x1-.10]){add(st,.10,2.65,1.15,x,y+1.325,d.z1+.58,black);add(st,.12,.08,.65,x,y+1.1,d.z1+.62,steel);}
  const exitSign=new THREE.MeshBasicMaterial({map:textTexture(['FIRE EXIT','↑'],512,256,{dark:true}),toneMapped:false,transparent:true});makePlane(1.25,.55,exitSign,cx,y+3.05,d.z1+.08,0,st);add(st,.85,.10,.12,cx,y+2.85,d.z1+.10,green);
- const count=45,run=(d.z1-d.z0)/count,rise=LEVEL/count,cx=(d.x0+d.x1)/2,sw=d.x1-d.x0;
  for(let i=0;i<count;i++){const top=y+rise*(i+1),z=d.z1-(i+.5)*run;add(st,sw,.18,run+.008,cx,top-.09,z,steel);add(st,sw,rise,.028,cx,top-rise/2,z+run/2,steel)}
  // Tunnel side walls extend below grade; the ground-level pavilion continues above them.
  for(const x of [d.x0-.10,d.x1+.10])add(st,.20,LEVEL,d.z1-d.z0,x,y+LEVEL/2,(d.z0+d.z1)/2,pale);
@@ -1016,7 +1016,7 @@ function buildExitPavilion(){
 }
 function ensureUnderground(){if(!undergroundRoot)undergroundRoot=buildUnderground();if(undergroundRoot.parent!==scene)scene.add(undergroundRoot)}
 function updateUnderground(){
- const p=camera.position,nearExit=level===0&&Math.abs(p.x+35.2)<8&&p.z<-18&&p.z>-35,needed=level===-1||nearExit||!!(liftTravel&&(liftTravel.from===-1||liftTravel.to===-1));
+ const p=camera.position,nearExit=level===0&&escapeGroundZone(p.x,p.z)&&p.x>UG.stair.x0+.25&&p.x<UG.stair.x1-.25&&p.z>-28&&p.z<UG.stair.z0,needed=level===-1||!!(liftTravel&&(liftTravel.from===-1||liftTravel.to===-1));
  if(needed){ensureUnderground();const r=basementRoom(p.x,p.z);ugRooms.underground.visible=r==='underground'||r==='extra'||r==='theatre'||!!liftTravel;ugRooms.extra.visible=r==='extra'||r==='underground';ugRooms.theatre.visible=r==='theatre'||r==='escape'||r==='underground';ugRooms.escape.visible=r==='escape'||nearExit||r==='theatre';ugFill.visible=level===-1||!!liftTravel||nearExit;ugFill.intensity=r==='theatre'?(ugMode==='blackout'?.12:ugMode==='show'?.55:.75):1.45;}
  else if(undergroundRoot?.parent===scene)scene.remove(undergroundRoot);
  const control=$('theatre-controls');if(control)control.hidden=!(level===-1&&basementRoom(p.x,p.z)==='theatre'&&!liftTravel);
@@ -1436,7 +1436,7 @@ function setTimeOfDay(hour){
 }
 function makeReflectingWater(geo,x,z,rx,rz){
  const waterY=.055;
- const rt=new THREE.WebGLRenderTarget(512,320,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true});
+ const rt=new THREE.WebGLRenderTarget(384,240,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true});
  const matrix=new THREE.Matrix4(),mirror=new THREE.PerspectiveCamera();
  const uniforms={uTime:{value:0},uDay:{value:daylight},uReflection:{value:rt.texture},uMatrix:{value:matrix}};
  const mat=new THREE.ShaderMaterial({uniforms,toneMapped:false,
@@ -1454,31 +1454,34 @@ function makeReflectingWater(geo,x,z,rx,rz){
  }`});
  const pond=new THREE.Mesh(geo,mat);pond.rotation.x=-Math.PI/2;pond.scale.set(rx,rz,1);pond.position.set(x,waterY,z);scene.add(pond);gardenWater=uniforms.uTime;
  const normal=new THREE.Vector3(0,1,0),plane=new THREE.Plane(),clip=new THREE.Vector4(),q=new THREE.Vector4(),direction=new THREE.Vector3(),up=new THREE.Vector3(),target=new THREE.Vector3();
- let lastReflection=-1,previousPos=new THREE.Vector3(1e6,0,0),previousQuat=new THREE.Quaternion();
- pond.onBeforeRender=(renderer,scene,viewCamera)=>{
-  if(viewCamera===mirror||viewCamera.position.y<waterY||viewCamera.position.y>5||room!=='garden'||viewCamera.position.distanceTo(pond.position)>25)return;
+ const frustum=new THREE.Frustum(),viewProj=new THREE.Matrix4();let lastReflection=-1,previousPos=new THREE.Vector3(1e6,0,0),previousQuat=new THREE.Quaternion(),dirty=true;
+ const refresh=(viewCamera,force=false)=>{
+  if(!force&&(viewCamera.position.y<waterY||viewCamera.position.y>5||viewCamera.position.distanceTo(pond.position)>29))return;
+  viewCamera.updateMatrixWorld(true);if(!force){frustum.setFromProjectionMatrix(viewProj.multiplyMatrices(viewCamera.projectionMatrix,viewCamera.matrixWorldInverse));if(!frustum.intersectsObject(pond))return;}
   const now=performance.now();const moved=previousPos.distanceToSquared(viewCamera.position)>.018||1-Math.abs(previousQuat.dot(viewCamera.quaternion))>.00008;
-  if(lastReflection>=0)return;
-  if(lastReflection>=0&&now-lastReflection<180)return;
-  lastReflection=now;previousPos.copy(viewCamera.position);previousQuat.copy(viewCamera.quaternion);
-  mirror.position.set(x,2*waterY-2.1,z+8);
-  direction.set(0,.12,-1).normalize();
-  mirror.up.set(0,-1,0);
+  if(!force&&!dirty&&!moved)return;
+  if(!force&&lastReflection>=0&&now-lastReflection<350)return;
+  lastReflection=now;dirty=false;previousPos.copy(viewCamera.position);previousQuat.copy(viewCamera.quaternion);
+  mirror.position.copy(viewCamera.position);mirror.position.y=2*waterY-viewCamera.position.y;
+  viewCamera.getWorldDirection(direction);direction.reflect(normal);
+  up.set(0,1,0).applyQuaternion(viewCamera.quaternion).reflect(normal);mirror.up.copy(up);
   target.copy(mirror.position).add(direction);mirror.lookAt(target);mirror.updateMatrixWorld(true);
-  mirror.far=100;mirror.near=.1;mirror.fov=75;mirror.aspect=512/320;mirror.updateProjectionMatrix();
+  mirror.far=viewCamera.far;mirror.near=viewCamera.near;mirror.projectionMatrix.copy(viewCamera.projectionMatrix);
   matrix.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(mirror.projectionMatrix).multiply(mirror.matrixWorldInverse);
   // Oblique near-plane clip, keeping only scenery above the reflected water surface.
   plane.setFromNormalAndCoplanarPoint(normal,pond.position).applyMatrix4(mirror.matrixWorldInverse);
   clip.set(plane.normal.x,plane.normal.y,plane.normal.z,plane.constant);const p=mirror.projectionMatrix.elements;
   q.set((Math.sign(clip.x)+p[8])/p[0],(Math.sign(clip.y)+p[9])/p[5],-1.,(1.+p[10])/p[14]);
   clip.multiplyScalar(2./clip.dot(q));p[2]=clip.x;p[6]=clip.y;p[10]=clip.z+1.-.003;p[14]=clip.w;
-  const prior=renderer.getRenderTarget(),shadow=renderer.shadowMap.autoUpdate,xr=renderer.xr.enabled;
-  pond.visible=false;renderer.xr.enabled=false;renderer.shadowMap.autoUpdate=false;
+  const prior=renderer.getRenderTarget(),shadow=renderer.shadowMap.autoUpdate,shadowDirty=renderer.shadowMap.needsUpdate,xr=renderer.xr.enabled;
+  pond.visible=false;renderer.xr.enabled=false;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=false;mirror.layers.set(0);
   try{renderer.setRenderTarget(rt);renderer.state.buffers.depth.setMask(true);renderer.clear();renderer.render(scene,mirror)}
-  finally{renderer.setRenderTarget(prior);renderer.xr.enabled=xr;renderer.shadowMap.autoUpdate=shadow;pond.visible=true}
+  finally{renderer.setRenderTarget(prior);renderer.xr.enabled=xr;renderer.shadowMap.autoUpdate=shadow;renderer.shadowMap.needsUpdate=shadowDirty;pond.visible=true}
  };
- pondReflection={pond,uniforms,target:rt,invalidate:()=>{}};return pond;
+ pondReflection={pond,uniforms,target:rt,refresh,invalidate:()=>{dirty=true}};return pond;
 }
+// Warm the persistent render target before opening the gallery, not at the doorway.
+function warmPondReflection(){if(!pondReflection)return;try{const view=camera.clone();view.position.set(0,1.68,-30.5);view.rotation.set(0,0,0);view.updateMatrixWorld(true);scene.updateMatrixWorld(true);pondReflection.refresh(view,true)}catch(e){console.warn('Pond reflection warm-up:',e)}}
 function initPondAudio(){
  const ctx=environmentAudio();if(!ctx)return;
  if(!pondGain)try{
@@ -1599,13 +1602,13 @@ let last=0;
 function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){last=now;return}const dt=Math.min(.05,(now-(last||now))/1000);last=now;
  if(!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
- updateLift(now);const p=camera.position;setRoom(liftTravel?'lift':stairProgress!==null?'stairs':level===-1?basementRoom(p.x,p.z):level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updateSeatUI();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updatePondAudio();updateLightVisibility();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||liftTravel||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-.6)camera.layers.enable(0)}if(!dialog.open){renderer.render(scene,camera);if(!projectionOnly&&!ug.below)updateProjected()}
+ updateLift(now);const p=camera.position;setRoom(liftTravel?'lift':stairProgress!==null?'stairs':level===-1?basementRoom(p.x,p.z):level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updateSeatUI();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updatePondAudio();updateLightVisibility();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||liftTravel||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-.6)camera.layers.enable(0)}if(!dialog.open){if(level===0&&!liftTravel&&!projectionOnly)pondReflection?.refresh(camera);renderer.render(scene,camera);if(!projectionOnly&&!ug.below)updateProjected();else if(ug.below)for(const a of projected)a.img.style.display='none'}
 }
 async function start(){
  try{
   try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js')}catch{THREE=await import('https://unpkg.com/three@0.160.1/build/three.module.js')}
   renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
-  scene=new THREE.Scene();scene.background=new THREE.Color(0xc9dce7);scene.fog=new THREE.Fog(0x65746a,38,112);camera=new THREE.PerspectiveCamera(Number($('fov-slider').value)||90,innerWidth/innerHeight,.10,310);textureLoader=new THREE.TextureLoader();$('view').append(renderer.domElement);build();architecturalEnvironment();resize();window.addEventListener('resize',resize);goRoom('atrium');controls();started=true;$('loading').hidden=true;requestAnimationFrame(frame);
+  scene=new THREE.Scene();scene.background=new THREE.Color(0xc9dce7);scene.fog=new THREE.Fog(0x65746a,38,112);camera=new THREE.PerspectiveCamera(Number($('fov-slider').value)||90,innerWidth/innerHeight,.10,310);textureLoader=new THREE.TextureLoader();$('view').append(renderer.domElement);build();architecturalEnvironment();resize();window.addEventListener('resize',resize);goRoom('atrium');controls();warmPondReflection();started=true;$('loading').hidden=true;requestAnimationFrame(frame);
   renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};$('load-status').textContent='3D graphics are unavailable on this device.';$('loading').hidden=false});
  }catch(e){console.warn('Elsewhere gallery:',e);$('load-status').textContent='3D graphics could not start. You can still browse the exhibition and shop.'}
 }
