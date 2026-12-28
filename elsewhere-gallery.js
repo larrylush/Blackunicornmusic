@@ -114,6 +114,80 @@ function vertical(x,z0,z1,gap=0){if(!gap)return wallAt(x,(z0+z1)/2,.30,z1-z0);co
 function makePlane(w,h,mat,x,y,z,rot=0,parent=scene){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);m.position.set(x,y,z);m.rotation.y=rot;parent.add(m);return m}
 function lightAt(x,z,power=85){const l=new THREE.PointLight(0xffedcd,power,20,2);l.position.set(x,6.45,z);scene.add(l)}
 function tube(points,radius,mat,parent=scene){const curve=new THREE.CatmullRomCurve3(points);const m=new THREE.Mesh(new THREE.TubeGeometry(curve,Math.min(48,Math.max(14,Math.ceil(curve.getLength()/0.85))),radius,radius>.13?8:6,false),mat);m.castShadow=false;m.receiveShadow=true;parent.add(m);return m}
+// Keep the exterior architectural sweep, but cut away any part that crosses
+// an exhibition room's finished wall or vaulted ceiling. The central atrium
+// and its ceiling, balustrade and library ribs are deliberately NOT clipped.
+let exteriorGalleryVolumes=null;
+function galleryInteriorVolumes(){
+ if(exteriorGalleryVolumes)return exteriorGalleryVolumes;
+ const volumes=[],flat=(x,y,z,d)=>[x,y,z,d];
+ for(const [x,z] of [[-20,0],[20,0],[0,-18]]){
+  const rx=10.035,rz=9.035,ry=2.585,spring=7.18;
+  const planes=[flat(0,0,1,-z+rz),flat(0,0,-1,z+rz),flat(0,1,0,0)];
+  // Tangent planes circumscribe the continuous half-elliptical vault, including
+  // the solid room below it. A small allowance prevents slivers at roof seams.
+  for(let i=0;i<=36;i++){
+   const a=i/36*Math.PI,c=Math.cos(a)/rx,q=Math.sin(a)/ry;
+   planes.push(flat(-c,-q,0,1+c*x+q*spring));
+  }
+  volumes.push({planes,bounds:[x-rx,0,z-rz,x+rx,spring+ry,z+rz]});
+ }
+ // Only the occupied upper exhibition level, never the open atrium below.
+ const rx=9.75,rz=8.70,y0=LEVEL,y1=LEVEL*2-.08;
+ const planes=[flat(0,1,0,-y0),flat(0,-1,0,y1)];
+ for(let i=0;i<64;i++){
+  const a=i/64*Math.PI*2;planes.push(flat(-Math.cos(a)/rx,0,-Math.sin(a)/rz,1));
+ }
+ volumes.push({planes,bounds:[-rx-.02,y0,-rz-.02,rx+.02,y1,rz+.02]});
+ exteriorGalleryVolumes=volumes;return volumes;
+}
+function trimStructurePolygon(poly,volume){
+ const distance=(v,p)=>v[0]*p[0]+v[1]*p[1]+v[2]*p[2]+p[3];
+ const b=volume.bounds;
+ // Most exterior triangles miss every interior volume altogether.
+ for(let j=0;j<3;j++)if(poly.every(v=>v[j]<b[j])||poly.every(v=>v[j]>b[j+3]))return [poly];
+ if(volume.planes.some(p=>poly.every(v=>distance(v,p)<=0)))return [poly];
+ let remaining=poly;const outside=[];
+ for(const p of volume.planes){
+  if(remaining.length<3)break;
+  const d=remaining.map(v=>distance(v,p));
+  if(d.every(v=>v>=0))continue;
+  if(d.every(v=>v<=0)){outside.push(remaining);remaining=[];break}
+  const inc=[],out=[];
+  for(let i=0;i<remaining.length;i++){
+   const a=remaining[i],j=(i+1)%remaining.length,c=remaining[j],da=d[i],dc=d[j];
+   if(da>=0)inc.push(a);else out.push(a);
+   if((da<0&&dc>0)||(da>0&&dc<0)){
+    const t=da/(da-dc),v=a.slice(0,8).map((w,k)=>w+(c[k]-w)*t);
+    inc.push(v);out.push(v);
+   }else if(da===0)out.push(a);
+  }
+  if(out.length>=3)outside.push(out);
+  remaining=inc;
+ }
+ // No area was actually inside: retain the original triangle as-is.
+ return remaining.length<3?[poly]:outside;
+}
+function exteriorStructureTube(points,radius,mat){
+ const mesh=tube(points,radius,mat),g=mesh.geometry,a=g.attributes,p=a.position,n=a.normal,u=a.uv;
+ const verts=Array.from({length:p.count},(_,i)=>[p.getX(i),p.getY(i),p.getZ(i),n.getX(i),n.getY(i),n.getZ(i),u.getX(i),u.getY(i)]);
+ const volumes=galleryInteriorVolumes(),positions=[],normals=[],uvs=[],indices=[],used=new Map();
+ const vertex=v=>{if(used.has(v))return used.get(v);const i=positions.length/3;positions.push(...v.slice(0,3));const l=Math.hypot(v[3],v[4],v[5])||1;normals.push(v[3]/l,v[4]/l,v[5]/l);uvs.push(v[6],v[7]);used.set(v,i);return i};
+ let changed=false;
+ for(let i=0;i<g.index.count;i+=3){
+  const tri=[verts[g.index.getX(i)],verts[g.index.getX(i+1)],verts[g.index.getX(i+2)]];
+  let polys=[tri];
+  for(const volume of volumes){polys=polys.flatMap(poly=>trimStructurePolygon(poly,volume));if(!polys.length)break}
+  if(polys.length!==1||polys[0]!==tri)changed=true;
+  for(const q of polys)for(let k=1;k+1<q.length;k++){
+   const a=q[0],b=q[k],c=q[k+1],ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+   if(Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx)>1e-8)indices.push(vertex(a),vertex(b),vertex(c));
+  }
+ }
+ if(!changed)return mesh;
+ if(!indices.length){scene.remove(mesh);g.dispose();return null}
+ const clipped=new THREE.BufferGeometry();clipped.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));clipped.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));clipped.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));clipped.setIndex(indices);clipped.computeBoundingSphere();mesh.geometry=clipped;g.dispose();return mesh;
+}
 function vaultSurface(x,z,w,d,a,b,mat){const v=[],ind=[],uv=[],n=Math.max(16,Math.ceil(72*Math.abs(b-a)/Math.PI));for(let i=0;i<=n;i++){const t=a+(b-a)*i/n;for(const end of [-1,1]){v.push(x+w*.5*Math.cos(t),7.18+2.55*Math.sin(t),z+end*d*.5);uv.push(i/n*w*.66,(end+1)/2*d*.42)}if(i<n){const k=i*2;ind.push(k,k+1,k+2,k+1,k+3,k+2)}}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(ind);geo.computeVertexNormals();const m=new THREE.Mesh(geo,mat);m.receiveShadow=true;m.castShadow=mat!==panel;scene.add(m);return m}
 function overhead(x,z,w,d,dark=false){
  const roof=dark?darkWall:ceiling;vaultSurface(x,z,w,d,0,Math.PI*.40,roof);vaultSurface(x,z,w,d,Math.PI*.60,Math.PI,roof);vaultSurface(x,z,w,d,Math.PI*.40,Math.PI*.60,dark?darkWall:panel);
@@ -526,10 +600,10 @@ function buildUpperGallery(){
  tube(ringArc(9.8*.48,8.75*.48,LEVEL+1.16,0,0,Math.PI*2),.052,metal);
  // Continuous glass balustrade needs no separate internal support posts.
  // Cantilevered, white sculptural exoskeleton. The roof and balcony band follow the actual upper level.
- tube(ringArc(9.62,8.61,LEVEL-.28,.12,.92,Math.PI*2+.22),.22,doubleStone);tube(ringArc(10.02,8.95,LEVEL*2-.12,.10,.92,Math.PI*2+.22,1),.25,doubleStone);
+ exteriorStructureTube(ringArc(9.62,8.61,LEVEL-.28,.12,.92,Math.PI*2+.22),.22,doubleStone);exteriorStructureTube(ringArc(10.02,8.95,LEVEL*2-.12,.10,.92,Math.PI*2+.22,1),.25,doubleStone);
  for(let i=0;i<8;i++){const a=i*Math.PI/4+.14;if(i===0||i===1)continue;
   const points=Array.from({length:32},(_,j)=>{const u=j/31,q=a+.38*Math.sin(u*Math.PI);const r=1.0+.12*Math.sin(u*Math.PI);return new THREE.Vector3(Math.cos(q)*10.1*r,LEVEL-.4+(LEVEL+.27)*u,Math.sin(q)*9*r)});
-  tube(points,.19,doubleStone)
+  exteriorStructureTube(points,.19,doubleStone)
  }
  // The continuous balcony and closed rectangular-to-elliptical transition already seal this area; no suspended structural ribbons.
  for(const a of [.65,2.2,3.8,5.4]){const l=new THREE.PointLight(0xffebd5,66,15,2);l.position.set(7.1*Math.cos(a),13.3,6.2*Math.sin(a));scene.add(l)}
@@ -1142,9 +1216,9 @@ function exteriorShell(){
    surface(v,idx,outer,uv)
   }
   const perimeter=Array.from({length:129},(_,i)=>{const a=i*Math.PI*2/128,c=Math.cos(a),q=Math.sin(a);return new THREE.Vector3(x+10.55*Math.sign(c)*Math.pow(Math.abs(c),.42),7.4+.22*Math.sin(2*a),z+9.55*Math.sign(q)*Math.pow(Math.abs(q),.42))});
-  const wingBand=(points,radius)=>{if(x!==20){tube(points,radius,outer);return}
-   let section=[];for(const p of points){const inside=p.x>6.70-radius&&p.x<10.67+radius&&p.z>2.65-radius&&p.z<6.75+radius;if(inside){if(section.length>1)tube(section,radius,outer);section=[]}else section.push(p)}
-   if(section.length>1)tube(section,radius,outer)
+  const wingBand=(points,radius)=>{if(x!==20){exteriorStructureTube(points,radius,outer);return}
+   let section=[];for(const p of points){const inside=p.x>6.70-radius&&p.x<10.67+radius&&p.z>2.65-radius&&p.z<6.75+radius;if(inside){if(section.length>1)exteriorStructureTube(section,radius,outer);section=[]}else section.push(p)}
+   if(section.length>1)exteriorStructureTube(section,radius,outer)
   };
   wingBand(perimeter,.32);
   // The upper floating decorative band was removed; the continuous main eave remains.
