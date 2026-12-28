@@ -918,7 +918,8 @@ function getAudioBridge(){try{const p=window.opener&&!window.opener.closed?windo
 let galleryGain=1,lastGalleryGain=-1,bridge=getAudioBridge();
 function updateGalleryMusic(dt){
  bridge=bridge||getAudioBridge();if(!bridge||!gallerySession)return;
- const target=room==='cinema'||(dialog.open&&dialog.classList.contains('film-view'))?0:room==='garden'||room==='terrace'?.42:1;
+ const filmPlaying=(domeInside&&domeVideo&&!domeVideo.paused&&!domeVideo.ended)||(dialog.open&&dialog.classList.contains('film-view'));
+ const target=filmPlaying?0:room==='cinema'?.22:room==='garden'||room==='terrace'?.42:1;
  galleryGain+=(target-galleryGain)*Math.min(1,dt*3);if(Math.abs(galleryGain-target)<.006)galleryGain=target;
  if(Math.abs(galleryGain-lastGalleryGain)>.006||galleryGain===target&&lastGalleryGain!==target){try{bridge.setGain(gallerySession,galleryGain);lastGalleryGain=galleryGain}catch{}}
 }
