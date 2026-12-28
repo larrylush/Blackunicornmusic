@@ -886,7 +886,7 @@ function liftCall(target,destination=null){
  liftTravel={start:performance.now(),from:level,to:target,destination,opened:false};playDoorSound();
  updateLiftUI()
 }
-function updateLift(now){
+function updateLift(now,dt){
  if(!liftCabin)return;
  if(liftTravel){const t=(now-liftTravel.start)/1000,travel=4.2*Math.abs(liftTravel.to-liftTravel.from);if(t>travel+.65&&!liftTravel.opened){liftTravel.opened=true;playDoorSound()}
   liftDoorTime=t<.65?1-t/.65:t>travel+.65?Math.min(1,(t-travel-.65)/.65):0;
@@ -896,16 +896,20 @@ function updateLift(now){
   if(t>travel+1.3){const destination=liftTravel.destination;level=liftTravel.to;liftTravel=null;camera.position.set(6.48,level*LEVEL+1.68,LIFT.z);yaw=Math.PI/2;pitch=0;liftDoorTime=1;clearMovement();if(destination)goRoom(destination)}
  }else{
   // Rest the empty cabin on the visitor's level; room shortcuts remain available.
-  liftCabin.position.y=level*LEVEL;liftDoorTime=1
+  liftCabin.position.y=level*LEVEL;if(level===-1){const p=camera.position,want=Math.abs(p.z-LIFT.z)<1.8&&p.x>5.6&&p.x<10.3;liftDoorTime=THREE.MathUtils.clamp(liftDoorTime+(want?1:-1)*dt*4.8,0,1)}else liftDoorTime=1
  }
  updateLiftDoors(liftDoorTime);updateLiftUI();
 }
 function updateLiftUI(){const b=$('lift-panel');if(!b||!camera)return;const inside=Math.abs(camera.position.x-LIFT.x)<1.17&&Math.abs(camera.position.z-LIFT.z)<1.19&&stairProgress===null;b.hidden=!inside;for(let i=-1;i<3;i++){const btn=$('floor-'+i);if(btn){btn.disabled=!!liftTravel||i===level;btn.setAttribute('aria-current',String(i===level))}}}
 
-const UG={main:{x0:-12,x1:7.25,z0:-7,z1:9},extra:{x0:-12,x1:7.25,z0:-19,z1:-7},theatre:{x0:-38.5,x1:-12,z0:-8.5,z1:9},stair:{x0:-36.9,x1:-33.5,z0:-26,z1:-8.5}};
+const UG={main:{x0:-12,x1:7.25,z0:-7,z1:9},extra:{x0:-12,x1:7.25,z0:-19,z1:-7},theatre:{x0:-38.5,x1:-12,z0:-8.5,z1:9},stair:{x0:-36.9,x1:-33.5,z0:-43,z1:-8.5,flightEnd:-32.5}};
 let undergroundRoot=null,ugRooms={},ugTheatreLights=[],ugTheatreLenses=[],ugMode='house',ugFill=null,ugTheatreFill=null,exitBuilding=null,escapeActive=false;
+const ugDoors=[];
+const exitNorth=()=>UG.stair.z0-4.4,exitSouth=()=>UG.stair.z0+5.4;
+const stairHeight=z=>-LEVEL+LEVEL*THREE.MathUtils.clamp((UG.stair.flightEnd-z)/(UG.stair.flightEnd-UG.stair.z0),0,1);
 const inRect=(x,z,r,m=0)=>x>=r.x0+m&&x<=r.x1-m&&z>=r.z0+m&&z<=r.z1-m;
 function basementWalkable(x,z,r=.33){
+ if(ugDoorBlocks(x,z,r)||((x>7.00&&x<7.57)&&Math.abs(z-LIFT.z)<1.17&&liftDoorTime<.72))return false;
  const a=UG.main,b=UG.extra,c=UG.theatre,d=UG.stair;
  if(inRect(x,z,a,r)||inRect(x,z,b,r)||inRect(x,z,c,r)||inRect(x,z,d,r))return true;
  if(x>6.70&&x<10.1&&z>3.43&&z<5.96)return true;
@@ -915,20 +919,52 @@ function basementWalkable(x,z,r=.33){
  if(z>=d.z0-.55&&z<d.z0+r&&x>d.x0+r&&x<d.x1-r)return true;
  return false;
 }
-function escapeGroundZone(x,z){return x>UG.stair.x0-.45&&x<UG.stair.x1+.45&&z>-28.9&&z<-18.2}
+function escapeGroundZone(x,z){const d=UG.stair;return x>d.x0-.48&&x<d.x1+.48&&z>exitNorth()-.45&&z<exitSouth()+.45}
 function escapeGroundWalkable(x,z,r){
  const d=UG.stair;
- // The top pavilion can only be entered through its north-facing doorway.
- if(z<-27.95)return true;
+ if(z<exitNorth()-r-.12)return true;
  if(x<d.x0+r||x>d.x1-r)return false;
+ if(ugDoorBlocks(x,z,r))return false;
  return z<=d.z0+.25||escapeActive;
+}
+// Each double door has a frame and paired hinged leaves. Only nearby doors open.
+function makeUgDoor(parent,{x,z,y,width,height,rot=0,floor=-1,top=false,doorMat,frameMat,barMat}){
+ const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rot;parent.add(g);
+ const add=(p,w,h,d,X,Y,Z,m)=>box(w,h,d,X,Y,Z,m,{parent:p,shadow:false});
+ const rim=.10,leafH=height-rim-.025,leafW=(width-2*rim-.014)/2,leaves=[];
+ for(const sign of [-1,1]){
+  add(g,rim,height,.22,sign*(width-rim)/2,height/2,0,frameMat);
+  const pivot=new THREE.Group();pivot.position.set(sign*(width/2-rim),0,0);g.add(pivot);
+  add(pivot,leafW,leafH,.10,-sign*leafW/2,leafH/2+.025,0,doorMat);
+  // A push bar on each side of the leaf and two anchored hinges.
+  for(const s of [-1,1])add(pivot,leafW*.66,.075,.05,-sign*leafW/2,1.08,s*.075,barMat);
+  for(const Y of [.35,leafH-.35])add(pivot,.085,.20,.14,0,Y,.015,frameMat);
+  leaves.push({pivot,sign});
+ }
+ add(g,width,rim,.22,0,height-rim/2,0,frameMat);
+ const door={x,z,y,width,rot,floor,top,leaves,open:0};ugDoors.push(door);return door;
+}
+function ugDoorActive(d){return d.floor===level||(d.top&&level===-1&&escapeActive)}
+function ugDoorBlocks(x,z,r){
+ for(const d of ugDoors){if(!ugDoorActive(d)||d.open>=.78)continue;
+  const dx=x-d.x,dz=z-d.z,c=Math.cos(d.rot),s=Math.sin(d.rot),u=c*dx-s*dz,v=s*dx+c*dz;
+  if(Math.abs(u)<d.width/2+r&&Math.abs(v)<r+.08)return true;
+ }return false;
+}
+function updateUgDoors(dt){
+ const p=camera.position;
+ for(const d of ugDoors){const want=ugDoorActive(d)&&Math.abs(p.y-d.y-1.68)<3.1&&Math.hypot(p.x-d.x,p.z-d.z)<2.9&&!liftTravel;
+  d.open=THREE.MathUtils.clamp(d.open+(want?1:-1)*dt*4.8,0,1);
+  const smooth=d.open*d.open*(3-2*d.open);
+  for(const {pivot,sign} of d.leaves)pivot.rotation.y=-sign*Math.PI*.49*smooth;
+ }
 }
 function updateEscapeElevation(x,z){
  const d=UG.stair,inside=x>d.x0+.25&&x<d.x1-.25;
  if(level===0&&inside&&z>d.z0&&z<d.z0+.26){level=-1;escapeActive=true;ensureUnderground()}
  if(level!==-1)return;
  if(inside&&z<=d.z1&&z>=d.z0-.6){
-  escapeActive=true;const u=THREE.MathUtils.clamp((d.z1-z)/(d.z1-d.z0),0,1);camera.position.y=-LEVEL+LEVEL*u+1.68;
+  escapeActive=true;camera.position.y=stairHeight(z)+1.68;
   if(z<=d.z0){level=0;escapeActive=false;camera.position.y=1.68}
  }else{escapeActive=false;camera.position.y=-LEVEL+1.68}
 }
@@ -958,14 +994,14 @@ function buildUnderground(){
  // Dark lining on the theatre-facing side of the shared exhibition wall.
  for(const [a,b] of [[-8.5,-2.1],[2.1,9]])add(theatre,.055,H,b-a,-12.20,y+H/2,(a+b)/2,black);
  add(theatre,.055,H-3.4,4.2,-12.20,y+(H+3.4)/2,0,black);
- // Open dark double door leaves keep the theatre entrance walkable.
- for(const z of [-2.04,2.04]){add(theatre,1.55,3.35,.10,-12.94,y+1.675,z,black);add(theatre,.12,.08,.42,-13.48,y+1.1,z,rig);}
+ // Full-height framed doors, closed until approached.
+ makeUgDoor(theatre,{x:-12.08,z:0,y,width:4.2,height:3.4,rot:Math.PI/2,doorMat:black,frameMat:rig,barMat:steel});
+ makeUgDoor(main,{x:-2,z:-7.08,y,width:5.4,height:3.4,doorMat:pale,frameMat:rig,barMat:steel});
  for(const [g,R] of [[main,UG.main],[extra,UG.extra]]){
   for(let x=R.x0+2.6;x<R.x1-1;x+=4.5)add(g,.16,.035,R.z1-R.z0-1.6,x,y+H-.02,(R.z0+R.z1)/2,strip);
  }
  plaque(main,['THEATRE','LIVE SPACE'], -11.88,y+3.85,0,Math.PI/2);
  plaque(main,['GALLERY II','EXHIBITIONS'], -2,y+3.85,-6.88,0);
- plaque(main,['ELEVATOR','GROUND · LIBRARY'],7.12,y+3.85,4.7,-Math.PI/2);
  plaque(extra,['MAIN EXHIBITION','THEATRE · ELEVATOR'],-2,y+3.85,-7.12,Math.PI);
  // Locked technical door: flat steel leaf in an uninterrupted collision wall.
  add(main,2.1,2.65,.10,-4,y+1.325,8.91,steel);
@@ -985,39 +1021,50 @@ function buildUnderground(){
  ugFill=new THREE.HemisphereLight(0xe9edff,0xa4a09a,1.45);root.add(ugFill);
  ugTheatreFill=new THREE.HemisphereLight(0xd6d9e8,0x49454c,.8);theatre.add(ugTheatreFill);
  plaque(theatre,['EXHIBITION','ELEVATOR'],-12.13,y+3.85,0,-Math.PI/2,2.8,true);
- plaque(theatre,['FIRE EXIT','↑ STAIRS'],(UG.stair.x0+UG.stair.x1)/2,y+3.85,-8.38,0,2.6,true);
- const green=new THREE.MeshBasicMaterial({color:0x9ed6af,toneMapped:false});add(theatre,.7,.08,.05,-35.2,y+3.4,-8.36,green);
- // Real staircase, with a continuous collision height following its treads.
+ // The escape is a long level passage followed by a steeper flight.
  const d=UG.stair,st=new THREE.Group();root.add(st);ugRooms.escape=st;
- const count=45,run=(d.z1-d.z0)/count,rise=LEVEL/count,cx=(d.x0+d.x1)/2,sw=d.x1-d.x0;
- // Open fire-rated door leaves and luminous exit sign at the lower landing.
- for(const x of [d.x0+.10,d.x1-.10]){add(st,.10,2.65,1.15,x,y+1.325,d.z1+.58,black);add(st,.12,.08,.65,x,y+1.1,d.z1+.62,steel);}
- const exitSign=new THREE.MeshBasicMaterial({map:textTexture(['FIRE EXIT','↑'],512,256,{dark:true}),toneMapped:false,transparent:true});makePlane(1.25,.55,exitSign,cx,y+3.05,d.z1+.08,0,st);add(st,.85,.10,.12,cx,y+2.85,d.z1+.10,green);
- for(let i=0;i<count;i++){const top=y+rise*(i+1),z=d.z1-(i+.5)*run;add(st,sw,.18,run+.008,cx,top-.09,z,steel);add(st,sw,rise,.028,cx,top-rise/2,z+run/2,steel)}
- // Tunnel side walls extend below grade; the ground-level pavilion continues above them.
- for(const x of [d.x0-.10,d.x1+.10])add(st,.20,LEVEL,d.z1-d.z0,x,y+LEVEL/2,(d.z0+d.z1)/2,pale);
- add(st,sw,.18,10.4,cx,-.12,-13.7,roof); // cover lower flight only
- for(let i=0;i<7;i++){const z=d.z1-(i+.5)*(d.z1-d.z0)/7;const u=(d.z1-z)/(d.z1-d.z0),Y=y+LEVEL*u+2.0;add(st,.07,.15,.65,d.x0+.06,Y,z,strip)}
+ const count=42,run=(d.flightEnd-d.z0)/count,rise=LEVEL/count,cx=(d.x0+d.x1)/2,sw=d.x1-d.x0;
+ const green=new THREE.MeshBasicMaterial({color:0x9ed6af,toneMapped:false});
+ makeUgDoor(st,{x:cx,z:d.z1-.08,y,width:sw,height:3.4,doorMat:black,frameMat:rig,barMat:steel});
+ plaque(theatre,['FIRE EXIT','↑ STAIRS'],cx,y+3.82,d.z1+.12,0,2.4,true);
+ add(theatre,.72,.10,.08,cx,y+3.5,d.z1+.13,green);
+ const corridorLength=d.z1-d.flightEnd,cz=(d.z1+d.flightEnd)/2;
+ add(st,sw,.18,corridorLength,cx,y-.09,cz,steel);
+ add(st,sw,.18,corridorLength,cx,y+3.49,cz,roof);
+ for(const x of [d.x0-.10,d.x1+.10])add(st,.20,3.4,corridorLength,x,y+1.7,cz,pale);
+ for(let i=0;i<count;i++){const top=y+rise*(i+1),z=d.flightEnd-(i+.5)*run;add(st,sw,.18,run+.008,cx,top-.09,z,steel);add(st,sw,rise,.028,cx,top-rise/2,z+run/2,steel)}
+ const flight=(d.flightEnd-d.z0),slope=Math.atan2(LEVEL,flight),length=Math.hypot(flight,LEVEL),mid=(d.flightEnd+d.z0)/2;
+ const cap=add(st,sw+.20,.20,length,cx,y/2+3.49,mid,roof);cap.rotation.x=slope;
+ // Sloped enclosing walls; exact floor/ceiling heights at both ends.
+ const side=pale.clone();side.side=THREE.DoubleSide;
+ for(const x of [d.x0-.015,d.x1+.015])surface([x,y-.15,d.flightEnd,x,-.15,d.z0,x,3.5,d.z0,x,y+3.5,d.flightEnd],[0,1,2,0,2,3],side,null,false,st);
+ for(let z=d.z1-2;z>d.flightEnd;z-=4)add(st,.07,.15,.65,d.x0+.06,y+2.55,z,strip);
+ for(let z=d.flightEnd-1;z>d.z0;z-=1.9)add(st,.07,.15,.65,d.x0+.06,stairHeight(z)+2.35,z,strip);
  root.traverse(o=>o.layers.set(3));return root;
 }
 function buildExitPavilion(){
  const d=UG.stair,cx=(d.x0+d.x1)/2,w=d.x1-d.x0,g=new THREE.Group();g.name='Ground fire escape pavilion';scene.add(g);exitBuilding=g;
- const concrete=concreteClone(archStone),trim=material(0x68706e,.88,0,{envMapIntensity:0}),light=new THREE.MeshBasicMaterial({color:0x9ed6af,toneMapped:false});
+ const concrete=concreteClone(archStone),trim=material(0x68706e,.88,0,{envMapIntensity:0}),leaf=material(0x24292a,.9,0,{envMapIntensity:0}),light=new THREE.MeshBasicMaterial({color:0x9ed6af,toneMapped:false});
  const add=(W,H,D,x,y,z,m)=>box(W,H,D,x,y,z,m,{parent:g,shadow:false});
- for(const x of [d.x0-.12,d.x1+.12])add(.24,2.9,8.9,x,1.45,-23.7,concrete);
- add(w+.48,.24,8.9,cx,3.02,-23.7,concrete);
- add(w+.48,2.9,.24,cx,1.45,-19.25,concrete);
- add(w,.15,2.0,cx,-.075,-27.1,trim);
- for(const x of [d.x0+.35,d.x1-.35])add(.52,2.9,.24,x,1.45,-28.15,concrete);
- add(w, .55,.24,cx,2.63,-28.15,concrete);
- for(const x of [d.x0+.62,d.x1-.62]){add(.10,2.30,.95,x,1.15,-27.60,trim);add(.12,.08,.55,x,1.05,-27.60,light);}
- const t=new THREE.MeshBasicMaterial({map:textTexture(['FIRE EXIT','THEATRE'],768,256,{dark:true}),transparent:true,depthWrite:false,toneMapped:false});makePlane(1.6,.48,t,cx,2.60,-28.29,Math.PI,g);add(.65,.08,.06,cx,2.25,-28.28,light);
+ const lo=exitNorth(),hi=exitSouth(),length=hi-lo,mid=(lo+hi)/2,H=3.65;
+ for(const x of [d.x0-.12,d.x1+.12])add(.24,H,length,x,H/2,mid,concrete);
+ add(w+.48,.24,length,cx,H+.12,mid,concrete);
+ add(w+.48,H,.24,cx,H/2,hi,concrete);
+ // Landing and opaque inner door at the top of the stairs conceal the shaft.
+ add(w,.15,d.z0-lo,cx,-.075,(d.z0+lo)/2,trim);
+ for(const z of [lo,d.z0]){
+  add(w+.24,H-3.3,.24,cx,(H+3.3)/2,z,concrete);
+  makeUgDoor(g,{x:cx,z,y:0,width:w,height:3.3,floor:0,top:z===d.z0,doorMat:leaf,frameMat:trim,barMat:light});
+ }
+ const sign=(z,rot,lines)=>{const t=new THREE.MeshBasicMaterial({map:textTexture(lines,768,256,{dark:true}),transparent:true,depthWrite:false,toneMapped:false});makePlane(1.7,.35,t,cx,3.48,z,rot,g)};
+ sign(lo-.13,Math.PI,['FIRE EXIT','THEATRE']);sign(d.z0+.14,0,['FIRE EXIT','GARDEN']);
+ add(.70,.07,.06,cx,3.34,d.z0+.15,light);
  g.traverse(o=>o.layers.enable(3));
 }
 function ensureUnderground(){if(!undergroundRoot)undergroundRoot=buildUnderground();if(undergroundRoot.parent!==scene)scene.add(undergroundRoot)}
 function updateUnderground(){
- const p=camera.position,nearExit=level===0&&escapeGroundZone(p.x,p.z)&&p.x>UG.stair.x0+.25&&p.x<UG.stair.x1-.25&&p.z>-28&&p.z<UG.stair.z0,needed=level===-1||!!(liftTravel&&(liftTravel.from===-1||liftTravel.to===-1));
- if(needed){ensureUnderground();const r=basementRoom(p.x,p.z);ugRooms.underground.visible=r==='underground'||r==='extra'||r==='theatre'||!!liftTravel;ugRooms.extra.visible=r==='extra'||r==='underground';ugRooms.theatre.visible=r==='theatre'||r==='escape'||r==='underground';ugRooms.escape.visible=r==='escape'||nearExit||r==='theatre';ugFill.visible=level===-1||!!liftTravel||nearExit;ugFill.intensity=r==='theatre'?(ugMode==='blackout'?.12:ugMode==='show'?.55:.75):1.45;}
+ const p=camera.position,nearExit=level===0&&escapeGroundZone(p.x,p.z)&&p.x>UG.stair.x0+.25&&p.x<UG.stair.x1-.25&&p.z>=UG.stair.z0-2.9&&p.z<=UG.stair.z0+.25,needed=nearExit||level===-1||!!(liftTravel&&(liftTravel.from===-1||liftTravel.to===-1));
+ if(needed){ensureUnderground();const r=nearExit?'escape':basementRoom(p.x,p.z);ugRooms.underground.visible=r==='underground'||r==='extra'||r==='theatre'||!!liftTravel;ugRooms.extra.visible=r==='extra'||r==='underground';ugRooms.theatre.visible=r==='theatre'||r==='underground'||(r==='escape'&&p.z>UG.stair.z1-6);ugRooms.escape.visible=r==='escape'||nearExit||r==='theatre';ugFill.visible=level===-1||!!liftTravel||nearExit;ugFill.intensity=r==='theatre'?(ugMode==='blackout'?.12:ugMode==='show'?.55:.75):1.45;}
  else if(undergroundRoot?.parent===scene)scene.remove(undergroundRoot);
  const control=$('theatre-controls');if(control)control.hidden=!(level===-1&&basementRoom(p.x,p.z)==='theatre'&&!liftTravel);
  return {below:level===-1&&!liftTravel||!!(liftTravel&&liftCabin.position.y< -1.5),nearExit,needed};
@@ -1540,7 +1587,7 @@ function build(){
  productShelf(15.6,-7.7,0,'Music & merchandise',others.slice(0,8));
  productShelf(23.0,-7.7,0,'Editions & collections',others.slice(8,16));
  renderer.shadowMap.needsUpdate=true
- });buildWorld();buildGarden();closeAtriumRoofCorners();buildUpperGallery();buildLibrary();carveLiftShaft(liftShaft,true);carveLiftShaft({x0:-36.9,x1:-33.5,z0:-26,z1:-18.5,y0:-.24,y1:.18},true);const beforeLift=new Set(scene.children);buildLift();for(const obj of scene.children)if(!beforeLift.has(obj))obj.traverse(o=>o.layers.enable(3));buildExitPavilion();const beforeDome=new Set(scene.children);buildDome();for(const obj of scene.children)if(!beforeDome.has(obj))obj.traverse(o=>o.layers.enable(2));buildSlidingDoors();exteriorShell();
+ });buildWorld();buildGarden();closeAtriumRoofCorners();buildUpperGallery();buildLibrary();carveLiftShaft(liftShaft,true);carveLiftShaft({x0:UG.stair.x0,x1:UG.stair.x1,z0:UG.stair.z0,z1:exitSouth(),y0:-.24,y1:.18},true);const beforeLift=new Set(scene.children);buildLift();for(const obj of scene.children)if(!beforeLift.has(obj))obj.traverse(o=>o.layers.enable(3));buildExitPavilion();const beforeDome=new Set(scene.children);buildDome();for(const obj of scene.children)if(!beforeDome.has(obj))obj.traverse(o=>o.layers.enable(2));buildSlidingDoors();exteriorShell();
  // Architectural sky: a single soft directional source and diffuse environmental fill.
  for(const [x,z] of [[-5,-4],[5,-4],[-5,4],[5,4]]){const lamp=new THREE.PointLight(0xffe9cf,39,12,2);lamp.position.set(x,5.75,z);scene.add(lamp)}const hemi=new THREE.HemisphereLight(0xeaf4ff,0xb6aea1,1.7);ambientLight=hemi;hemi.layers.enable(2);scene.add(hemi);const sun=new THREE.DirectionalLight(0xfff4df,2.1);sunLight=sun;sun.position.set(-25,40,5);sun.target.position.set(0,0,-23);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.camera,{left:-59,right:59,top:59,bottom:-59,near:1,far:145});sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;sun.shadow.radius=3;scene.add(sun,sun.target);addNightLighting();setTimeOfDay(dayHour);updateLightVisibility()
 }
@@ -1602,7 +1649,7 @@ let last=0;
 function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){last=now;return}const dt=Math.min(.05,(now-(last||now))/1000);last=now;
  if(!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
- updateLift(now);const p=camera.position;setRoom(liftTravel?'lift':stairProgress!==null?'stairs':level===-1?basementRoom(p.x,p.z):level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updateSeatUI();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updatePondAudio();updateLightVisibility();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||liftTravel||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-.6)camera.layers.enable(0)}if(!dialog.open){if(level===0&&!liftTravel&&!projectionOnly)pondReflection?.refresh(camera);renderer.render(scene,camera);if(!projectionOnly&&!ug.below)updateProjected();else if(ug.below)for(const a of projected)a.img.style.display='none'}
+ updateLift(now,dt);updateUgDoors(dt);const p=camera.position;setRoom(liftTravel?'lift':stairProgress!==null?'stairs':level===-1?basementRoom(p.x,p.z):level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updateSeatUI();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updatePondAudio();updateLightVisibility();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||liftTravel||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){if(level===0&&!liftTravel&&!projectionOnly)pondReflection?.refresh(camera);renderer.render(scene,camera);if(!projectionOnly&&!ug.below)updateProjected();else if(ug.below)for(const a of projected)a.img.style.display='none'}
 }
 async function start(){
  try{
