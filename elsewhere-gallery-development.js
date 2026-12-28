@@ -967,7 +967,18 @@ function exteriorShell(){
  // No detached exterior flares: the arch and gable define the garden entry.
 }
 // Atmosphere, real-time reflections and positional water audio.
-let dayHour=22,daylight=1,nightAmount=0,skyUniforms=null,sunLight=null,ambientLight=null;
+function localClockMinutes(date=new Date()){return date.getHours()*60+date.getMinutes()}
+let lastLocalMinute=localClockMinutes(),followLocalTime=true,nextLocalClockCheck=0;
+let dayHour=lastLocalMinute/60,daylight=1,nightAmount=0,skyUniforms=null,sunLight=null,ambientLight=null;
+function updateLocalClock(now,force=false){
+ if(!followLocalTime||(!force&&now<nextLocalClockCheck))return;
+ nextLocalClockCheck=now+1000;const minute=localClockMinutes();
+ if(force||minute!==lastLocalMinute){lastLocalMinute=minute;setTimeOfDay(minute/60)}
+}
+function setFollowLocalTime(enabled){
+ followLocalTime=enabled;const control=$('time-local');control.setAttribute('aria-pressed',String(enabled));control.title=enabled?'Following your local time; click to pause':'Return to your local time';
+ if(enabled)updateLocalClock(performance.now(),true);
+}
 let interiorLights=[],exteriorLights=[],gardenTint=null;
 let pondAudio=null,pondCtx=null,pondGain=null,pondPan=null,soundEnabled=true,pondReflection=null;
 const skyGLSL=`
@@ -1141,7 +1152,7 @@ function setTimeOfDay(hour){
  if(scene.fog)scene.fog.color.setRGB(.009+.11*daylight,.014+.17*daylight,.025+.13*daylight);
  if(pondReflection){pondReflection.uniforms.uDay.value=daylight;pondReflection.invalidate()}
  if(renderer)renderer.shadowMap.needsUpdate=true;
- const mins=Math.round(dayHour*60)%1440;const text=String(Math.floor(mins/60)).padStart(2,'0')+':'+String(mins%60).padStart(2,'0');$('time-display').textContent=text;
+ const mins=Math.round(dayHour*60)%1440;const text=String(Math.floor(mins/60)).padStart(2,'0')+':'+String(mins%60).padStart(2,'0');$('time-display').textContent=text;$('time-slider').value=String(mins);
 }
 function makeReflectingWater(geo,x,z,rx,rz){
  const waterY=.055;
@@ -1263,7 +1274,8 @@ function walkable(x,z){
 function pick(x,y){if(dialog.open||!renderer)return;const rect=renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();ray.layers.mask=camera.layers.mask;ray.setFromCamera(new THREE.Vector2(x/rect.width*2-1,-y/rect.height*2+1),camera);const hit=ray.intersectObjects([...targets,...walls.map(w=>w.mesh).filter(Boolean)],false)[0];if(hit?.object.userData.book)readBook(hit.object.userData.book);else if(hit?.object.userData.seat)sitAt(hit.object.userData.seat);else if(hit?.object.userData.item)inspect(hit.object.userData.item);else if(hit?.object.userData.product)openProduct(hit.object.userData.product);else if(hit?.object.userData.film)openFilm(hit.object.userData.film);else if(hit?.object.userData.shop)openShop(hit.object.userData.shop)}
 function controls(){
  const canvas=renderer.domElement;
- $('time-slider').addEventListener('input',e=>setTimeOfDay(e.target.value));
+ $('time-slider').addEventListener('input',e=>{setFollowLocalTime(false);setTimeOfDay(Number(e.target.value)/60)});
+ $('time-local').onclick=()=>setFollowLocalTime(!followLocalTime);
  $('water-sound').onclick=()=>{soundEnabled=!soundEnabled;initPondAudio();unlockAmbience();$('water-sound').textContent=soundEnabled?'Sound on':'Sound off';$('water-sound').setAttribute('aria-pressed',String(soundEnabled))};
  $('dome-load').onclick=()=>$('dome-file').click();
  const unlock=()=>{initPondAudio();if(pondCtx?.state==='suspended')pondCtx.resume().catch(()=>{});unlockAmbience()};
@@ -1300,7 +1312,7 @@ function controls(){
 const quality='standard';
 function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.15,Math.sqrt(2100000/(w*h))));renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
 let last=0;
-function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){last=now;return}const dt=Math.min(.05,(now-(last||now))/1000);last=now;
+function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){last=now;return}const dt=Math.min(.05,(now-(last||now))/1000);last=now;updateLocalClock(now);
  if(!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
  updateLift(now);const p=camera.position;setRoom(liftTravel?'lift':stairProgress!==null?'stairs':level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updateSeatUI();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updatePondAudio();updateLightVisibility();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;camera.layers.set(projectionOnly?2:0);if(!dialog.open){renderer.render(scene,camera);if(!projectionOnly)updateProjected()}
