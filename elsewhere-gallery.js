@@ -45,7 +45,7 @@ function setupMobileMenus(){
 setupMobileMenus();
 function showDialog(title,content){closeMobileMenus();clearMovement();dialog.classList.remove('film-view','reading-view');$('detail-title').textContent=title;$('detail-body').replaceChildren(content);if(!dialog.open)dialog.showModal()}
 $('detail-close').onclick=()=>dialog.close();dialog.addEventListener('close',()=>{if(dialog.open)return;$('detail-body').replaceChildren();dialog.classList.remove('film-view','reading-view');if(!started)try{getAudioBridge()?.setGain(gallerySession,1)}catch{}});dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
-function inspect(item){const a=el('div','art-detail'),im=el('img');im.src=item.src;im.alt=item.artist+' — '+item.title;const b=el('div');b.append(el('p','muted',item.artist),el('h3',null,item.title),el('p','muted',item.sculpture?'Thames driftwood · originals approximately 40 cm tall; displayed at twice life size (80 cm). Rounded 3D interpretation from a front photograph; depth and reverse are estimated.':item.linde?'Linde exhibition · original title not yet supplied.':item.verified?'From the Wilf Frost exhibition.':'Descriptive label — original title not yet confirmed.'));if(item.source){const source=el('a','pill','Wilf’s website ↗');source.href=item.source;source.target='_blank';source.rel='noopener';b.append(source)}const shop=el('button','pill','Browse original art');shop.onclick=()=>openShop('Art');if(!item.linde)b.append(shop);a.append(im,b);showDialog(item.artist,a)}
+function inspect(item){const a=el('div','art-detail'),im=el('img');im.src=item.src;im.alt=item.artist+' — '+item.title;const b=el('div');b.append(el('p','muted',item.artist),el('h3',null,item.title),el('p','muted',item.sculpture?'Thames driftwood · originals approximately 40 cm tall; displayed at twice life size (80 cm). Rounded 3D interpretation from a front photograph; depth and weathered timber reverse are estimated.':item.linde?'Linde exhibition · original title not yet supplied.':item.verified?'From the Wilf Frost exhibition.':'Descriptive label — original title not yet confirmed.'));if(item.source){const source=el('a','pill','Wilf’s website ↗');source.href=item.source;source.target='_blank';source.rel='noopener';b.append(source)}const shop=el('button','pill','Browse original art');shop.onclick=()=>openShop('Art');if(!item.linde)b.append(shop);a.append(im,b);showDialog(item.artist,a)}
 function safeURL(value){try{const u=new URL(value,location.href);return ['http:','https:'].includes(u.protocol)?u.href:null}catch{return null}}
 function getProducts(){return productsPromise??=fetch('merch.json').then(r=>{if(!r.ok)throw Error('catalogue unavailable');return r.json()}).then(a=>Array.isArray(a)?a:[]).catch(()=>[])}
 async function openShop(filter='All'){
@@ -157,21 +157,20 @@ function artFrame(item,x,z,rot,floorOffset=0){
 
 // The width silhouette is traced in source-photo pixel coordinates. Each row
 // becomes a rounded wooden cross-section, with a closed back, edges and ends.
-// Closed, continuously curved cross-sections, with a colour-gradient reverse.
+// Closed, continuously curved cross-sections with a natural driftwood reverse.
 // Both the silhouette and the front UVs come from the artist photographs.
-function driftwoodModel(item,photoSize,profile,depth,colors,x,z,rotation,baseY,texture){
+function driftwoodModel(item,photoSize,profile,depth,woodOffset,x,z,rotation,baseY,texture,backUniform){
  const g=new THREE.Group();g.position.set(x,baseY,z);g.rotation.y=rotation;scene.add(g);
  const [pw,ph]=photoSize,top=profile[0][0],bottom=profile.at(-1)[0],height=.80,scale=height/(bottom-top);
  const centre=(Math.min(...profile.map(r=>r[1]))+Math.max(...profile.map(r=>r[2])))/2;
- const segments=40,palette=colors.map(c=>new THREE.Color(c));
- const rgb=t=>{const q=t*(palette.length-1),i=Math.min(palette.length-2,Math.floor(q));return palette[i].clone().lerp(palette[i+1],q-i)};
+ const segments=40;
  // Interpolate intermediate cross-sections to avoid a stair-stepped contour.
  const rows=[];for(let j=0;j<profile.length-1;j++){
   const a=profile[j],b=profile[j+1],n=Math.max(1,Math.ceil((b[0]-a[0])/7));
   for(let k=0;k<n;k++){const t=k/n;rows.push(a.map((v,i)=>v+(b[i]-v)*t))}
  }rows.push(profile.at(-1));
- const v=[],uv=[],col=[],mask=[],idx=[];
- const add=(p,tex,c,m)=>{v.push(...p);uv.push(...tex);col.push(c.r,c.g,c.b);mask.push(m);return v.length/3-1};
+ const v=[],uv=[],woodUV=[],mask=[],idx=[];
+ const add=(p,tex,grain,m)=>{v.push(...p);uv.push(...tex);woodUV.push(...grain);mask.push(m);return v.length/3-1};
  for(let j=0;j<rows.length;j++){
   const [py,l,r]=rows[j],t=(py-top)/(bottom-top),yy=(bottom-py)*scale,width=(r-l)*scale;
   const thickness=Math.min(depth,width*.91)*(.96+.035*Math.sin(t*21)+.026*Math.cos(t*37));
@@ -182,9 +181,9 @@ function driftwoodModel(item,photoSize,profile,depth,colors,x,z,rotation,baseY,t
    const px=(l+r)/2+(r-l)*s/2,xx=(px-centre)*scale;
    const zz=bow+thickness*.5*f*(1+.035*Math.sin(3*a+t*12));
    const inset=Math.min(2.7,(r-l)*.12),u=(px-inset*s)/pw;
-   // Painted surface wraps gently at each side; fade to the derived reverse.
+   // Painted surface wraps gently at each side; fade to a longitudinal wood grain.
    const paint=THREE.MathUtils.smoothstep(f,-.20,.27);
-   add([xx,yy,zz],[u,1-py/ph],rgb(t),paint);
+   add([xx,yy,zz],[u,1-py/ph],[.08+woodOffset+i/segments*.64,.03+(1-t)*.94],paint);
   }
  }
  for(let j=0;j<rows.length-1;j++)for(let i=0;i<segments;i++){
@@ -194,20 +193,28 @@ function driftwoodModel(item,photoSize,profile,depth,colors,x,z,rotation,baseY,t
  // the bottom remains flat at the mounting surface so it sits on the plinth.
  for(const j of [0,rows.length-1]){
   const [py,l,r]=rows[j],t=(py-top)/(bottom-top);
-  const c=add([((l+r)/2-centre)*scale,(bottom-py)*scale,.006*Math.sin(t*10)+.003*Math.cos(t*19)],[(l+r)/2/pw,1-py/ph],rgb(t),0);
+  const c=add([((l+r)/2-centre)*scale,(bottom-py)*scale,.006*Math.sin(t*10)+.003*Math.cos(t*19)],[(l+r)/2/pw,1-py/ph],[.40+woodOffset,.03+(1-t)*.94],0);
   for(let i=0;i<segments;i++){const a=j*segments+i,b=j*segments+(i+1)%segments;if(j===0)idx.push(c,a,b);else idx.push(c,b,a)}
  }
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));
- geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+ geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setAttribute('woodUV',new THREE.Float32BufferAttribute(woodUV,2));
  geo.setAttribute('woodPaint',new THREE.Float32BufferAttribute(mask,1));geo.setIndex(idx);geo.computeVertexNormals();
- // Standard PBR lighting, with a smooth per-vertex blend from the projected
- // source photograph to the plain colour-gradient rear. No hard material seam.
- const mat=material(0xffffff,.82,0,{map:texture,vertexColors:true,emissive:0x403b37,emissiveIntensity:.12,side:THREE.FrontSide});
+ // Lower reflectivity preserves the artist's paint contrast under the fixed exhibit spots.
+ // The back uses its own UV channel and an interpreted weathered driftwood albedo.
+ const mat=material(0xffffff,.91,0,{map:texture,envMapIntensity:.12,side:THREE.FrontSide});
  mat.onBeforeCompile=shader=>{
-  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float woodPaint; varying float vWoodPaint;').replace('#include <begin_vertex>','#include <begin_vertex>\nvWoodPaint = woodPaint;');
-  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vWoodPaint;').replace('#include <color_fragment>','diffuseColor.rgb = mix(vColor, diffuseColor.rgb, vWoodPaint);');
+  shader.uniforms.uDriftwood=backUniform;
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float woodPaint; attribute vec2 woodUV; varying float vWoodPaint; varying vec2 vWoodUV;').replace('#include <begin_vertex>','#include <begin_vertex>\nvWoodPaint = woodPaint; vWoodUV = woodUV;');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uDriftwood; varying float vWoodPaint; varying vec2 vWoodUV;').replace('#include <color_fragment>',`
+   vec3 paint = diffuseColor.rgb;
+   float lum = dot(paint, vec3(.2126,.7152,.0722));
+   paint = clamp(mix(vec3(lum),paint,1.20),0.0,1.0);
+   paint = pow(paint,vec3(1.10))*.88;
+   vec3 grain = texture2D(uDriftwood, vWoodUV).rgb * vec3(.93,.91,.89);
+   diffuseColor.rgb = mix(grain,paint,vWoodPaint);
+  `);
  };
- mat.customProgramCacheKey=()=> 'wilf-rounded-driftwood-v2';
+ mat.customProgramCacheKey=()=> 'wilf-rounded-driftwood-v3';
  const mesh=new THREE.Mesh(geo,mat);mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.item=item;g.add(mesh);targets.push(mesh);return g;
 }
 function buildWilfDriftwood(){
@@ -222,6 +229,8 @@ function buildWilfDriftwood(){
  cylinder(.421,.421,.03,.015,recessMat);
  cylinder(radius,radius-.015,.025,.8275,baseMat);
  walls.push({mesh:body,cx:x,cz:z,radius,x0:x-radius,x1:x+radius,z0:z-radius,z1:z+radius});
+ const backUniform={value:wood.map}; // preloaded timber is a temporary/failure fallback
+ textureLoader.load('assets/images/gallery-materials/driftwood-color.jpg',t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;backUniform.value=t;renderer.shadowMap.needsUpdate=true});
  const photo=driftwoodExhibits.map(item=>{
   const t=textureLoader.load(item.src,()=>{renderer.shadowMap.needsUpdate=true});
   t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
@@ -232,16 +241,16 @@ function buildWilfDriftwood(){
  const number5=[[23,253,261],[28,244,270],[36,232,278],[50,218,281],[71,212,287],[91,212,291],[112,214,293],[136,214,295],[152,211,301],[163,210,312],[174,209,324],[190,208,327],[211,209,327],[245,210,327],[277,210,329],[307,210,331],[335,211,331],[365,212,332],[395,212,330],[425,212,329],[454,213,328],[485,213,330],[515,213,329],[545,213,329],[575,214,331],[605,216,332],[635,219,332],[660,220,331],[679,224,332],[694,238,331],[701,262,330],[707,310,325]];
 
  const exhibits=[
-  [driftwoodExhibits[0],[478,618],left,.19,[0xb791a5,0x92768c,0x50687c],photo[0]],
-  [driftwoodExhibits[0],[478,618],right,.17,[0xd2a18c,0x658e7e,0x615d7d],photo[0]],
-  [driftwoodExhibits[1],[542,718],number5,.15,[0xc5a0a5,0xb96c87,0x4f8198],photo[1]]
+  [driftwoodExhibits[0],[478,618],left,.19,.00,photo[0]],
+  [driftwoodExhibits[0],[478,618],right,.17,.12,photo[0]],
+  [driftwoodExhibits[1],[542,718],number5,.15,.25,photo[1]]
  ];
- exhibits.forEach(([item,size,profile,depth,colors,tex],i)=>{
+ exhibits.forEach(([item,size,profile,depth,woodOffset,tex],i)=>{
   const a=Math.PI/2+i*2*Math.PI/3,dx=Math.sin(a),dz=Math.cos(a),r=.232;
-  driftwoodModel(item,size,profile,depth,colors,x+dx*r,z+dz*r,a,baseY,tex);
+  driftwoodModel(item,size,profile,depth,woodOffset,x+dx*r,z+dz*r,a,baseY,tex,backUniform);
   const label=makePlane(.29,.095,new THREE.MeshBasicMaterial({map:textTexture([item.title,'Wilf Frost'],768,256),transparent:true,depthWrite:false}),x+dx*(radius+.012),.68,z+dz*(radius+.012),a);
   label.userData.item=item;targets.push(label);
-  const light=new THREE.SpotLight(0xfff0dc,28,6,Math.PI/7,.7,2);light.position.set(x+dx*1.35,3.55,z+dz*1.35);light.target.position.set(x+dx*r,1.20,z+dz*r);scene.add(light,light.target);
+  const light=new THREE.SpotLight(0xfff4e8,16,6,Math.PI/7,.8,2);light.userData.sculptureAccent=true;light.position.set(x+dx*1.35,3.55,z+dz*1.35);light.target.position.set(x+dx*r,1.20,z+dz*r);scene.add(light,light.target);
  });
 }
 
@@ -658,7 +667,7 @@ function buildLibrary(){
   const stem=new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,.58,24),metal);stem.position.y=.29;g.add(stem);
   const lampStem=new THREE.Mesh(new THREE.CylinderGeometry(.022,.032,.64,20),metal);lampStem.position.y=.91;g.add(lampStem);
   const shade=new THREE.Mesh(new THREE.CylinderGeometry(.15,.26,.23,40,1,true),material(0x8e785b,.82,0,{side:THREE.DoubleSide,emissive:0xa87842,emissiveIntensity:0}));shade.material.userData.libraryLampShade=true;shade.position.y=1.27;g.add(shade);
-  const glow=new THREE.Mesh(new THREE.SphereGeometry(.068,24,12),new THREE.MeshBasicMaterial({color:0xffd49f}));glow.position.y=1.23;g.add(glow);
+  const glow=new THREE.Mesh(new THREE.SphereGeometry(.068,24,12),new THREE.MeshBasicMaterial({color:0xffd49f}));glow.material.userData.buildingGlow=true;glow.position.y=1.23;g.add(glow);
   const lamp=new THREE.PointLight(0xffce92,11,4,2);lamp.userData.libraryReadingLamp=true;lamp.position.y=1.17;g.add(lamp);
  }
  // Three dimmable overhead lights; the terrace follows daylight independently.
@@ -1161,7 +1170,7 @@ function addNightLighting(){
  scene.traverse(o=>{if(o.isPointLight||o.isSpotLight)interiorLights.push([o,o.intensity])});
  const points=[[-31.6,-5,-29.6,-3],[-31.6,5,-29.6,3],[31.6,-5,29.6,-3],[31.6,5,29.6,3],[-12,-20,-9.6,-20],[12,-20,9.6,-20],[-6.5,-29,-6,-26.8],[6.5,-29,6,-26.8],[-12,21,-9.2,21],[12,21,9.2,21],[0,34,0,30.5]];
  const fixtureMat=material(0x393e3d,.46,.25);const glowMat=new THREE.MeshBasicMaterial({color:0xffe6b5});glowMat.userData.nightFixture=true;
- for(const [x,z,tx,tz] of points){const l=new THREE.SpotLight(0xffdca2,0,19,Math.PI/4,.88,1.6);l.position.set(x,.32,z);l.target.position.set(tx,6.1,tz);scene.add(l,l.target);exteriorLights.push([l,115]);
+ for(const [x,z,tx,tz] of points){const l=new THREE.SpotLight(0xffdca2,0,19,Math.PI/4,.88,1.6);l.position.set(x,.32,z);l.userData.buildingFacade=true;l.target.position.set(tx,6.1,tz);scene.add(l,l.target);exteriorLights.push([l,115]);
   const b=new THREE.Mesh(new THREE.CylinderGeometry(.13,.17,.22,14),fixtureMat);b.position.set(x,.12,z);scene.add(b);
   const a=new THREE.Mesh(new THREE.SphereGeometry(.055,10,8),glowMat);a.position.set(x,.25,z);scene.add(a)
  }
@@ -1172,48 +1181,67 @@ function addNightLighting(){
   const glow=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),glowMat);glow.position.set(x,.77,z);scene.add(glow)
  }
 }
-let activeLightLevel='',libraryDimmerOverride=null;
+// One manual master for the complete building. 100% is the original light
+// intensity; 70% is the default, with the sculpture display rig exempt.
+let activeLightLevel='',buildingLightLevel=.70,sunBaseIntensity=0;
+try{const saved=localStorage.getItem('elsewhere-building-light');if(saved!==null&&Number.isFinite(Number(saved)))buildingLightLevel=Math.max(0,Math.min(1,Number(saved)))}catch{}
 const libraryDayFactor=()=>THREE.MathUtils.smoothstep(daylight,.015,.80);
-const libraryOverheadLevel=()=>libraryDimmerOverride??(.25+.75*libraryDayFactor());
-function syncLibraryDimmer(){
- const value=Math.round(libraryOverheadLevel()*100),input=$('library-light-slider'),output=$('library-light-value');
+const buildingInterior=()=>room!=='garden'&&room!=='terrace';
+function syncBuildingDimmer(){
+ const value=Math.round(buildingLightLevel*100),input=$('building-light-slider'),output=$('building-light-value');
  if(input)input.value=String(value);if(output)output.textContent=value+'%';
 }
-function setLibraryDimmer(value){
- libraryDimmerOverride=THREE.MathUtils.clamp(Number(value)/100,0,1);
- for(const [light,base] of interiorLights)if(light.userData.libraryOverhead)light.intensity=base*.94*libraryOverheadLevel();
- activeLightLevel='';lastLibraryLighting=-1;updateLightVisibility();syncLibraryDimmer();
+function applyBuildingLights(){
+ for(const [light,base] of interiorLights){
+  if(light.userData.sculptureAccent){light.intensity=base;continue}
+  let factor=.94+nightAmount*.25;
+  if(light.userData.libraryOverhead)factor=.94;
+  else if(light.userData.libraryDaylight)factor=.94*libraryDayFactor();
+  else if(light.userData.libraryReadingLamp)factor=.94+nightAmount*.62;
+  light.intensity=base*factor*buildingLightLevel;
+ }
+ for(const [light,base] of exteriorLights)light.intensity=base*nightAmount*.55*(light.userData.buildingFacade?buildingLightLevel:1);
+ if(panel)panel.color.setRGB(.86+.10*daylight,.76+.12*daylight,.62+.15*daylight).multiplyScalar(buildingLightLevel);
+ if(amber)amber.color.setRGB(1,.65+.16*daylight,.31+.24*daylight).multiplyScalar(buildingLightLevel);
+}
+function setBuildingDimmer(value){
+ buildingLightLevel=THREE.MathUtils.clamp(Number(value)/100,0,1);
+ try{localStorage.setItem('elsewhere-building-light',String(buildingLightLevel))}catch{}
+ applyBuildingLights();activeLightLevel='';lastLibraryLighting='';updateLightVisibility();syncBuildingDimmer();
+ if(pondReflection)pondReflection.invalidate();if(renderer)renderer.shadowMap.needsUpdate=true;
 }
 
-const originalEnvironmentIntensity=new Map(),libraryLabels=new Set(),libraryShades=new Set();
-let lastLibraryLighting=-1;
+const originalEnvironmentIntensity=new Map(),libraryLabels=new Set(),libraryShades=new Set(),buildingGlows=new Map();
+let lastLibraryLighting='';
 function updateLibraryLighting(){
- const floor=liftTravel?liftTravel.to:level;
- const lightFactor=floor===2?Math.max(libraryDayFactor(),libraryOverheadLevel()):1;
- if(Math.abs(lightFactor-lastLibraryLighting)<.001)return;
- lastLibraryLighting=lightFactor;
- // At zero overhead light, retain the reading lamp and tiny navigation fill.
- // Update material scalars on floor or time-of-day changes, never on every animation frame.
+ const floor=liftTravel?liftTravel.to:level,inside=buildingInterior(),master=inside?buildingLightLevel:1;
+ const key=floor+'|'+inside+'|'+master+'|'+daylight;
+ if(key===lastLibraryLighting)return;lastLibraryLighting=key;
+ // Dim reflected and diffuse interior light as well as actual fixtures.
+ // The sky/day-night cycle, terrace and garden are not globally darkened.
+ const lightFactor=floor===2&&inside?Math.max(libraryDayFactor(),buildingLightLevel):1;
  scene.traverse(o=>{if(!o.isMesh)return;for(const m of Array.isArray(o.material)?o.material:[o.material]){
   if(m?.isMeshStandardMaterial&&!originalEnvironmentIntensity.has(m))originalEnvironmentIntensity.set(m,m.envMapIntensity);
   if(m?.userData.libraryBookLabel)libraryLabels.add(m);
   if(m?.userData.libraryLampShade)libraryShades.add(m);
+  if(m?.userData.buildingGlow&&!buildingGlows.has(m))buildingGlows.set(m,m.color.clone());
  }});
- for(const [m,base] of originalEnvironmentIntensity)m.envMapIntensity=base*(.035+.965*lightFactor);
- for(const m of libraryLabels)m.color.setScalar(.12+.88*lightFactor);
- for(const m of libraryShades)m.emissiveIntensity=.33*nightAmount;
- if(ambientLight)ambientLight.intensity=(.32+1.38*daylight)*(.14+.86*lightFactor);
- if(glass)glass.emissiveIntensity=.20*nightAmount*lightFactor;
+ for(const [m,base] of originalEnvironmentIntensity)m.envMapIntensity=base*master*(.035+.965*lightFactor);
+ for(const m of libraryLabels)m.color.setScalar(.12+.88*buildingLightLevel*lightFactor);
+ for(const m of libraryShades)m.emissiveIntensity=.33*nightAmount*buildingLightLevel;
+ for(const [m,base] of buildingGlows)m.color.copy(base).multiplyScalar(buildingLightLevel);
+ if(ambientLight)ambientLight.intensity=(.32+1.38*daylight)*master*(.14+.86*lightFactor);
+ if(sunLight)sunLight.intensity=sunBaseIntensity*master;
+ if(glass)glass.emissiveIntensity=.20*nightAmount*master*lightFactor;
 }
 function updateLightVisibility(){
- const activeFloor=liftTravel?liftTravel.to:level;const key=activeFloor+'|'+(nightAmount>.015)+'|'+(daylight>.015)+'|'+(libraryOverheadLevel()>.001);if(activeLightLevel===key)return;activeLightLevel=key;
+ const activeFloor=liftTravel?liftTravel.to:level;const key=activeFloor+'|'+(nightAmount>.015)+'|'+(daylight>.015)+'|'+buildingInterior()+'|'+buildingLightLevel;if(activeLightLevel===key)return;activeLightLevel=key;
  for(const [l] of interiorLights){
-  if(l.parent===liftCabin){l.visible=true;continue}
+  if(l.parent===liftCabin){l.visible=buildingLightLevel>.001;continue}
   const pos=l.getWorldPosition(new THREE.Vector3()),floor=pos.y>=LEVEL*2-.5?2:pos.y>=LEVEL-.5?1:0;
-  l.visible=floor===activeFloor&&(l.userData.libraryOverhead?libraryOverheadLevel()>.001:(!l.userData.libraryDaylight||daylight>.015));
+  l.visible=floor===activeFloor&&(l.userData.sculptureAccent||buildingLightLevel>.001)&&(l.userData.libraryOverhead||!l.userData.libraryDaylight||daylight>.015);
  }
- // Fixed exterior bank, never room/proximity triggered. At daytime its power is zero.
- // Select the four main facade washes and two garden entrance washes.
+ // Facade lamps follow the master; outdoor pathway lamps retain their night cycle.
  for(let i=0;i<exteriorLights.length;i++)exteriorLights[i][0].visible=activeFloor===0&&nightAmount>.015&&i<6;
  updateLibraryLighting();
 }
@@ -1223,20 +1251,12 @@ function setTimeOfDay(hour){
  const twilight=Math.max(0,1-Math.abs(alt)/.38);
  const dir=new THREE.Vector3(Math.cos(theta)*.88,Math.max(-.25,alt),-.42).normalize();
  if(skyUniforms){skyUniforms.uDay.value=daylight;skyUniforms.uTwilight.value=twilight;skyUniforms.uSunDir.value.copy(dir)}
- if(sunLight){sunLight.position.copy(dir).multiplyScalar(44).add(new THREE.Vector3(0,5,-12));sunLight.position.y=Math.max(4,sunLight.position.y);sunLight.intensity=2.3*THREE.MathUtils.smoothstep(alt,-.04,.5);sunLight.color.setRGB(1,.89+.10*daylight,.72+.24*daylight);sunLight.castShadow=alt>-.025}
+ if(sunLight){sunLight.position.copy(dir).multiplyScalar(44).add(new THREE.Vector3(0,5,-12));sunLight.position.y=Math.max(4,sunLight.position.y);sunBaseIntensity=2.3*THREE.MathUtils.smoothstep(alt,-.04,.5);sunLight.color.setRGB(1,.89+.10*daylight,.72+.24*daylight);sunLight.castShadow=alt>-.025}
  if(ambientLight){ambientLight.intensity=.32+1.38*daylight;ambientLight.color.setRGB(.42+.49*daylight,.55+.40*daylight,.85+.15*daylight);ambientLight.groundColor.setRGB(.17+.49*daylight,.19+.44*daylight,.25+.33*daylight)}
- for(const [light,base] of interiorLights){
-  if(light.userData.libraryOverhead)light.intensity=base*.94*libraryOverheadLevel();
-  else if(light.userData.libraryDaylight)light.intensity=base*.94*libraryDayFactor();
-  else if(light.userData.libraryReadingLamp)light.intensity=base*(.94+nightAmount*.62);
-  else light.intensity=base*(.94+nightAmount*.25);
- }
- for(const [light,base] of exteriorLights)light.intensity=base*nightAmount*.55;updateLightVisibility();
- if(glass){glass.color.setRGB(.70+.15*daylight,.78+.17*daylight,.79+.17*daylight);glass.emissive=new THREE.Color(0xffcf88);glass.emissiveIntensity=.20*nightAmount}
- // Refresh the library's night-only indirect fill even when the floor has not changed.
- lastLibraryLighting=-1;updateLibraryLighting();syncLibraryDimmer();
- if(panel)panel.color.setRGB(.86+.10*daylight,.76+.12*daylight,.62+.15*daylight);
- if(amber)amber.color.setRGB(1,.65+.16*daylight,.31+.24*daylight);
+ applyBuildingLights();
+ if(glass){glass.color.setRGB(.70+.15*daylight,.78+.17*daylight,.79+.17*daylight);glass.emissive=new THREE.Color(0xffcf88)}
+ // Force a refresh even when the time control changes without changing floors.
+ lastLibraryLighting='';activeLightLevel='';updateLightVisibility();syncBuildingDimmer();
  if(!gardenTint)gardenTint=new THREE.Color();gardenTint.setRGB(.055+.745*daylight,.075+.805*daylight,.12+.68*daylight);
  if(scene.fog)scene.fog.color.setRGB(.009+.11*daylight,.014+.17*daylight,.025+.13*daylight);
  if(pondReflection){pondReflection.uniforms.uDay.value=daylight;pondReflection.invalidate()}
@@ -1370,7 +1390,7 @@ function controls(){
  const unlock=()=>{initPondAudio();if(pondCtx?.state==='suspended')pondCtx.resume().catch(()=>{});unlockAmbience()};
  document.addEventListener('visibilitychange',()=>{if(document.hidden){updateAmbience(0);if(pondGain&&pondCtx)pondGain.gain.setTargetAtTime(0,pondCtx.currentTime,.1)}});
  window.addEventListener('pointerdown',unlock,{passive:true});window.addEventListener('keydown',unlock,{passive:true});
- $('library-light-slider').addEventListener('input',e=>setLibraryDimmer(e.target.value));
+ $('building-light-slider').addEventListener('input',e=>setBuildingDimmer(e.target.value));
  $('fov-slider').addEventListener('input',e=>{camera.fov=Number(e.target.value);camera.updateProjectionMatrix();$('fov-value').textContent=camera.fov+'°'});$('sit-control').onclick=()=>seated?standUp():sitAt(nearestSeat());
 
  const view=$('view');
