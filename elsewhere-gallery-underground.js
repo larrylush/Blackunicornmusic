@@ -1,4 +1,9 @@
 const $=id=>document.getElementById(id);
+let lowRes=matchMedia('(pointer:coarse)').matches;
+try{const saved=localStorage.getItem('elsewhere-low-res');if(saved!==null)lowRes=saved==='1'}catch{}
+function syncLowRes(){const b=$('low-res');if(b){b.textContent='Mobile / Low Res: '+(lowRes?'On':'Off');b.setAttribute('aria-pressed',String(lowRes))}}
+function toggleLowRes(){lowRes=!lowRes;try{localStorage.setItem('elsewhere-low-res',lowRes?'1':'0')}catch{}syncLowRes();if(renderer)resize();if(pondReflection){pondReflection.uniforms.uLiveReflection.value=lowRes?0:1;pondReflection.invalidate()}}
+$('low-res').addEventListener('click',toggleLowRes);syncLowRes();
 const artworkLabels=[
  {title:'Happy in Their Skins',verified:true,source:'https://www.wilfisms.com/buy-art#comp-mj92wifb'},
  {title:'Two figures beneath a heart',verified:false},
@@ -632,6 +637,20 @@ function gardenGroundTexture(kind){
  else{for(let i=0;i<5900;i++){const x=rand()*512,y=rand()*512,r=.35+rand()*1.25,gray=113+rand()*73;ctx.fillStyle='rgba('+Math.round(gray+9)+','+Math.round(gray+4)+','+Math.round(gray-6)+',.44)';ctx.beginPath();ctx.ellipse(x,y,r,r*(.5+rand()*.5),rand()*Math.PI,0,Math.PI*2);ctx.fill()}}
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t
 }
+// One unique meadow texture across the entire landscape; not a repeated tile.
+function meadowTexture(){
+ const size=1024,c=document.createElement('canvas');c.width=c.height=size;const ctx=c.getContext('2d');let seed=92653;
+ const rand=()=>{seed=seed*16807%2147483647;return seed/2147483647};
+ const grids=[9,27,83,197].map(n=>({n,a:Float32Array.from({length:(n+1)*(n+1)},rand)}));
+ const sample=(g,x,y)=>{const u=x*g.n/size,v=y*g.n/size,i=Math.floor(u),j=Math.floor(v),fx=u-i,fy=v-j,a=fx*fx*(3-2*fx),b=fy*fy*(3-2*fy),k=j*(g.n+1)+i;return (g.a[k]*(1-a)+g.a[k+1]*a)*(1-b)+(g.a[k+g.n+1]*(1-a)+g.a[k+g.n+2]*a)*b};
+ const img=ctx.createImageData(size,size),p=img.data;
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const broad=sample(grids[0],x,y)-.5,mid=sample(grids[1],x,y)-.5,fine=sample(grids[2],x,y)-.5,small=sample(grids[3],x,y)-.5,grain=rand()-.5;
+  const shade=17*broad+13*mid+9*fine+6*small+5*grain,dry=Math.max(0,broad*.65+mid*.45),i=(y*size+x)*4;
+  p[i]=74+shade+20*dry;p[i+1]=86+shade+4*dry;p[i+2]=56+shade+9*dry;p[i+3]=255;
+ }
+ ctx.putImageData(img,0,0);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
+}
 let gardenPathOrder=0;
 function gardenPath(points,width,mat,closed=false){
  const pathOrder=gardenPathOrder++,pathLift=.028+pathOrder*.006;
@@ -898,17 +917,6 @@ function buildGardenNature(){
  // are only coordinates, not modelled trees, planters or collision obstacles.
  const beds=[[-20,-41],[-20,-55],[-31,-29],[-39,-24],[-12,-34],[-14,-54],[-24,-16],[20,-52],[28,-54],[33,-48],[44,-33],[12,-34],[18,-46],[32,13],[-31,18],[19,31],[-19,31]];
  let seed=846129;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
- // Low drifting ground mist: one small batched mesh, no ray-marching.
- const mv=[],mu=[],mi=[];
- for(const [x,z,w,d,y] of [[-12,-48,15,12,.34],[11,-49,14,12,.42],[-21,-42,15,10,.63],[21,-43,16,11,.70],[-30,-20,15,8,.35],[34,-25,15,10,.43],[-8,-55,12,8,.78],[10,-56,13,9,.50]]){
-  const nx=Math.ceil(w/.8),nz=Math.ceil(d/.8),base=mv.length/3;
-  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const u=i/nx,v=j/nz,X=x+(u-.5)*w,Z=z+(v-.5)*d;mv.push(X,terrainHeight(X,Z)+y,Z);mu.push(u,v);if(i<nx&&j<nz){const k=base+j*(nx+1)+i,l=k+nx+1;mi.push(k,l,k+1,k+1,l,l+1)}}
- }
- const mg=new THREE.BufferGeometry();mg.setAttribute('position',new THREE.Float32BufferAttribute(mv,3));mg.setAttribute('uv',new THREE.Float32BufferAttribute(mu,2));mg.setIndex(mi);mg.computeBoundingSphere();
- const mistMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,toneMapped:false,uniforms:{uTime:{value:0},uNight:{value:0}},
- vertexShader:'varying vec2 vUV;varying vec3 vWorld;void main(){vUV=uv;vWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);}',
- fragmentShader:'varying vec2 vUV;varying vec3 vWorld;uniform float uTime;uniform float uNight;void main(){vec2 p=vWorld.xz*.19;float a=sin(p.x+uTime*.08)*sin(p.y*.82-uTime*.055);float b=sin(p.x*.55+p.y*.63+uTime*.045);float edge=pow(max(0.,sin(vUV.x*3.14159)*sin(vUV.y*3.14159)),1.6);float nearFade=smoothstep(.35,2.1,distance(cameraPosition,vWorld));float valley=1.-smoothstep(.76,1.42,vWorld.y);gl_FragColor=vec4(.54,.65,.76,edge*nearFade*valley*(.075+.065*(a*.5+b*.5+.5))*uNight);}'});
- const mist=new THREE.Mesh(mg,mistMat);mist.name='Low nocturnal garden mist';mist.visible=false;mist.renderOrder=2;scene.add(mist);
  // Fireflies are soft GPU point sprites, not individual lights.
  const fv=[],fp=[];for(let i=0;i<56;i++){const bed=beds[i%beds.length];{const x=bed[0]+(rand()-.5)*4,z=bed[1]+(rand()-.5)*4;fv.push(x,terrainHeight(x,z)+.45+rand()*1.9,z)}fp.push(rand()*Math.PI*2)}
  const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.Float32BufferAttribute(fv,3));fg.setAttribute('aPhase',new THREE.Float32BufferAttribute(fp,1));fg.computeBoundingSphere();fg.boundingSphere.radius+=2;
@@ -930,14 +938,13 @@ function buildGardenNature(){
  const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.Float32BufferAttribute(bv,3));bg.setAttribute('aWing',new THREE.Float32BufferAttribute(bw,1));bg.setAttribute('aPhase',new THREE.Float32BufferAttribute(bp,1));bg.computeBoundingSphere();bg.boundingSphere.radius+=2;
  const birdMat=new THREE.ShaderMaterial({side:THREE.DoubleSide,toneMapped:false,uniforms:{uTime:{value:0}},vertexShader:'attribute float aWing;attribute float aPhase;uniform float uTime;void main(){vec3 p=position;p.y+=aWing*sin(uTime*5.+aPhase)*.66;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}',fragmentShader:'void main(){gl_FragColor=vec4(.075,.095,.105,1.);}'});
  const birds=new THREE.Mesh(bg,birdMat);birds.name='Occasional daytime bird flock';birds.visible=false;scene.add(birds);
- gardenNature={mist,fireflies,birds,mistMat,fireMat,birdMat,start:performance.now()*.001};
+ gardenNature={fireflies,birds,fireMat,birdMat,start:performance.now()*.001};
 }
 function updateGardenNature(now){
  if(!gardenNature)return;const n=gardenNature,t=now*.001,elapsed=t-n.start;
  const exterior=!liftTravel&&(room==='garden'||room==='terrace'||room==='library'||room==='sauna'&&!isSaunaInterior(camera.position.x,camera.position.z));
  const night=THREE.MathUtils.smoothstep(nightAmount,.38,.9),day=daylight>.70;
- n.mist.visible=exterior&&night>.015;n.fireflies.visible=n.mist.visible&&level===0;
- if(n.mist.visible){n.mistMat.uniforms.uTime.value=t;n.mistMat.uniforms.uNight.value=night;}
+ n.fireflies.visible=exterior&&night>.015&&level===0;
  if(n.fireflies.visible){n.fireMat.uniforms.uTime.value=t;n.fireMat.uniforms.uNight.value=night;}
  const cycle=(elapsed+48)%70,active=cycle<20;
  n.birds.visible=exterior&&day&&active;
@@ -1752,10 +1759,14 @@ function updateDome(dt,now){
  if(domeMaterial)domeMaterial.uniforms.uClock.value=now*.001;if(inside)updateDomeUI();else if(!$('dome-hud').hidden)$('dome-hud').hidden=true
 }
 function buildWorld(){
- const lawnTex=gardenGroundTexture('grass');lawnTex.repeat.set(78,78);
+ const lawnTex=meadowTexture(),meadowDetail=gardenGroundTexture('grass');
  const lawn=material(0xffffff,.93,0,{map:lawnTex,transparent:true,depthWrite:true,alphaTest:.02,fog:false});
- lawn.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGardenWorld;').replace('#include <begin_vertex>','#include <begin_vertex>\nvGardenWorld=(modelMatrix*vec4(position,1.)).xyz;');shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vGardenWorld;').replace('#include <alphatest_fragment>','float edge=length(vGardenWorld.xz-vec2(0.,-7.));float verge=smoothstep(46.,76.,edge+2.7*sin(vGardenWorld.x*.17)+2.4*sin(vGardenWorld.z*.15));float field=.96+.07*sin(vGardenWorld.x*.18+sin(vGardenWorld.z*.12))+.04*sin(vGardenWorld.z*.31-vGardenWorld.x*.09);diffuseColor.rgb*=field*mix(vec3(1.),vec3(.64,.71,.58),verge);diffuseColor.a*=1.-smoothstep(54.,104.,edge);\n#include <alphatest_fragment>')};
- lawn.customProgramCacheKey=()=> 'garden-fade-v12';
+ lawn.onBeforeCompile=shader=>{
+  shader.uniforms.uMeadowDetail={value:meadowDetail};
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGardenWorld;').replace('#include <begin_vertex>','#include <begin_vertex>\nvGardenWorld=(modelMatrix*vec4(position,1.)).xyz;');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vGardenWorld;\nuniform sampler2D uMeadowDetail;').replace('#include <map_fragment>','#include <map_fragment>\nvec2 meadowP=vGardenWorld.xz;vec3 detailA=texture2D(uMeadowDetail,meadowP*.72).rgb;vec3 detailB=texture2D(uMeadowDetail,vec2(meadowP.x*.31+meadowP.y*.41,meadowP.y*.31-meadowP.x*.41)+vec2(.31,.67)).rgb;float meadowGrain=dot(mix(detailA,detailB,.35),vec3(.299,.587,.114));diffuseColor.rgb*=clamp(.88+1.45*meadowGrain,.88,1.14);').replace('#include <alphatest_fragment>','float edge=length(vGardenWorld.xz-vec2(0.,-7.));float verge=smoothstep(46.,76.,edge);diffuseColor.rgb*=mix(vec3(1.),vec3(.64,.71,.58),verge);diffuseColor.a*=1.-smoothstep(54.,104.,edge);\n#include <alphatest_fragment>');
+ };
+ lawn.customProgramCacheKey=()=> 'meadow-unique-v28';
  // A single terrain mesh uses 1m resolution around walkable grounds, and
  // broad outer skirts beyond the walkable boundary where the lawn fades out.
  const xs=[-109,-80,...Array.from({length:109},(_,i)=>i-54),80,109],zs=[-116,-85,...Array.from({length:119},(_,i)=>i-64),80,102],verts=[],uv=[],indices=[];
@@ -2131,17 +2142,17 @@ function makeReflectingWater(geo,x,z,rx,rz){
  const waterY=.055;
  const rt=new THREE.WebGLRenderTarget(384,240,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true});
  const matrix=new THREE.Matrix4(),mirror=new THREE.PerspectiveCamera();
- const uniforms={uTime:{value:0},uDay:{value:daylight},uReflection:{value:rt.texture},uMatrix:{value:matrix}};
+ const uniforms={uTime:{value:0},uDay:{value:daylight},uLiveReflection:{value:lowRes?0:1},uReflection:{value:rt.texture},uMatrix:{value:matrix}};
  const mat=new THREE.ShaderMaterial({uniforms,toneMapped:false,
  vertexShader:`uniform mat4 uMatrix;varying vec3 vWorld;varying vec4 vReflect;void main(){vWorld=(modelMatrix*vec4(position,1.)).xyz;vReflect=uMatrix*vec4(vWorld,1.);gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);}`,
- fragmentShader:`uniform float uTime;uniform float uDay;uniform sampler2D uReflection;varying vec3 vWorld;varying vec4 vReflect;
+ fragmentShader:`uniform float uTime;uniform float uDay;uniform float uLiveReflection;uniform sampler2D uReflection;varying vec3 vWorld;varying vec4 vReflect;
  void main(){vec2 p=vWorld.xz;float a=sin(dot(p,vec2(2.4,1.2))+uTime*.68),b=sin(dot(p,vec2(-1.3,3.8))-uTime*.52),c=sin(dot(p,vec2(5.,-2.9))+uTime*.86);
  vec3 n=normalize(vec3(.031*a+.010*c,1.,.026*b+.012*c));vec3 v=normalize(cameraPosition-vWorld);
  vec2 uv=vReflect.xy/max(.001,vReflect.w);uv+=vec2(.008*a+.003*c,.007*b-.003*c);
  vec3 refl=texture2D(uReflection,clamp(uv,vec2(.003),vec2(.997))).rgb;
  float f=.27+.70*pow(1.-clamp(dot(n,v),0.,1.),4.);
  vec3 deep=mix(vec3(.007,.016,.028),vec3(.027,.115,.14),uDay);
- vec3 color=mix(deep,refl,f);color+=.006*uDay*(a+b);
+ vec3 sky=mix(vec3(.019,.032,.054),vec3(.21,.35,.42),uDay);vec3 color=mix(deep,mix(sky,refl,uLiveReflection),f);color+=.006*uDay*(a+b);
  gl_FragColor=vec4(color,1.);
  #include <colorspace_fragment>
  }`});
@@ -2149,6 +2160,7 @@ function makeReflectingWater(geo,x,z,rx,rz){
  const normal=new THREE.Vector3(0,1,0),plane=new THREE.Plane(),clip=new THREE.Vector4(),q=new THREE.Vector4(),direction=new THREE.Vector3(),up=new THREE.Vector3(),target=new THREE.Vector3();
  const frustum=new THREE.Frustum(),viewProj=new THREE.Matrix4();let lastReflection=-1,previousPos=new THREE.Vector3(1e6,0,0),previousQuat=new THREE.Quaternion(),dirty=true,reflectionPrimed=false;
  const refresh=(viewCamera,force=false)=>{
+  if(lowRes)return;
   if(!force&&(viewCamera.position.y<waterY||viewCamera.position.y>5||viewCamera.position.distanceTo(pond.position)>29)){reflectionPrimed=false;return;}
   viewCamera.updateMatrixWorld(true);if(!force){frustum.setFromProjectionMatrix(viewProj.multiplyMatrices(viewCamera.projectionMatrix,viewCamera.matrixWorldInverse));if(!frustum.intersectsObject(pond)){reflectionPrimed=false;return;}}
   const now=performance.now();const moved=previousPos.distanceToSquared(viewCamera.position)>.018||1-Math.abs(previousQuat.dot(viewCamera.quaternion))>.00008;
@@ -2168,7 +2180,7 @@ function makeReflectingWater(geo,x,z,rx,rz){
   q.set((Math.sign(clip.x)+p[8])/p[0],(Math.sign(clip.y)+p[9])/p[5],-1.,(1.+p[10])/p[14]);
   clip.multiplyScalar(2./clip.dot(q));p[2]=clip.x;p[6]=clip.y;p[10]=clip.z+1.-.003;p[14]=clip.w;
   const prior=renderer.getRenderTarget(),shadow=renderer.shadowMap.autoUpdate,shadowDirty=renderer.shadowMap.needsUpdate,xr=renderer.xr.enabled;
-  const atmosphericObjects=gardenNature?[gardenNature.mist,gardenNature.fireflies,gardenNature.birds]:[],atmosphericVisibility=atmosphericObjects.map(o=>o.visible);
+  const atmosphericObjects=gardenNature?[gardenNature.fireflies,gardenNature.birds]:[],atmosphericVisibility=atmosphericObjects.map(o=>o.visible);
   for(const o of atmosphericObjects)o.visible=false;
   pond.visible=false;renderer.xr.enabled=false;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=false;mirror.layers.set(0);
   try{renderer.setRenderTarget(rt);renderer.state.buffers.depth.setMask(true);renderer.clear();renderer.render(scene,mirror)}
@@ -2177,7 +2189,7 @@ function makeReflectingWater(geo,x,z,rx,rz){
  pondReflection={pond,uniforms,target:rt,refresh,invalidate:()=>{dirty=true}};return pond;
 }
 // Warm the persistent render target before opening the gallery, not at the doorway.
-function warmPondReflection(){if(!pondReflection)return;try{const view=camera.clone();view.position.set(0,1.68,-30.5);view.rotation.set(0,0,0);view.updateMatrixWorld(true);scene.updateMatrixWorld(true);pondReflection.refresh(view,true)}catch(e){console.warn('Pond reflection warm-up:',e)}}
+function warmPondReflection(){if(lowRes||!pondReflection)return;try{const view=camera.clone();view.position.set(0,1.68,-30.5);view.rotation.set(0,0,0);view.updateMatrixWorld(true);scene.updateMatrixWorld(true);pondReflection.refresh(view,true)}catch(e){console.warn('Pond reflection warm-up:',e)}}
 function initPondAudio(){
  const ctx=environmentAudio();if(!ctx)return;
  if(!pondGain)try{
@@ -2376,7 +2388,7 @@ function updateCameraFov(dt){
  if(inside!==fovDomeZone){fovDomeZone=inside;fovTransition={from:camera.fov,to:inside?90:60,elapsed:0}}
  if(fovTransition){const t=fovTransition;t.elapsed+=dt;const u=Math.min(1,t.elapsed/.8);setCameraFov(t.from+(t.to-t.from)*u*u*(3-2*u));if(u===1)fovTransition=null}
 }
-function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.15,Math.sqrt(2100000/(w*h))));renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
+function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;renderer.setPixelRatio(lowRes?Math.min(window.devicePixelRatio||1,.75,Math.sqrt(620000/(w*h))):Math.min(window.devicePixelRatio||1,1.15,Math.sqrt(2100000/(w*h))));renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
 let last=0,renderBusyUntil=0,lastRenderMask=null,lastRenderZone=null;
 // Non-modal, composited indicator. Announce real long frames and give the browser a paint before known heavy transitions.
 function markRenderBusy(ms=300){if(!started||document.hidden)return;renderBusyUntil=Math.max(renderBusyUntil,performance.now()+ms);const el=$('render-busy');if(el&&el.hidden)el.hidden=false;}
@@ -2389,11 +2401,13 @@ function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){l
  updateLift(now,dt);updateUgDoors(dt);const p=camera.position;setRoom(liftTravel?'lift':stairProgress!==null?'stairs':level===-1?basementRoom(p.x,p.z):level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':isSaunaArea(p.x,p.z)?'sauna':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||liftTravel||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;if(transition){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly&&pondReflection?.refresh(camera)==='deferred')return;scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);renderer.render(scene,camera);if(!projectionOnly&&!ug.below)updateProjected();else if(ug.below)for(const a of projected)a.img.style.display='none'}
 }
 // Loading progress is driven by actual preparation phases and tracked assets.
-let galleryLoadingManager=null,loadingPercent=0;
+let galleryLoadingManager=null,loadingPercent=0,returningGallery=false;
+try{returningGallery=sessionStorage.getItem('elsewhere-gallery-ready')==='1'}catch{}
+if(returningGallery){$('gallery-load-meter').hidden=true;$('load-status').textContent='Restoring the gallery…'}
 function galleryProgress(value,label){
  loadingPercent=Math.max(loadingPercent,Math.min(100,Math.round(value)));
  const meter=$('load-progress'),number=$('load-percent'),status=$('load-status');
- if(meter)meter.value=loadingPercent;if(number)number.textContent=loadingPercent+'%';if(status&&label)status.textContent=label;
+ if(meter)meter.value=loadingPercent;if(number)number.textContent=loadingPercent+'%';if(status&&label&&!returningGallery)status.textContent=label;
 }
 function loadProjectedAsset(img,src){
  const manager=!started?galleryLoadingManager:null;
@@ -2427,8 +2441,9 @@ async function start(){
   if(typeof renderer.compileAsync==='function')await renderer.compileAsync(scene,camera);else renderer.compile(scene,camera);
   warmPondReflection();renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);
   galleryProgress(100,'Gallery ready');await paintLoading();
-  started=true;$('loading').hidden=true;requestAnimationFrame(frame);
-  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};$('load-status').textContent='3D graphics are unavailable on this device.';$('gallery-load-meter').hidden=true;$('loading').hidden=false});
+  started=true;$('loading').hidden=true;try{sessionStorage.setItem('elsewhere-gallery-ready','1')}catch{}requestAnimationFrame(frame);
+  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};$('load-status').textContent='Restoring the gallery graphics…';$('gallery-load-meter').hidden=true;$('loading').hidden=false});
+  renderer.domElement.addEventListener('webglcontextrestored',()=>{resize();renderer.shadowMap.needsUpdate=true;pondReflection?.invalidate();started=true;$('loading').hidden=true});
  }catch(e){console.warn('Elsewhere gallery:',e);$('load-status').textContent='3D graphics could not start. You can still browse the exhibition and shop.';$('gallery-load-meter').hidden=true}
 }
 start();
