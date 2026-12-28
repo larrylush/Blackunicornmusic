@@ -275,11 +275,27 @@ function buildWilfBioSign(){
  const sign=makePlane(w,h,new THREE.MeshBasicMaterial({map:tex,toneMapped:false}),0,0,.026,0,g);sign.userData.wilfBio=true;targets.push(sign);
 }
 function sign(lines,x,y,z,rot,w=5,h=1.25){const m=new THREE.MeshBasicMaterial({map:textTexture(lines),transparent:true,depthWrite:false,side:THREE.FrontSide});return makePlane(w,h,m,x,y,z,rot)}
-function doorwayPlaque(lines,x,y,z,rot,width=2.65){
- const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rot;scene.add(g);
- const plate=material(0xece9df,.49,.08);box(width,.82,.17,0,0,-.045,plate,{parent:g,shadow:false});
- const m=new THREE.MeshBasicMaterial({map:textTexture(lines,1024,256),transparent:true,depthWrite:false});
- makePlane(width-.13,.73,m,0,0,.047,0,g)
+// The directional signs use individual cut-out metal letters and a warm
+// wall halo, not a rectangular signboard. The halo is a texture, not a light.
+const roomSignLighting=[];
+function steelRoomSign(title,x,y,z,rot,width=1.75,parent=scene){
+ const height=.39,W=1024,H=Math.round(W*height/width),g=new THREE.Group();g.name='Brushed-steel room lettering';g.position.set(x,y,z);g.rotation.y=rot;parent.add(g);
+ const canvas=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c};
+ const mask=canvas(),ctx=mask.getContext('2d');let font=Math.round(H*.56);ctx.font='500 '+font+'px Georgia, serif';while(ctx.measureText(title).width>W*.84&&font>20){font--;ctx.font='500 '+font+'px Georgia, serif'}
+ ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.fillText(title,W/2,H*.49);
+ const steel=canvas(),sc=steel.getContext('2d');sc.drawImage(mask,0,0);sc.globalCompositeOperation='source-in';const gradient=sc.createLinearGradient(0,0,0,H);gradient.addColorStop(0,'#e1e3df');gradient.addColorStop(.38,'#9b9f9e');gradient.addColorStop(.55,'#cbd1d0');gradient.addColorStop(1,'#858d90');sc.fillStyle=gradient;sc.fillRect(0,0,W,H);
+ sc.globalCompositeOperation='source-atop';for(let i=0;i<H;i++){sc.fillStyle=i%3===0?'rgba(255,255,255,.13)':'rgba(0,0,0,.045)';sc.fillRect(0,i,W,1)}
+ const halo=canvas(),hc=halo.getContext('2d');hc.shadowColor='#f3c78a';hc.shadowBlur=Math.max(9,H*.075);hc.fillStyle='#ffdcaa';hc.font='500 '+font+'px Georgia, serif';hc.textAlign='center';hc.textBaseline='middle';hc.fillText(title,W/2,H*.49);
+ const tex=c=>{const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t};
+ const letters=tex(steel),warm=tex(halo);
+ const mat=new THREE.MeshStandardMaterial({map:letters,color:0xffffff,roughness:.43,metalness:.61,alphaTest:.16,envMapIntensity:.56,emissive:0xffe6c6,emissiveMap:letters,emissiveIntensity:(.13+.24*nightAmount)*buildingLightLevel});
+ const glow=new THREE.MeshBasicMaterial({map:warm,transparent:true,opacity:(.25+.49*nightAmount)*buildingLightLevel,depthWrite:false,toneMapped:false});
+ makePlane(width,height,glow,0,0,-.045,0,g);
+ makePlane(width,height,mat,0,0,.012,0,g);
+ roomSignLighting.push({mat,glow});return g;
+}
+function doorwayPlaque(lines,x,y,z,rot,width=1.75){
+ return steelRoomSign(lines[0],x,y,z,rot,Math.min(width,1.9));
 }
 let artworkPlaqueBacking=null;
 function artworkPlaque(item,parent,x,y,z,width,height,rot=0,depth=.05,subtitle=null){
@@ -1531,6 +1547,7 @@ function makeUgDoor(parent,{x,z,y,width,height,rot=0,floor=-1,top=false,doorMat,
  const door={x,z,y,width,rot,floor,top,leaves,open:0,group:g,headerTop,frameDepth};ugDoors.push(door);return door;
 }
 function mountUgDoorSign(door,lines,side,width=2.8,dark=false,indicator=null,h=.55){
+ if(!dark){steelRoomSign(lines[0],side*(door.width/2+1.25),2.08,side===1?.30:-.14,side===1?0:Math.PI,1.65,door.group);return}
  const z=side*(door.frameDepth/2+.016),y=door.headerTop+h/2-.012;
  const back=new THREE.MeshBasicMaterial({color:dark?0x242529:0xe9e5d9,toneMapped:false});
  box(width,h,.072,0,y,z,back,{parent:door.group,shadow:false});
@@ -1794,7 +1811,7 @@ function buildGrandEntrance(){
  // follow its elliptical head and turn inward on their outer jambs.
  const g=new THREE.Group();g.name='Elsewhere ceremonial entrance';g.position.set(0,0,-27.15);scene.add(g);
  const steel=material(0x92999b,.32,.78,{envMapIntensity:.8}),darkSteel=material(0x485152,.39,.66,{envMapIntensity:.65});
- const glazing=new THREE.MeshPhysicalMaterial({color:0xb1cfce,roughness:.13,metalness:.06,transparent:true,opacity:.30,depthWrite:false,side:THREE.DoubleSide,envMapIntensity:.55});
+ const glazing=new THREE.MeshPhysicalMaterial({color:0x344348,roughness:.23,metalness:.28,clearcoat:.65,clearcoatRoughness:.14,transparent:false,opacity:1,depthWrite:true,side:THREE.DoubleSide,envMapIntensity:.62});
  const hinge=2.41,span=2.38,bottom=.045,archY=x=>2.85+2.20*Math.sqrt(Math.max(0,1-(x/2.5)**2))-.085;
  const curve=(parent,points,r,mat)=>{const m=tube(points.map(p=>new THREE.Vector3(...p)),r,mat,parent);m.castShadow=false;return m};
  const outer=[];for(let i=0;i<=36;i++){const a=i/36*Math.PI;outer.push([2.45*Math.cos(a),2.85+2.15*Math.sin(a),0])}
@@ -2114,6 +2131,7 @@ function updateLightVisibility(){
 }
 function applyBuildingLights(){
  if(entranceSignMaterial)entranceSignMaterial.emissiveIntensity=.20*nightAmount*buildingLightLevel;
+ for(const sign of roomSignLighting){sign.mat.emissiveIntensity=(.13+.24*nightAmount)*buildingLightLevel;sign.glow.opacity=(.25+.49*nightAmount)*buildingLightLevel}
  for(const [light,base] of interiorLights){
   if(light.userData.sculptureAccent){light.intensity=base;continue}
   if(light.userData.libraryReadingLamp){light.intensity=readingLampOn?base*(.94+nightAmount*.62):0;light.visible=level===2&&readingLampOn;continue}
@@ -2232,13 +2250,13 @@ function build(){
  horizontal(-9,-10,10,5.2);vertical(-10,-9,9,5.2);vertical(10,-9,9,5.2);archPortal(0,-9,0);archPortal(-10,0,Math.PI/2);archPortal(10,0,-Math.PI/2);
 
  // Eye-level directional signage, mounted on the correct side of each portal.
- doorwayPlaque(['GALLERY I','WILF FROST'],4.25,2.08,-8.79,0);
- doorwayPlaque(['GALLERY II','WILF FROST'],-9.79,2.08,-4.25,Math.PI/2);
- doorwayPlaque(['GIFT SHOP','ART · MUSIC · MERCHANDISE'],9.79,2.08,-4.25,-Math.PI/2);
- doorwayPlaque(['PROJECTION DOME','THE LIGHT MACHINE'],-4.25,2.08,8.79,Math.PI);
- doorwayPlaque(['ATRIUM'],4.25,2.08,-9.21,Math.PI);
- doorwayPlaque(['ATRIUM'],-10.21,2.08,-4.25,-Math.PI/2);
- doorwayPlaque(['ATRIUM'],10.21,2.08,-4.25,Math.PI/2);
+ doorwayPlaque(['GALLERY I'],5.05,2.08,-8.79,0);
+ doorwayPlaque(['GALLERY II'],-9.79,2.08,-5.05,Math.PI/2);
+ doorwayPlaque(['GIFT SHOP'],9.79,2.08,-5.05,-Math.PI/2);
+ doorwayPlaque(['PROJECTION DOME'],-5.05,2.08,8.79,Math.PI);
+ doorwayPlaque(['ATRIUM'],5.05,2.08,-9.21,Math.PI);
+ doorwayPlaque(['ATRIUM'],-10.21,2.08,-5.05,-Math.PI/2);
+ doorwayPlaque(['ATRIUM'],10.21,2.08,-5.05,Math.PI/2);
 
  artFrame(art[0],-5,-26.91,0);artFrame(art[1],5,-26.91,0);artFrame(art[2],-9.91,-18,Math.PI/2);artFrame(art[3],9.91,-18,-Math.PI/2);
  buildWilfDriftwood();buildWilfBioSign();
