@@ -1822,7 +1822,7 @@ function adaptResolution(now,ms){
  if(ms<=0)return;ms=Math.min(ms,250);frameAverage=frameAverage*.94+ms*.06;
  if(now-lastAdaptiveCheck<2000||!renderer)return;lastAdaptiveCheck=now;
  let next=resolutionScale;
- if(frameAverage>31){next=Math.max(.75,resolutionScale-.10);fastChecks=0}
+ if(frameAverage>31){next=Math.max(mobileRecovery ? .85 : .75,resolutionScale-.10);fastChecks=0}
  else if(frameAverage<19){if(++fastChecks>=3){next=Math.min(1,resolutionScale+.08);fastChecks=0}}
  else fastChecks=0;
  if(Math.abs(next-resolutionScale)>.01){resolutionScale=next;renderer.setPixelRatio(resolutionBase*resolutionScale)}
@@ -2103,7 +2103,7 @@ function controls(){
 
 }
 const quality='standard';
-function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;resolutionBase=Math.min(window.devicePixelRatio||1,mobileRecovery ? 1.5 : 1.15,Math.sqrt(2100000/(w*h)));renderer.setPixelRatio(resolutionBase*resolutionScale);renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
+function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;resolutionBase=Math.min(window.devicePixelRatio||1,mobileRecovery ? 3 : 1.15,Math.sqrt((mobileRecovery ? 3500000 : 2100000)/(w*h)));renderer.setPixelRatio(resolutionBase*resolutionScale);renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
 let last=0;
 function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){last=now;return}const ms=now-(last||now),dt=Math.min(.05,ms/1000);last=now;adaptResolution(now,ms);updateLocalClock(now);
  if(artworkOrbit)advanceArtworkOrbit(dt);
@@ -2114,7 +2114,7 @@ function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){l
 async function start(){
  try{
   try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js')}catch{THREE=await import('https://unpkg.com/three@0.160.1/build/three.module.js')}
-  renderer=new THREE.WebGLRenderer({antialias:!mobileRecovery,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=!mobileRecovery;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
+  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=!mobileRecovery;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
   scene=new THREE.Scene();scene.background=new THREE.Color(0xc9dce7);scene.fog=new THREE.Fog(0x65746a,38,112);camera=new THREE.PerspectiveCamera(Number($('fov-slider').value)||90,innerWidth/innerHeight,.10,310);THREE.Cache.enabled=true;
   const loading=$('loading'),status=$('load-status'),bar=document.createElement('progress');bar.max=100;bar.value=0;bar.setAttribute('aria-label','Gallery asset loading');bar.style.cssText='display:block;width:min(260px,65vw);height:6px;margin:18px auto;accent-color:#c5b99c';status.after(bar);status.textContent='Preparing Elsewhere…';
   const manager=new THREE.LoadingManager();let failures=0,settled=false,resolveAssets;const assets=new Promise(resolve=>{resolveAssets=resolve});manager.onProgress=(url,loaded,total)=>{bar.value=Math.min(95,Math.floor(loaded/Math.max(1,total)*95));status.textContent='Loading gallery · '+Math.floor(bar.value)+'%'};manager.onError=()=>{failures++};manager.onLoad=()=>{settled=true;resolveAssets()};
