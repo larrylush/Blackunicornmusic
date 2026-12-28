@@ -951,12 +951,13 @@ function buildGardenNature(){
  // Low drifting ground mist: one small batched mesh, no ray-marching.
  const mv=[],mu=[],mi=[];
  for(const [x,z,w,d,y] of [[-12,-48,15,12,.34],[11,-49,14,12,.42],[-21,-42,15,10,.63],[21,-43,16,11,.70],[-30,-20,15,8,.35],[34,-25,15,10,.43],[-8,-55,12,8,.78],[10,-56,13,9,.50]]){
-  const k=mv.length/3;mv.push(x-w/2,y,z-d/2,x+w/2,y,z-d/2,x+w/2,y,z+d/2,x-w/2,y,z+d/2);mu.push(0,0,1,0,1,1,0,1);mi.push(k,k+1,k+2,k,k+2,k+3)
+  const nx=Math.ceil(w/.8),nz=Math.ceil(d/.8),base=mv.length/3;
+  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const u=i/nx,v=j/nz,X=x+(u-.5)*w,Z=z+(v-.5)*d;mv.push(X,terrainHeight(X,Z)+y,Z);mu.push(u,v);if(i<nx&&j<nz){const k=base+j*(nx+1)+i,l=k+nx+1;mi.push(k,l,k+1,k+1,l,l+1)}}
  }
  const mg=new THREE.BufferGeometry();mg.setAttribute('position',new THREE.Float32BufferAttribute(mv,3));mg.setAttribute('uv',new THREE.Float32BufferAttribute(mu,2));mg.setIndex(mi);mg.computeBoundingSphere();
  const mistMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,toneMapped:false,uniforms:{uTime:{value:0},uNight:{value:0}},
  vertexShader:'varying vec2 vUV;varying vec3 vWorld;void main(){vUV=uv;vWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);}',
- fragmentShader:'varying vec2 vUV;varying vec3 vWorld;uniform float uTime;uniform float uNight;void main(){vec2 p=vWorld.xz*.19;float a=sin(p.x+uTime*.08)*sin(p.y*.82-uTime*.055);float b=sin(p.x*.55+p.y*.63+uTime*.045);float edge=pow(max(0.,sin(vUV.x*3.14159)*sin(vUV.y*3.14159)),1.6);float nearFade=smoothstep(.35,2.1,distance(cameraPosition,vWorld));gl_FragColor=vec4(.54,.65,.76,edge*nearFade*(.075+.065*(a*.5+b*.5+.5))*uNight);}'});
+ fragmentShader:'varying vec2 vUV;varying vec3 vWorld;uniform float uTime;uniform float uNight;void main(){vec2 p=vWorld.xz*.19;float a=sin(p.x+uTime*.08)*sin(p.y*.82-uTime*.055);float b=sin(p.x*.55+p.y*.63+uTime*.045);float edge=pow(max(0.,sin(vUV.x*3.14159)*sin(vUV.y*3.14159)),1.6);float nearFade=smoothstep(.35,2.1,distance(cameraPosition,vWorld));float valley=1.-smoothstep(.76,1.42,vWorld.y);gl_FragColor=vec4(.54,.65,.76,edge*nearFade*valley*(.075+.065*(a*.5+b*.5+.5))*uNight);}'});
  const mist=new THREE.Mesh(mg,mistMat);mist.name='Low nocturnal garden mist';mist.visible=false;mist.renderOrder=2;scene.add(mist);
  // Fireflies are soft GPU point sprites, not individual lights.
  const fv=[],fp=[];for(let i=0;i<56;i++){const bed=beds[i%beds.length];{const x=bed[0]+(rand()-.5)*4,z=bed[1]+(rand()-.5)*4;fv.push(x,terrainHeight(x,z)+.45+rand()*1.9,z)}fp.push(rand()*Math.PI*2)}
@@ -1674,15 +1675,17 @@ function ensureUnderground(){if(!undergroundRoot)undergroundRoot=buildUndergroun
 function updateUnderground(){
  const p=camera.position,nearExit=level===0&&escapeGroundZone(p.x,p.z)&&p.x>UG.stair.x0+.25&&p.x<UG.stair.x1-.25&&p.z>=UG.stair.z0-2.9&&p.z<=UG.stair.z0+.25,needed=nearExit||level===-1||!!(liftTravel&&(liftTravel.from===-1||liftTravel.to===-1));
  if(needed&&!undergroundRoot&&!ugBuildPrimed){ugBuildPrimed=true;markRenderBusy(450);return {pending:true,nearExit,needed};}
- if(needed){ensureUnderground();const r=nearExit?'escape':basementRoom(p.x,p.z);ugRooms.underground.visible=r==='underground'||r==='extra'||r==='theatre'||!!liftTravel;ugRooms.extra.visible=r==='extra'||r==='underground';ugRooms.theatre.visible=r==='theatre'||r==='underground'||(r==='escape'&&p.z>UG.stair.z1-6);// Preload the fire escape corridor before the theatre entrance opens; the shared door itself always persists.
+ if(needed){ensureUnderground();const r=nearExit?'escape':basementRoom(p.x,p.z);const connected=level===-1||!!liftTravel;
+  ugRooms.underground.visible=connected;ugRooms.extra.visible=connected;ugRooms.theatre.visible=connected||(r==='escape'&&p.z>UG.stair.z1-6);// Preload the fire escape corridor before the theatre entrance opens; the shared door itself always persists.
   const approachingTheatre=r==='underground'&&Math.hypot(p.x+12.08,p.z)<6.0;
-  ugRooms.escape.visible=r==='escape'||nearExit||r==='theatre'||approachingTheatre;ugFill.visible=level===-1||!!liftTravel||nearExit;ugFill.intensity=r==='theatre'?(ugMode==='blackout'?.035:ugMode==='show'?.30:.85)*buildingLightLevel:1.45*buildingLightLevel;}
+  ugRooms.escape.visible=connected||r==='escape'||nearExit||r==='theatre'||approachingTheatre;ugFill.visible=level===-1||!!liftTravel||nearExit;ugFill.intensity=r==='theatre'?(ugMode==='blackout'?.035:ugMode==='show'?.30:.85)*buildingLightLevel:1.45*buildingLightLevel;}
  else if(undergroundRoot?.parent===scene)scene.remove(undergroundRoot);
  const control=$('theatre-controls');if(control){const hide=!(level===-1&&basementRoom(p.x,p.z)==='theatre'&&!liftTravel);if(control.hidden!==hide)control.hidden=hide;}
  // Glazed cabin doors must retain the departing floor until the entire
  // cabin opening has passed below it, not just until the floor level changes.
- const groundClear=liftCabin.position.y+2.96<-.35;
- return {below:level===-1&&!liftTravel||!!(liftTravel&&groundClear),nearExit,needed};
+ // Retain both render layers for the entire elevator ride. Only the completed
+ // basement arrival switches to its independent visibility mask.
+ return {below:level===-1&&!liftTravel,nearExit,needed};
 }
 function setUgLighting(mode){
  ugMode=['house','show','blackout'].includes(mode)?mode:'house';const show=ugMode==='show',dark=ugMode==='blackout';
@@ -2123,15 +2126,15 @@ function updateLibraryLighting(){
  if(glass)glass.emissiveIntensity=.20*nightAmount*master*lightFactor;
 }
 function updateLightVisibility(){
- const activeFloor=liftTravel?liftTravel.to:level;const key=activeFloor+'|'+(nightAmount>.015)+'|'+(daylight>.015)+'|'+(libraryOverheadLevel()>.001)+'|'+(room==='shop')+'|'+(room==='garden'||room==='terrace')+'|'+buildingLightLevel+'|'+readingLampOn;if(activeLightLevel===key)return;activeLightLevel=key;
+ const activeFloor=liftTravel?Math.round(liftCabin.position.y/LEVEL):level;const floorVisible=f=>liftTravel?Math.abs(liftCabin.position.y-f*LEVEL)<4.2:f===level;const activeFloors=[-1,0,1,2].filter(floorVisible).join(',');const key=activeFloors+'|'+(nightAmount>.015)+'|'+(daylight>.015)+'|'+(libraryOverheadLevel()>.001)+'|'+(room==='shop')+'|'+(room==='garden'||room==='terrace')+'|'+buildingLightLevel+'|'+readingLampOn;if(activeLightLevel===key)return;activeLightLevel=key;
  for(const [l] of interiorLights){
   if(l.parent===liftCabin){l.visible=true;continue}
   const pos=l.getWorldPosition(new THREE.Vector3()),floor=pos.y>=LEVEL*2-.5?2:pos.y>=LEVEL-.5?1:0;
-  l.visible=floor===activeFloor&&(!(l.userData.muralAccent||l.userData.rackAccent)||room==='shop')&&(l.userData.sculptureAccent||l.userData.libraryReadingLamp?(!l.userData.libraryReadingLamp||readingLampOn):buildingLightLevel>.001)&&(l.userData.libraryOverhead?libraryOverheadLevel()>.001:(!l.userData.libraryDaylight||daylight>.015));
+  l.visible=floorVisible(floor)&&(!(l.userData.muralAccent||l.userData.rackAccent)||room==='shop')&&(l.userData.sculptureAccent||l.userData.libraryReadingLamp?(!l.userData.libraryReadingLamp||readingLampOn):buildingLightLevel>.001)&&(l.userData.libraryOverhead?libraryOverheadLevel()>.001:(!l.userData.libraryDaylight||daylight>.015));
  }
  // Fixed exterior bank, never room/proximity triggered. At daytime its power is zero.
  // Select the four main facade washes and two garden entrance washes.
- for(let i=0;i<exteriorLights.length;i++)exteriorLights[i][0].visible=activeFloor===0&&nightAmount>.015&&i<6;
+ for(let i=0;i<exteriorLights.length;i++)exteriorLights[i][0].visible=floorVisible(0)&&nightAmount>.015&&i<6;
  updateLibraryLighting();
 }
 function applyBuildingLights(){
@@ -2426,7 +2429,7 @@ function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){l
  if(guidedWalk)advanceGuidedWalk(dt);else if(artworkOrbit)advanceArtworkOrbit(dt);
  if(!guidedWalk&&!artworkOrbit&&!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
- updateLift(now,dt);updateUgDoors(dt);const p=camera.position;setRoom(liftTravel?'lift':stairProgress!==null?'stairs':level===-1?basementRoom(p.x,p.z):level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':isSaunaArea(p.x,p.z)?'sauna':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||liftTravel||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;if(transition){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly&&pondReflection?.refresh(camera)==='deferred')return;try{refreshSculptureReflection(now)}catch(e){if(sculptureGlassReflection){sculptureGlassReflection.local=null;sculptureGlassReflection.uniforms.uReady.value=0}console.warn('Sculpture reflection disabled:',e.message)}renderer.render(scene,camera);if(!projectionOnly&&!ug.below)updateProjected();else if(ug.below)for(const a of projected)a.img.style.display='none'}
+ updateLift(now,dt);updateUgDoors(dt);const p=camera.position;setRoom(liftTravel?'lift':stairProgress!==null?'stairs':level===-1?basementRoom(p.x,p.z):level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':isSaunaArea(p.x,p.z)?'sauna':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||liftTravel||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;if(transition){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly&&pondReflection?.refresh(camera)==='deferred')return;try{refreshSculptureReflection(now)}catch(e){if(sculptureGlassReflection){sculptureGlassReflection.local=null;sculptureGlassReflection.uniforms.uReady.value=0}console.warn('Sculpture reflection disabled:',e.message)}scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);renderer.render(scene,camera);if(!projectionOnly&&!ug.below)updateProjected();else if(ug.below)for(const a of projected)a.img.style.display='none'}
 }
 async function start(){
  try{
