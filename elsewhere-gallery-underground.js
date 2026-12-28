@@ -281,15 +281,24 @@ function doorwayPlaque(lines,x,y,z,rot,width=2.65){
  const m=new THREE.MeshBasicMaterial({map:textTexture(lines,1024,256),transparent:true,depthWrite:false});
  makePlane(width-.13,.73,m,0,0,.047,0,g)
 }
+let artworkPlaqueBacking=null;
+function artworkPlaque(item,parent,x,y,z,width,height,rot=0,depth=.05,subtitle=null){
+ const g=new THREE.Group();g.name='Artwork identification plaque';g.position.set(x,y,z);g.rotation.y=rot;parent.add(g);
+ artworkPlaqueBacking ||= new THREE.MeshBasicMaterial({color:0xe9e3d4,toneMapped:false});
+ const backing=box(width,height,depth,0,0,0,artworkPlaqueBacking,{parent:g,shadow:false});backing.userData.item=item;
+ const labelMat=new THREE.MeshBasicMaterial({map:textTexture([item.title,subtitle??(item.verified?item.artist:'Title unconfirmed · '+item.artist)],1024,256),transparent:true,depthWrite:false,toneMapped:false});
+ const label=makePlane(width*.94,height*.93,labelMat,0,0,depth/2+.004,0,g);label.userData.item=item;targets.push(label,backing);
+ return g;
+}
 function artFrame(item,x,z,rot,floorOffset=0){
  const g=new THREE.Group();g.position.set(x,2.75+floorOffset,z);g.rotation.y=rot;scene.add(g);
  artworkOrbits.push({x,z,y:2.75+floorOffset,rot,level:0,room:x<-10?'west':'north',kind:'wall',near:5.5,min:2.75,max:4.2,arc:.55,title:item.title});
  let groupWidth=3.45,groupHeight=3.05;
  const imageMat=new THREE.MeshBasicMaterial({color:0xffffff});const painting=makePlane(groupWidth,groupHeight,imageMat,0,0,.105,0,g);
  const shell=box(groupWidth+.18,groupHeight+.18,.13,0,0,.025,metal,{parent:g});const mount=box(groupWidth+.06,groupHeight+.06,.035,0,0,.085,plinth,{parent:g,shadow:false});painting.userData.item=item;targets.push(painting);
- const labelMat=new THREE.MeshBasicMaterial({map:textTexture([item.title,item.verified?item.artist:'Title unconfirmed · '+item.artist],768,256),transparent:true,depthWrite:false});const label=makePlane(1.55,.55,labelMat,groupWidth/2+.90,-1.05,.12,0,g);label.userData.item=item;targets.push(label);
+ const label=artworkPlaque(item,g,0,-groupHeight/2-.34,-.065,1.35,.34);
  textureLoader.load(item.src,t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());const ratio=t.image.width/t.image.height;let w=Math.min(3.55,3.0*ratio),h=w/ratio;if(h>3){h=3;w=h*ratio}
-  painting.scale.set(w/groupWidth,h/groupHeight,1);shell.scale.set((w+.18)/(groupWidth+.18),(h+.18)/(groupHeight+.18),1);mount.scale.set((w+.06)/(groupWidth+.06),(h+.06)/(groupHeight+.06),1);label.position.set(w/2+.90,-h/2+.16,.12);imageMat.map=t;imageMat.needsUpdate=true;renderer.shadowMap.needsUpdate=true
+  painting.scale.set(w/groupWidth,h/groupHeight,1);shell.scale.set((w+.18)/(groupWidth+.18),(h+.18)/(groupHeight+.18),1);mount.scale.set((w+.06)/(groupWidth+.06),(h+.06)/(groupHeight+.06),1);label.position.set(0,-h/2-.34,-.065);label.scale.x=Math.min(1,(w+.18)/1.35);imageMat.map=t;imageMat.needsUpdate=true;renderer.shadowMap.needsUpdate=true
  },undefined,()=>{imageMat.color.set(0x53615a)});
  // Small accent spotlight illuminates the frame and surrounding plaster.
  const l=new THREE.SpotLight(0xffedda,40,9,Math.PI/5,.8,2);const normal=new THREE.Vector3(Math.sin(rot),0,Math.cos(rot));l.position.copy(g.position).addScaledVector(normal,2.7);l.position.y=6.9+floorOffset;l.target.position.copy(g.position);scene.add(l,l.target)
@@ -390,8 +399,7 @@ function buildWilfDriftwood(){
  exhibits.forEach(([item,size,profile,depth,woodOffset,tex],i)=>{
   const a=Math.PI/2+i*2*Math.PI/3,dx=Math.sin(a),dz=Math.cos(a),r=.232;
   driftwoodModel(item,size,profile,depth,woodOffset,x+dx*r,z+dz*r,a,baseY,tex,backUniform);
-  const label=makePlane(.29,.095,new THREE.MeshBasicMaterial({map:textTexture([item.title,'Wilf Frost'],768,256),transparent:true,depthWrite:false}),x+dx*(radius+.012),.68,z+dz*(radius+.012),a);
-  label.userData.item=item;targets.push(label);
+  artworkPlaque(item,scene,x+dx*(radius+.018),.68,z+dz*(radius+.018),.29,.095,a,.016,'Wilf Frost');
   const light=new THREE.SpotLight(0xfff4e8,16,6,Math.PI/7,.8,2);light.userData.sculptureAccent=true;light.position.set(x+dx*1.35,3.55,z+dz*1.35);light.target.position.set(x+dx*r,1.20,z+dz*r);scene.add(light,light.target);
  });
 }
@@ -931,7 +939,7 @@ function buildUpperGallery(){
  const imgMat=new THREE.MeshBasicMaterial({color:0xffffff});const painting=makePlane(1,1,imgMat,0,0,.115,0,g);painting.visible=false;painting.userData.item=item;targets.push(painting);
  textureLoader.load(item.src,t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());const ratio=t.image.width/t.image.height,h=Math.min(2.20,1.88/ratio),w=h*ratio;
   box(w+.28,h+.28,.13,0,0,.025,frameMat,{parent:g});box(w+.18,h+.18,.035,0,0,.09,mountMat,{parent:g,shadow:false});painting.scale.set(w,h,1);imgMat.map=t;imgMat.needsUpdate=true;painting.visible=true;
-  const label=makePlane(.82,.24,new THREE.MeshBasicMaterial({map:textTexture([item.title,'Linde'],512,192,{dark:true}),transparent:true,depthWrite:false}),0,-h/2-.31,.13,0,g);label.userData.item=item;targets.push(label);renderer.shadowMap.needsUpdate=true;
+  artworkPlaque(item,g,0,-h/2-.36,.09,Math.min(1.05,w+.28),.25,0,.05,'Linde');renderer.shadowMap.needsUpdate=true;
  });
  
  }
