@@ -109,7 +109,7 @@ function architecturalEnvironment(){
 function shadowTexture(){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,3,64,64,63);g.addColorStop(0,'rgba(24,22,18,.30)');g.addColorStop(.55,'rgba(24,22,18,.14)');g.addColorStop(1,'rgba(24,22,18,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)}
 function box(w,h,d,x,y,z,mat,{collide=false,parent=scene,shadow=true}={}){const geo=new THREE.BoxGeometry(w,h,d);if(mat.userData.concrete||mat.userData.wood){const uv=geo.attributes.uv;for(let i=0;i<uv.count;i++){const f=Math.floor(i/4),u=f<2?d:w,v=f<2?h:f<4?d:h,scale=mat.userData.wallFinish?.20:.55;uv.setXY(i,uv.getX(i)*u*scale+(mat.userData.wallFinish?(f<2?z:x)*scale:0),uv.getY(i)*v*scale+(mat.userData.wallFinish?(f>=2&&f<4?z:y)*scale:0))}}const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=shadow;m.receiveShadow=true;parent.add(m);if(collide)walls.push({mesh:m,x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2});return m}
 function floor(w,d,x,z,mat=stone){const geo=new THREE.PlaneGeometry(w,d);if(mat.userData.concrete){const u=geo.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)*w*.55,u.getY(i)*d*.55)}const m=new THREE.Mesh(geo,mat);m.rotation.x=-Math.PI/2;m.position.set(x,0,z);m.receiveShadow=true;scene.add(m)}
-function wallAt(x,z,w,d,mat=wall){return box(w,7.4,d,x,3.7,z,mat,{collide:true})}
+function wallAt(x,z,w,d,mat=wall){const m=box(w,7.4,d,x,3.7,z,mat,{collide:true});const g=m.geometry,ix=g.index.array;g.setIndex(Array.from(ix.slice(0,12)).concat(Array.from(ix.slice(24,36))));g.clearGroups();return m}
 function horizontal(z,x0,x1,gap=0){if(!gap)return wallAt((x0+x1)/2,z,x1-x0,.30);const mid=(x0+x1)/2;wallAt((x0+mid-gap/2)/2,z,mid-gap/2-x0,.30);wallAt((mid+gap/2+x1)/2,z,x1-mid-gap/2,.30);box(gap,2.1,.30,mid,6.35,z,wall)}
 function vertical(x,z0,z1,gap=0){if(!gap)return wallAt(x,(z0+z1)/2,.30,z1-z0);const mid=(z0+z1)/2;wallAt(x,(z0+mid-gap/2)/2,.30,mid-gap/2-z0);wallAt(x,(mid+gap/2+z1)/2,.30,z1-mid-gap/2);box(.30,2.1,gap,x,6.35,mid,wall)}
 function makePlane(w,h,mat,x,y,z,rot=0,parent=scene){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);m.position.set(x,y,z);m.rotation.y=rot;parent.add(m);return m}
@@ -366,7 +366,7 @@ function buildWilfDriftwood(){
 // A true planar reflection on the circular glass cap. Render from the reflected
 // eye, clip below the glass, and project the live image back onto the disc.
 function makeSculptureGlassReflection(x,z,y,radius){
- const rt=new THREE.WebGLRenderTarget(384,384,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true});
+ const rt=new THREE.WebGLRenderTarget(256,256,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true});
  const matrix=new THREE.Matrix4(),mirror=new THREE.PerspectiveCamera();
  const uniforms={uReflection:{value:rt.texture},uMatrix:{value:matrix},uReady:{value:0}};
  const mat=new THREE.ShaderMaterial({uniforms,transparent:true,depthWrite:false,toneMapped:true,
@@ -395,7 +395,7 @@ function makeSculptureGlassReflection(x,z,y,radius){
   const moved=previousPos.distanceToSquared(viewCamera.position)>.000025||1-Math.abs(previousQuat.dot(viewCamera.quaternion))>.000002;
   // Refresh while the viewpoint moves, but avoid the second render elsewhere.
   // A slow idle refresh also picks up textures that finish loading asynchronously.
-  if(now-last<80||(!moved&&!changed&&now-last<850))return;
+  if(now-last<160||(!moved&&!changed&&now-last<1200))return;
   last=now;lightingKey=lightKey;previousPos.copy(viewCamera.position);previousQuat.copy(viewCamera.quaternion);previousProjection.copy(viewCamera.projectionMatrix);
   mirror.position.copy(viewCamera.position);mirror.position.y=2*y-viewCamera.position.y;
   viewCamera.getWorldDirection(direction);direction.reflect(normal);
@@ -707,11 +707,12 @@ function buildSunleaf(){
  add(.24,.23,.04,sx,.56,sz+.36,steel);add(.15,.025,.085,sx,.57,sz+.405,black);
  // Timber privacy panels and climbing greenery wrap around the retreat.
  // Keep the entire front entry and existing bench exits clear.
+ const fenceSlatTexture=saunaTimberTexture(['#85705e','#8d7865','#796653','#907b66'],15);
  function fencePanel(x,z,rot,length,trellis){
   const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;root.add(g);const height=2.28,lo=-length/2,hi=length/2;
   for(const xx of [lo+.04,hi-.04])add(.13,height+.13,.14,xx,height/2+.065,0,screen,g);
   for(const yy of [.22,height-.04])add(length,.105,.12,0,yy,0,screen,g);
-  if(!trellis){add(length-.14,height-.31,.095,0,height/2+.08,0,screen,g);for(let xx=lo+.16;xx<hi-.10;xx+=.145)add(.014,height-.32,.012,xx,height/2+.08,.054,dark,g,false)}
+  if(!trellis){const m=screen.clone();m.map=fenceSlatTexture;m.normalMap=null;m.roughnessMap=null;m.color.set(0xffffff);m.side=THREE.DoubleSide;const p=new THREE.Mesh(new THREE.PlaneGeometry(length-.14,height-.31),m);p.position.set(0,height/2+.08,0);p.receiveShadow=true;g.add(p)}
   else{
    const bar=(x0,y0,x1,y1)=>{const dx=x1-x0,dy=y1-y0,len=Math.hypot(dx,dy);if(len<.04)return;const m=add(.037,len,.040,(x0+x1)/2,(y0+y1)/2,0,trim,g,false);m.rotation.z=-Math.atan2(dx,dy)};
    const L=lo+.095,R=hi-.095,B=.27,T=height-.11;
@@ -764,7 +765,7 @@ function buildGarden(){
  const blades=[],indices=[],colors=[];let seed=918273;
  const rand=()=>{seed=seed*16807%2147483647;return seed/2147483647};
  function tuft(x,z,size){
-  const count=21;
+  const count=14;
   for(let j=0;j<count;j++){
    const a=rand()*Math.PI*2,dx=Math.cos(a),dz=Math.sin(a),l=size*(.55+rand()*.65),bend=l*(.34+rand()*.60),width=size*(.042+rand()*.036),off=rand()*size*.15;
    const shade=new THREE.Color().setRGB(.12+rand()*.075,.19+rand()*.085,.075+rand()*.07);
@@ -772,7 +773,7 @@ function buildGarden(){
    for(let k=0;k<=4;k++){
     const t=k/4,h=l*(t-.20*t*t),r=off+bend*t*t,w=width*(1-t)*.5+.001;
     for(const side of [-1,1]){blades.push(x+dx*r+dz*w*side,.012+h,z+dz*r-dx*w*side);colors.push(shade.r*(.62+.52*t),shade.g*(.68+.46*t),shade.b*(.66+.48*t))}
-    if(k<4){const i=base+2*k;indices.push(i,i+2,i+1,i+1,i+2,i+3)}
+    if(k<3){const i=base+2*k;indices.push(i,i+2,i+1,i+1,i+2,i+3)}
    }
   }
  }
@@ -1188,7 +1189,7 @@ function carveLiftShaft(){
   const positions=[],normals=[],uvs=[];
   const append=a=>{v.set(a[0],a[1],a[2]).applyMatrix4(inv);norm.set(a[3],a[4],a[5]).normalize();positions.push(v.x,v.y,v.z);normals.push(norm.x,norm.y,norm.z);uvs.push(a[6],a[7])};
   for(const poly of fragments)for(let k=1;k+1<poly.length;k++){append(poly[0]);append(poly[k]);append(poly[k+1]);}
-  const out=new THREE.BufferGeometry();out.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));out.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));out.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));out.computeBoundingSphere();o.geometry=out;
+  const out=new THREE.BufferGeometry();out.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));out.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));out.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));out.computeBoundingSphere();o.geometry=out;g.dispose();
   o.userData.liftShaftCut=true;
  }
 }
@@ -1567,7 +1568,7 @@ function exteriorShell(){
  }
  // Curved white-concrete outer skins are real geometry, preserving the existing
  // flat internal exhibition surfaces. Their floor-level collision follows the skin.
- const facade=(a,b,nx,nz)=>{const v=[],idx=[],uv=[],n=48,rows=12;
+ const facade=(a,b,nx,nz)=>{const v=[],idx=[],uv=[],n=24,rows=6;
   for(let i=0;i<=n;i++){const t=i/n,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;
    for(let j=0;j<=rows;j++){const h=j/rows,curve=Math.sin(t*Math.PI),bow=.18+curve*(.24+.92*Math.sin(h*Math.PI))+.16*Math.sin(h*Math.PI*2);v.push(x+nx*bow,h*7.55,z+nz*bow);uv.push(t*5,h*2)}
    if(i<n)for(let j=0;j<rows;j++){const k=i*(rows+1)+j,l=k+rows+1;idx.push(k,l,k+1,k+1,l,l+1)}
@@ -1798,7 +1799,7 @@ function updateScopedVisibility(now){
  if(signature!==visibilitySignature)visibilitySignature=signature;
  for(const {zone,group} of visibilityScopes){const want=zones.has(zone);if(group.visible!==want){group.visible=want;if(want)scopedShadowPending=true}}
  if(saunaRoot){const want=zones.has('garden')&&(viewFrustum.intersectsBox(saunaCullBox)||saunaCullBox.distanceToPoint(p)<7);if(want&&!saunaRoot.visible)scopedShadowPending=true;saunaRoot.visible=want}
- if(scopedShadowPending&&now-lastScopedShadow>900){renderer.shadowMap.needsUpdate=true;lastScopedShadow=now;scopedShadowPending=false}
+ if(scopedShadowPending&&now-lastScopedShadow>1800){renderer.shadowMap.needsUpdate=true;lastScopedShadow=now;scopedShadowPending=false}
 }
 function restoreReflectionScopes(mirror){
  const states=visibilityScopes.map(({group})=>[group,group.visible]),priorSauna=saunaRoot?.visible;
@@ -1825,7 +1826,8 @@ function adaptResolution(now,ms){
  else fastChecks=0;
  if(Math.abs(next-resolutionScale)>.01){resolutionScale=next;renderer.setPixelRatio(resolutionBase*resolutionScale)}
 }
-function updateLightVisibility(){
+let lastLightVisibility=-Infinity;
+function updateLightVisibility(){const now=performance.now();if(started&&now-lastLightVisibility<150)return;lastLightVisibility=now;
  const activeFloor=liftTravel?liftTravel.to:level;const key=activeFloor+'|'+(nightAmount>.015)+'|'+(daylight>.015)+'|'+buildingInterior()+'|'+buildingLightLevel;
  for(const [l] of interiorLights){
   if(l.parent===liftCabin){l.visible=buildingLightLevel>.001;continue}
@@ -1864,7 +1866,7 @@ function setTimeOfDay(hour){
 }
 function makeReflectingWater(geo,x,z,rx,rz){
  const waterY=.055;
- const rt=new THREE.WebGLRenderTarget(512,320,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true});
+ const rt=new THREE.WebGLRenderTarget(320,200,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true});
  const matrix=new THREE.Matrix4(),mirror=new THREE.PerspectiveCamera();
  const uniforms={uTime:{value:0},uDay:{value:daylight},uReflection:{value:rt.texture},uMatrix:{value:matrix}};
  const mat=new THREE.ShaderMaterial({uniforms,toneMapped:false,
@@ -1887,7 +1889,7 @@ function makeReflectingWater(geo,x,z,rx,rz){
   if(viewCamera!==camera||viewCamera.position.y<waterY||viewCamera.position.y>5||room!=='garden'||viewCamera.position.distanceTo(pond.position)>25)return;
   const now=performance.now();const moved=previousPos.distanceToSquared(viewCamera.position)>.018||1-Math.abs(previousQuat.dot(viewCamera.quaternion))>.00008;
   if(lastReflection>=0&&!moved)return;
-  if(lastReflection>=0&&now-lastReflection<180)return;
+  if(lastReflection>=0&&now-lastReflection<330)return;
   lastReflection=now;previousPos.copy(viewCamera.position);previousQuat.copy(viewCamera.quaternion);
   mirror.position.copy(viewCamera.position);mirror.position.y=2*waterY-viewCamera.position.y;
   viewCamera.getWorldDirection(direction);direction.reflect(normal);
@@ -2108,7 +2110,7 @@ async function start(){
  try{
   try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js')}catch{THREE=await import('https://unpkg.com/three@0.160.1/build/three.module.js')}
   renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
-  scene=new THREE.Scene();scene.background=new THREE.Color(0xc9dce7);scene.fog=new THREE.Fog(0x65746a,38,112);camera=new THREE.PerspectiveCamera(Number($('fov-slider').value)||90,innerWidth/innerHeight,.10,310);textureLoader=new THREE.TextureLoader();$('view').append(renderer.domElement);build();architecturalEnvironment();resize();window.addEventListener('resize',resize);goRoom('atrium');controls();started=true;$('loading').hidden=true;requestAnimationFrame(frame);
+  scene=new THREE.Scene();scene.background=new THREE.Color(0xc9dce7);scene.fog=new THREE.Fog(0x65746a,38,112);camera=new THREE.PerspectiveCamera(Number($('fov-slider').value)||90,innerWidth/innerHeight,.10,310);THREE.Cache.enabled=true;textureLoader=new THREE.TextureLoader();$('view').append(renderer.domElement);build();architecturalEnvironment();resize();window.addEventListener('resize',resize);goRoom('atrium');controls();started=true;$('loading').hidden=true;requestAnimationFrame(frame);
   renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};$('load-status').textContent='3D graphics are unavailable on this device.';$('loading').hidden=false});
  }catch(e){console.warn('Elsewhere gallery:',e);$('load-status').textContent='3D graphics could not start. You can still browse the exhibition and shop.'}
 }
