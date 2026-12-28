@@ -1818,7 +1818,7 @@ function lightInView(light,pos){
 }
 let resolutionScale=1,resolutionBase=1,lastAdaptiveCheck=0,frameAverage=16.7,fastChecks=0;
 function adaptResolution(now,ms){
- if(ms<=0||ms>250)return;frameAverage=frameAverage*.94+ms*.06;
+ if(ms<=0)return;ms=Math.min(ms,250);frameAverage=frameAverage*.94+ms*.06;
  if(now-lastAdaptiveCheck<2000||!renderer)return;lastAdaptiveCheck=now;
  let next=resolutionScale;
  if(frameAverage>31){next=Math.max(.68,resolutionScale-.10);fastChecks=0}
@@ -1826,16 +1826,20 @@ function adaptResolution(now,ms){
  else fastChecks=0;
  if(Math.abs(next-resolutionScale)>.01){resolutionScale=next;renderer.setPixelRatio(resolutionBase*resolutionScale)}
 }
+const mobileRecovery=matchMedia('(pointer:coarse)').matches;
 let lastLightVisibility=-Infinity;
 function updateLightVisibility(){const now=performance.now();if(started&&now-lastLightVisibility<150)return;lastLightVisibility=now;
  const activeFloor=liftTravel?liftTravel.to:level;const key=activeFloor+'|'+(nightAmount>.015)+'|'+(daylight>.015)+'|'+buildingInterior()+'|'+buildingLightLevel;
+ const candidates=[];
  for(const [l] of interiorLights){
   if(l.parent===liftCabin){l.visible=buildingLightLevel>.001;continue}
   let pos=lightPositions.get(l);if(!pos){pos=l.getWorldPosition(new THREE.Vector3());lightPositions.set(l,pos)}
   const floor=pos.y>=LEVEL*2-.5?2:pos.y>=LEVEL-.5?1:0,zone=floor===2?'library':floor===1?'upper':groundZone(pos.x,pos.z);
   const reach=!visibleZones||visibleZones.has(zone);
   l.visible=floor===activeFloor&&reach&&lightInView(l,pos)&&(l.userData.sculptureAccent||buildingLightLevel>.001)&&(l.userData.libraryOverhead||!l.userData.libraryDaylight||daylight>.015);
+  if(l.visible)candidates.push([l,camera.position.distanceToSquared(pos)]);
  }
+ if(mobileRecovery){candidates.sort((a,b)=>a[1]-b[1]);for(let i=0;i<candidates.length;i++)candidates[i][0].visible=i<4;}
  const outsideCandidates=[];
  for(const [l] of exteriorLights){let pos=lightPositions.get(l);if(!pos){pos=l.getWorldPosition(new THREE.Vector3());lightPositions.set(l,pos)}
   const distance=camera.position.distanceToSquared(pos);l.visible=false;
@@ -1843,7 +1847,7 @@ function updateLightVisibility(){const now=performance.now();if(started&&now-las
  }
  // Keep the existing six-light exterior budget, but choose the nearest
  // potentially contributing lights rather than the first six in the list.
- outsideCandidates.sort((a,b)=>a[1]-b[1]);for(let i=0;i<Math.min(6,outsideCandidates.length);i++)outsideCandidates[i][0].visible=true;
+ outsideCandidates.sort((a,b)=>a[1]-b[1]);for(let i=0;i<Math.min(mobileRecovery?2:6,outsideCandidates.length);i++)outsideCandidates[i][0].visible=true;
  if(activeLightLevel!==key){activeLightLevel=key;updateLibraryLighting()}
 }
 function setTimeOfDay(hour){
@@ -1886,7 +1890,7 @@ function makeReflectingWater(geo,x,z,rx,rz){
  const normal=new THREE.Vector3(0,1,0),plane=new THREE.Plane(),clip=new THREE.Vector4(),q=new THREE.Vector4(),direction=new THREE.Vector3(),up=new THREE.Vector3(),target=new THREE.Vector3();
  let lastReflection=-1,previousPos=new THREE.Vector3(1e6,0,0),previousQuat=new THREE.Quaternion();
  pond.onBeforeRender=(renderer,scene,viewCamera)=>{
-  if(viewCamera!==camera||viewCamera.position.y<waterY||viewCamera.position.y>5||room!=='garden'||viewCamera.position.distanceTo(pond.position)>25)return;
+  if(mobileRecovery||viewCamera!==camera||viewCamera.position.y<waterY||viewCamera.position.y>5||room!=='garden'||viewCamera.position.distanceTo(pond.position)>25)return;
   const now=performance.now();const moved=previousPos.distanceToSquared(viewCamera.position)>.018||1-Math.abs(previousQuat.dot(viewCamera.quaternion))>.00008;
   if(lastReflection>=0&&!moved)return;
   if(lastReflection>=0&&now-lastReflection<330)return;
@@ -2098,18 +2102,18 @@ function controls(){
 
 }
 const quality='standard';
-function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;resolutionBase=Math.min(window.devicePixelRatio||1,1.15,Math.sqrt(2100000/(w*h)));renderer.setPixelRatio(resolutionBase*resolutionScale);renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
+function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;resolutionBase=Math.min(window.devicePixelRatio||1,mobileRecovery ? .85 : 1.15,Math.sqrt(2100000/(w*h)));renderer.setPixelRatio(resolutionBase*resolutionScale);renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
 let last=0;
 function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){last=now;return}const ms=now-(last||now),dt=Math.min(.05,ms/1000);last=now;adaptResolution(now,ms);updateLocalClock(now);
  if(artworkOrbit)advanceArtworkOrbit(dt);
  else if(!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
- updateLift(now);const theatreOnly=syncTheatre();const p=camera.position;setRoom(liftTravel?'lift':level===-1?'theatre':stairProgress!==null?'stairs':level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':isSaunaArea(p.x,p.z)?'sauna':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();updateGalleryMusic(dt);updateAmbience(dt);if(!theatreOnly){updateGarden(now);updateOutlooks()}updateDome(dt,now);updatePondAudio();updateScopedVisibility(now);updateLightVisibility();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;camera.layers.set(theatreOnly?3:projectionOnly?2:0);if(!dialog.open){if(theatreOnly){const bg=scene.background;scene.background=theatreBackdrop;try{renderer.render(scene,camera)}finally{scene.background=bg}}else{if(sculptureGlassReflection)sculptureGlassReflection.update(now,camera);renderer.render(scene,camera)}if(!projectionOnly)updateProjected()}
+ updateLift(now);const theatreOnly=syncTheatre();const p=camera.position;setRoom(liftTravel?'lift':level===-1?'theatre':stairProgress!==null?'stairs':level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':isSaunaArea(p.x,p.z)?'sauna':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();updateGalleryMusic(dt);updateAmbience(dt);if(!theatreOnly){updateGarden(now);updateOutlooks()}updateDome(dt,now);updatePondAudio();updateScopedVisibility(now);updateLightVisibility();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;camera.layers.set(theatreOnly?3:projectionOnly?2:0);if(!dialog.open){if(theatreOnly){const bg=scene.background;scene.background=theatreBackdrop;try{renderer.render(scene,camera)}finally{scene.background=bg}}else{if(sculptureGlassReflection&&!mobileRecovery)sculptureGlassReflection.update(now,camera);renderer.render(scene,camera)}if(!projectionOnly)updateProjected()}
 }
 async function start(){
  try{
   try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js')}catch{THREE=await import('https://unpkg.com/three@0.160.1/build/three.module.js')}
-  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
+  renderer=new THREE.WebGLRenderer({antialias:!mobileRecovery,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=!mobileRecovery;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
   scene=new THREE.Scene();scene.background=new THREE.Color(0xc9dce7);scene.fog=new THREE.Fog(0x65746a,38,112);camera=new THREE.PerspectiveCamera(Number($('fov-slider').value)||90,innerWidth/innerHeight,.10,310);THREE.Cache.enabled=true;
   const loading=$('loading'),status=$('load-status'),bar=document.createElement('progress');bar.max=100;bar.value=0;bar.setAttribute('aria-label','Gallery asset loading');bar.style.cssText='display:block;width:min(260px,65vw);height:6px;margin:18px auto;accent-color:#c5b99c';status.after(bar);status.textContent='Preparing Elsewhere…';
   const manager=new THREE.LoadingManager();let failures=0,settled=false,resolveAssets;const assets=new Promise(resolve=>{resolveAssets=resolve});manager.onProgress=(url,loaded,total)=>{bar.value=Math.min(95,Math.floor(loaded/Math.max(1,total)*95));status.textContent='Loading gallery · '+Math.floor(bar.value)+'%'};manager.onError=()=>{failures++};manager.onLoad=()=>{settled=true;resolveAssets()};
