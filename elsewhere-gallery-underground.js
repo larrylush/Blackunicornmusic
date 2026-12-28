@@ -936,7 +936,7 @@ function basementRoom(x,z){if(escapeActive||inRect(x,z,UG.stair))return 'escape'
 function buildUnderground(){
  const root=new THREE.Group(),y=-LEVEL,H=5.7;
  const mat=(c)=>material(c,.91,0,{envMapIntensity:0,fog:false});
- const pale=mat(0xe4e1d8),floorMat=mat(0xa6a7a1),roof=mat(0xd0cec6),black=mat(0x171719),blackFloor=mat(0x2a292c),acoustic=mat(0x252528),rig=mat(0x343338),steel=mat(0x41494b);
+ const pale=concreteClone(wall);pale.envMapIntensity=0;pale.roughness=.94;const floorMat=mat(0xa6a7a1),roof=mat(0xd0cec6),black=mat(0x171719),blackFloor=mat(0x2a292c),acoustic=mat(0x252528),rig=mat(0x343338),steel=mat(0x41494b);
  const add=(parent,w,h,d,x,Y,z,m)=>box(w,h,d,x,Y,z,m,{parent,shadow:false});
  const plaque=(parent,lines,x,Y,z,rot,w=2.8,dark=false)=>makePlane(w,.68,new THREE.MeshBasicMaterial({map:textTexture(lines,1024,256,{dark}),transparent:true,depthWrite:false,toneMapped:false}),x,Y,z,rot,parent);
  function roomShell(key,R,m,f,c,open={}){
@@ -955,6 +955,11 @@ function buildUnderground(){
  const extra=roomShell('extra',UG.extra,pale,floorMat,roof,{south:[-4.7,.7]});
  const theatre=roomShell('theatre',UG.theatre,black,blackFloor,black,{east:[-2.1,2.1],north:[UG.stair.x0,UG.stair.x1]});
  const strip=new THREE.MeshBasicMaterial({color:0xf5ebd6,toneMapped:false});
+ // Dark lining on the theatre-facing side of the shared exhibition wall.
+ for(const [a,b] of [[-8.5,-2.1],[2.1,9]])add(theatre,.055,H,b-a,-12.20,y+H/2,(a+b)/2,black);
+ add(theatre,.055,H-3.4,4.2,-12.20,y+(H+3.4)/2,0,black);
+ // Open dark double door leaves keep the theatre entrance walkable.
+ for(const z of [-2.04,2.04]){add(theatre,1.55,3.35,.10,-12.94,y+1.675,z,black);add(theatre,.12,.08,.42,-13.48,y+1.1,z,rig);}
  for(const [g,R] of [[main,UG.main],[extra,UG.extra]]){
   for(let x=R.x0+2.6;x<R.x1-1;x+=4.5)add(g,.16,.035,R.z1-R.z0-1.6,x,y+H-.02,(R.z0+R.z1)/2,strip);
  }
@@ -984,6 +989,9 @@ function buildUnderground(){
  const green=new THREE.MeshBasicMaterial({color:0x9ed6af,toneMapped:false});add(theatre,.7,.08,.05,-35.2,y+3.4,-8.36,green);
  // Real staircase, with a continuous collision height following its treads.
  const d=UG.stair,st=new THREE.Group();root.add(st);ugRooms.escape=st;
+ // Open fire-rated door leaves and luminous exit sign at the lower landing.
+ for(const x of [d.x0+.10,d.x1-.10]){add(st,.10,2.65,1.15,x,y+1.325,d.z1+.58,black);add(st,.12,.08,.65,x,y+1.1,d.z1+.62,steel);}
+ const exitSign=new THREE.MeshBasicMaterial({map:textTexture(['FIRE EXIT','↑'],512,256,{dark:true}),toneMapped:false,transparent:true});makePlane(1.25,.55,exitSign,cx,y+3.05,d.z1+.08,0,st);add(st,.85,.10,.12,cx,y+2.85,d.z1+.10,green);
  const count=45,run=(d.z1-d.z0)/count,rise=LEVEL/count,cx=(d.x0+d.x1)/2,sw=d.x1-d.x0;
  for(let i=0;i<count;i++){const top=y+rise*(i+1),z=d.z1-(i+.5)*run;add(st,sw,.18,run+.008,cx,top-.09,z,steel);add(st,sw,rise,.028,cx,top-rise/2,z+run/2,steel)}
  // Tunnel side walls extend below grade; the ground-level pavilion continues above them.
@@ -1002,6 +1010,7 @@ function buildExitPavilion(){
  add(w,.15,2.0,cx,-.075,-27.1,trim);
  for(const x of [d.x0+.35,d.x1-.35])add(.52,2.9,.24,x,1.45,-28.15,concrete);
  add(w, .55,.24,cx,2.63,-28.15,concrete);
+ for(const x of [d.x0+.62,d.x1-.62]){add(.10,2.30,.95,x,1.15,-27.60,trim);add(.12,.08,.55,x,1.05,-27.60,light);}
  const t=new THREE.MeshBasicMaterial({map:textTexture(['FIRE EXIT','THEATRE'],768,256,{dark:true}),transparent:true,depthWrite:false,toneMapped:false});makePlane(1.6,.48,t,cx,2.60,-28.29,Math.PI,g);add(.65,.08,.06,cx,2.25,-28.28,light);
  g.traverse(o=>o.layers.enable(3));
 }
@@ -1449,14 +1458,14 @@ function makeReflectingWater(geo,x,z,rx,rz){
  pond.onBeforeRender=(renderer,scene,viewCamera)=>{
   if(viewCamera===mirror||viewCamera.position.y<waterY||viewCamera.position.y>5||room!=='garden'||viewCamera.position.distanceTo(pond.position)>25)return;
   const now=performance.now();const moved=previousPos.distanceToSquared(viewCamera.position)>.018||1-Math.abs(previousQuat.dot(viewCamera.quaternion))>.00008;
-  if(lastReflection>=0&&!moved)return;
+  if(lastReflection>=0)return;
   if(lastReflection>=0&&now-lastReflection<180)return;
   lastReflection=now;previousPos.copy(viewCamera.position);previousQuat.copy(viewCamera.quaternion);
-  mirror.position.copy(viewCamera.position);mirror.position.y=2*waterY-viewCamera.position.y;
-  viewCamera.getWorldDirection(direction);direction.reflect(normal);
-  up.set(0,1,0).applyQuaternion(viewCamera.quaternion).reflect(normal);mirror.up.copy(up);
+  mirror.position.set(x,2*waterY-2.1,z+8);
+  direction.set(0,.12,-1).normalize();
+  mirror.up.set(0,-1,0);
   target.copy(mirror.position).add(direction);mirror.lookAt(target);mirror.updateMatrixWorld(true);
-  mirror.far=viewCamera.far;mirror.near=viewCamera.near;mirror.projectionMatrix.copy(viewCamera.projectionMatrix);
+  mirror.far=100;mirror.near=.1;mirror.fov=75;mirror.aspect=512/320;mirror.updateProjectionMatrix();
   matrix.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(mirror.projectionMatrix).multiply(mirror.matrixWorldInverse);
   // Oblique near-plane clip, keeping only scenery above the reflected water surface.
   plane.setFromNormalAndCoplanarPoint(normal,pond.position).applyMatrix4(mirror.matrixWorldInverse);
@@ -1468,7 +1477,7 @@ function makeReflectingWater(geo,x,z,rx,rz){
   try{renderer.setRenderTarget(rt);renderer.state.buffers.depth.setMask(true);renderer.clear();renderer.render(scene,mirror)}
   finally{renderer.setRenderTarget(prior);renderer.xr.enabled=xr;renderer.shadowMap.autoUpdate=shadow;pond.visible=true}
  };
- pondReflection={pond,uniforms,target:rt,invalidate:()=>{lastReflection=-1}};return pond;
+ pondReflection={pond,uniforms,target:rt,invalidate:()=>{}};return pond;
 }
 function initPondAudio(){
  const ctx=environmentAudio();if(!ctx)return;
