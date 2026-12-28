@@ -1840,7 +1840,7 @@ function updateLightVisibility(){const now=performance.now();if(started&&now-las
   l.visible=floor===activeFloor&&reach&&lightInView(l,pos)&&(l.userData.sculptureAccent||buildingLightLevel>.001)&&(l.userData.libraryOverhead||!l.userData.libraryDaylight||daylight>.015);
   if(l.visible)candidates.push([l,camera.position.distanceToSquared(pos)]);
  }
- if(mobileRecovery){candidates.sort((a,b)=>a[1]-b[1]);for(let i=0;i<candidates.length;i++)candidates[i][0].visible=i<6;}
+ if(mobileRecovery){candidates.sort((a,b)=>a[1]-b[1]);for(let i=0;i<candidates.length;i++)candidates[i][0].visible=i<2;}
  const outsideCandidates=[];
  for(const [l] of exteriorLights){let pos=lightPositions.get(l);if(!pos){pos=l.getWorldPosition(new THREE.Vector3());lightPositions.set(l,pos)}
   const distance=camera.position.distanceToSquared(pos);l.visible=false;
@@ -1848,8 +1848,8 @@ function updateLightVisibility(){const now=performance.now();if(started&&now-las
  }
  // Keep the existing six-light exterior budget, but choose the nearest
  // potentially contributing lights rather than the first six in the list.
- outsideCandidates.sort((a,b)=>a[1]-b[1]);for(let i=0;i<Math.min(mobileRecovery?3:6,outsideCandidates.length);i++)outsideCandidates[i][0].visible=true;
- if(activeLightLevel!==key){activeLightLevel=key;updateLibraryLighting()}if(mobileRecovery&&ambientLight)ambientLight.intensity=Math.max(ambientLight.intensity,.65);
+ outsideCandidates.sort((a,b)=>a[1]-b[1]);for(let i=0;i<Math.min(mobileRecovery?0:6,outsideCandidates.length);i++)outsideCandidates[i][0].visible=true;
+ if(activeLightLevel!==key){activeLightLevel=key;updateLibraryLighting()}if(mobileRecovery&&ambientLight)ambientLight.intensity=Math.max(ambientLight.intensity,1.05);
 }
 function setTimeOfDay(hour){
  dayHour=((Number(hour)%24)+24)%24;const theta=(dayHour-6)/24*Math.PI*2,alt=Math.sin(theta);
@@ -2114,7 +2114,7 @@ function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){l
 async function start(){
  try{
   try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js')}catch{THREE=await import('https://unpkg.com/three@0.160.1/build/three.module.js')}
-  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
+  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=!mobileRecovery;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
   scene=new THREE.Scene();scene.background=new THREE.Color(0xc9dce7);scene.fog=new THREE.Fog(0x65746a,38,112);camera=new THREE.PerspectiveCamera(Number($('fov-slider').value)||90,innerWidth/innerHeight,.10,310);THREE.Cache.enabled=true;
   const loading=$('loading'),status=$('load-status'),bar=document.createElement('progress');bar.max=100;bar.value=0;bar.setAttribute('aria-label','Gallery asset loading');bar.style.cssText='display:block;width:min(260px,65vw);height:6px;margin:18px auto;accent-color:#c5b99c';status.after(bar);status.textContent='Preparing Elsewhere…';
   const manager=new THREE.LoadingManager();let failures=0,settled=false,resolveAssets;const assets=new Promise(resolve=>{resolveAssets=resolve});manager.onProgress=(url,loaded,total)=>{bar.value=Math.min(95,Math.floor(loaded/Math.max(1,total)*95));status.textContent='Loading gallery · '+Math.floor(bar.value)+'%'};manager.onError=()=>{failures++};manager.onLoad=()=>{settled=true;resolveAssets()};
