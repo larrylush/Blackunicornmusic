@@ -27,7 +27,6 @@ let THREE,scene,camera,renderer,started=false,room='atrium',yaw=0,pitch=0,keys=n
 const el=(tag,cls,text)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(text)a.textContent=text;return a};
 const touchMoves=new Map();let sceneGesture=null,holdTimer=null;
 const artworkOrbits=[];let artworkOrbit=null,orbitCandidate=null,orbitUIKey='';
-let sculptureGlassReflection=null;
 function releaseTouch(id){touchMoves.delete(id);document.querySelectorAll('[data-move]').forEach(b=>b.toggleAttribute('data-held',[...touchMoves.values()].includes(b.dataset.move)))}
 function cancelSceneGesture(){if(holdTimer!==null){clearTimeout(holdTimer);holdTimer=null}if(sceneGesture)releaseTouch(sceneGesture.id);sceneGesture=null}
 function clearTouchMovement(){cancelSceneGesture();touchMoves.clear();document.querySelectorAll('[data-move]').forEach(b=>b.removeAttribute('data-held'))}
@@ -150,7 +149,7 @@ function showWilfBio(){
 }
 function buildWilfBioSign(){
  // The spare east-facing interior wall, south of the entrance in Gallery II.
- const w=4.70,h=2.38;const g=new THREE.Group();g.position.set(-10.188,2.38,5.63);g.rotation.y=-Math.PI/2;scene.add(g);
+ const w=3.65,h=1.85;const g=new THREE.Group();g.position.set(-10.188,2.38,6.20);g.rotation.y=-Math.PI/2;scene.add(g);
  const canvas=document.createElement('canvas');canvas.width=1920;canvas.height=972;const ctx=canvas.getContext('2d');
  ctx.fillStyle='#eee9df';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.textBaseline='top';ctx.textAlign='left';
  const left=104,right=canvas.width-104;
@@ -264,7 +263,7 @@ function buildWilfDriftwood(){
  // A polished, slightly tinted glass cap, still exactly at the sculpture bases.
  const glassCap=new THREE.MeshPhysicalMaterial({color:0xc9d2cf,roughness:.095,metalness:.10,clearcoat:1,clearcoatRoughness:.065,envMapIntensity:.65});
  cylinder(radius,radius-.015,.025,.8275,glassCap);
- sculptureGlassReflection=makeSculptureGlassReflection(x,z,baseY,radius-.003);
+ buildBakedSculptureReflection(x,z,baseY,radius-.003);
  walls.push({mesh:body,cx:x,cz:z,radius,x0:x-radius,x1:x+radius,z0:z-radius,z1:z+radius});
  const backUniform={value:wood.map}; // preloaded timber is a temporary/failure fallback
  textureLoader.load('assets/images/gallery-materials/driftwood-color.jpg',t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;backUniform.value=t;renderer.shadowMap.needsUpdate=true});
@@ -291,58 +290,37 @@ function buildWilfDriftwood(){
  });
 }
 
-// A true planar reflection on the circular glass cap. Render from the reflected
-// eye, clip below the glass, and project the live image back onto the disc.
-function makeSculptureGlassReflection(x,z,y,radius){
- const rt=new THREE.WebGLRenderTarget(384,384,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true});
- const matrix=new THREE.Matrix4(),mirror=new THREE.PerspectiveCamera();
- const uniforms={uReflection:{value:rt.texture},uMatrix:{value:matrix},uReady:{value:0}};
+// Offline-baked reflections of the reconstructed driftwood geometry and photo
+// textures from sixteen equally spaced eye positions around the plinth.
+// This uses only a transparent texture overlay and the glossy physical cap:
+// no extra camera, render target, shadow update or second scene render.
+function buildBakedSculptureReflection(x,z,y,radius){
+ const uniforms={uAtlas:{value:null},uCentre:{value:new THREE.Vector2(x,z)}};
  const mat=new THREE.ShaderMaterial({uniforms,transparent:true,depthWrite:false,toneMapped:true,
-  vertexShader:`uniform mat4 uMatrix;varying vec3 vWorld;varying vec4 vReflect;
-  void main(){vWorld=(modelMatrix*vec4(position,1.)).xyz;vReflect=uMatrix*vec4(vWorld,1.);gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);}`,
-  fragmentShader:`uniform sampler2D uReflection;uniform float uReady;varying vec3 vWorld;varying vec4 vReflect;
-  void main(){vec2 uv=vReflect.xy/max(.001,vReflect.w);vec3 v=normalize(cameraPosition-vWorld);
-   float edge=step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);
-   vec3 refl=texture2D(uReflection,clamp(uv,vec2(.001),vec2(.999))).rgb;
-   float fresnel=.32+.60*pow(1.-clamp(v.y,0.,1.),3.);
-   gl_FragColor=vec4(refl*vec3(.97,1.,.985),fresnel*edge*uReady);
-   #include <tonemapping_fragment>
-   #include <colorspace_fragment>
-  }`});
+  vertexShader:`varying vec2 vUv;varying vec3 vWorld;
+   void main(){vUv=uv;vWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);}`,
+  fragmentShader:`uniform sampler2D uAtlas;uniform vec2 uCentre;varying vec2 vUv;varying vec3 vWorld;
+   vec4 bakedTile(float i){
+    vec2 cell=vec2(mod(i,4.),3.-floor(i/4.));
+    vec2 atlasUV=(cell*180.+vec2(2.5)+clamp(vUv,0.,1.)*175.)/720.;
+    return texture2D(uAtlas,atlasUV);
+   }
+   void main(){
+    vec2 eye=cameraPosition.xz-uCentre;float angle=mod(atan(eye.x,eye.y)+6.283185307,6.283185307);
+    float idx=angle*(16./6.283185307),f=fract(idx),i0=floor(idx);
+    vec4 a=bakedTile(i0),b=bakedTile(mod(i0+1.,16.));
+    float alpha=mix(a.a,b.a,f);vec3 col=mix(a.rgb*a.a,b.rgb*b.a,f)/max(alpha,.0001);
+    vec3 v=normalize(cameraPosition-vWorld);float fresnel=.40+.48*pow(1.-clamp(v.y,0.,1.),3.);
+    gl_FragColor=vec4(col*vec3(.97,1.,.985),alpha*fresnel);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+   }`});
  const disc=new THREE.Mesh(new THREE.CircleGeometry(radius,80),mat);
- disc.rotation.x=-Math.PI/2;disc.position.set(x,y+.0005,z);disc.renderOrder=3;scene.add(disc);
- const normal=new THREE.Vector3(0,1,0),plane=new THREE.Plane(),clip=new THREE.Vector4(),q=new THREE.Vector4(),direction=new THREE.Vector3(),up=new THREE.Vector3(),target=new THREE.Vector3();
- const frustum=new THREE.Frustum(),viewProjection=new THREE.Matrix4(),bounds=new THREE.Sphere(new THREE.Vector3(x,y,z),radius+.04);
- let last=-Infinity,previousPos=new THREE.Vector3(1e6,0,0),previousQuat=new THREE.Quaternion(),previousProjection=new THREE.Matrix4(),lightingKey='';
- function update(now,viewCamera){
-  if(room!=='west'||level!==0||liftTravel||viewCamera.position.y<=y||viewCamera.position.distanceTo(disc.position)>7.5)return;
-  viewCamera.updateMatrixWorld(true);
-  viewProjection.multiplyMatrices(viewCamera.projectionMatrix,viewCamera.matrixWorldInverse);
-  frustum.setFromProjectionMatrix(viewProjection);if(!frustum.intersectsSphere(bounds))return;
-  const lightKey=buildingLightLevel+'|'+daylight,changed=lightKey!==lightingKey||!previousProjection.equals(viewCamera.projectionMatrix);
-  const moved=previousPos.distanceToSquared(viewCamera.position)>.000025||1-Math.abs(previousQuat.dot(viewCamera.quaternion))>.000002;
-  // Refresh while the viewpoint moves, but avoid the second render elsewhere.
-  // A slow idle refresh also picks up textures that finish loading asynchronously.
-  if(now-last<33||(!moved&&!changed&&now-last<700))return;
-  last=now;lightingKey=lightKey;previousPos.copy(viewCamera.position);previousQuat.copy(viewCamera.quaternion);previousProjection.copy(viewCamera.projectionMatrix);
-  mirror.position.copy(viewCamera.position);mirror.position.y=2*y-viewCamera.position.y;
-  viewCamera.getWorldDirection(direction);direction.reflect(normal);
-  up.set(0,1,0).applyQuaternion(viewCamera.quaternion).reflect(normal);mirror.up.copy(up);
-  mirror.lookAt(target.copy(mirror.position).add(direction));mirror.updateMatrixWorld(true);
-  mirror.near=viewCamera.near;mirror.far=viewCamera.far;mirror.layers.mask=viewCamera.layers.mask;mirror.projectionMatrix.copy(viewCamera.projectionMatrix);
-  matrix.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(mirror.projectionMatrix).multiply(mirror.matrixWorldInverse);
-  // Oblique near-plane clip (only artwork and room ABOVE the real glass).
-  plane.setFromNormalAndCoplanarPoint(normal,disc.position).applyMatrix4(mirror.matrixWorldInverse);
-  clip.set(plane.normal.x,plane.normal.y,plane.normal.z,plane.constant);const p=mirror.projectionMatrix.elements;
-  q.set((Math.sign(clip.x)+p[8])/p[0],(Math.sign(clip.y)+p[9])/p[5],-1.,(1.+p[10])/p[14]);
-  const d=clip.dot(q);if(Math.abs(d)<1e-6)return;clip.multiplyScalar(2./d);p[2]=clip.x;p[6]=clip.y;p[10]=clip.z+1.-.001;p[14]=clip.w;mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert();
-  const prior=renderer.getRenderTarget(),shadow=renderer.shadowMap.autoUpdate,needsShadow=renderer.shadowMap.needsUpdate,xr=renderer.xr.enabled;
-  disc.visible=false;renderer.xr.enabled=false;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=false;
-  try{renderer.setRenderTarget(rt);renderer.state.buffers.depth.setMask(true);renderer.clear();renderer.render(scene,mirror);uniforms.uReady.value=1}
-  catch(e){uniforms.uReady.value=0;console.warn('Sculpture glass reflection unavailable',e);sculptureGlassReflection=null}
-  finally{renderer.setRenderTarget(prior);renderer.xr.enabled=xr;renderer.shadowMap.autoUpdate=shadow;renderer.shadowMap.needsUpdate=needsShadow;disc.visible=true}
- }
- return {update};
+ disc.rotation.x=-Math.PI/2;disc.position.set(x,y+.0005,z);disc.renderOrder=3;disc.visible=false;scene.add(disc);
+ textureLoader.load('assets/images/gallery-materials/wilf-plinth-reflection-atlas.png',t=>{
+  t.colorSpace=THREE.SRGBColorSpace;t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;t.magFilter=THREE.LinearFilter;
+  t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;uniforms.uAtlas.value=t;disc.visible=true;
+ },undefined,()=>{disc.visible=false});
 }
 
 function shopDisplay(x,z,rot,title,subtitle,filter){
@@ -1615,7 +1593,7 @@ function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){l
  if(artworkOrbit)advanceArtworkOrbit(dt);
  else if(!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
- updateLift(now);const p=camera.position;setRoom(liftTravel?'lift':stairProgress!==null?'stairs':level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updateSeatUI();updateArtworkOrbitUI();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updatePondAudio();updateLightVisibility();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;camera.layers.set(projectionOnly?2:0);if(!dialog.open){if(sculptureGlassReflection)sculptureGlassReflection.update(now,camera);renderer.render(scene,camera);if(!projectionOnly)updateProjected()}
+ updateLift(now);const p=camera.position;setRoom(liftTravel?'lift':stairProgress!==null?'stairs':level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updateSeatUI();updateArtworkOrbitUI();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updatePondAudio();updateLightVisibility();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;camera.layers.set(projectionOnly?2:0);if(!dialog.open){renderer.render(scene,camera);if(!projectionOnly)updateProjected()}
 }
 async function start(){
  try{
