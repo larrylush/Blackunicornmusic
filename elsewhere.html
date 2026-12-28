@@ -592,7 +592,7 @@ watchTrack.addEventListener('click',e=>{if(suppressWatchClick){e.preventDefault(
 document.querySelectorAll('main a[href*="bandcamp.com/"]').forEach(a=>a.addEventListener('click',pauseListening));
 /* One player owns the music. The gallery adjusts a separate gain multiplier,
    so the current track, queue, sleep timer and listening position remain intact. */
-let galleryWindow=null,galleryFrame=null,galleryToken=null,galleryGain=1,galleryWatch=0,galleryVisualWasPaused=false;
+let galleryMusicStarted=false;let galleryWindow=null,galleryFrame=null,galleryToken=null,galleryGain=1,galleryWatch=0,galleryVisualWasPaused=false;
 function applyGalleryGain(){audio.volume=Math.max(0,Math.min(1,Number($('volume').value)*galleryGain))}
 function releaseGallery(token,closeFrame=false){
  if(!galleryToken||token!==galleryToken)return;
@@ -602,6 +602,8 @@ function releaseGallery(token,closeFrame=false){
  if(renderer&&available&&!motionPaused)renderer.setPaused(false);
 }
 window.ElsewhereGalleryAudio={
+ isPlaying(token){return token===galleryToken&&!audio.paused&&!audio.ended},
+ togglePlayback(token){if(token!==galleryToken)return;if(!audio.paused&&!audio.ended){pauseListening();return}if(!galleryMusicStarted){galleryMusicStarted=true;shuffle=true;bag=[];const pool=tracks.map((t,i)=>t.url?i:-1).filter(i=>i>=0&&i!==current);load(pool.length?pool[Math.floor(Math.random()*pool.length)]:nextIndex(),true)}else playAudio()},
  setGain(token,gain){if(token!==galleryToken||!Number.isFinite(gain))return;galleryGain=Math.max(0,Math.min(1,gain));applyGalleryGain()},
  release(token){releaseGallery(token)},
  close(token){if(token!==galleryToken)return;const popup=galleryWindow;releaseGallery(token,true);try{if(popup&&!popup.closed)popup.close()}catch{}}
@@ -612,8 +614,8 @@ function enterGallery(e){
  if(galleryWindow&&!galleryWindow.closed){galleryWindow.focus();return}
  if(galleryFrame){galleryFrame.focus();return}
  galleryToken=crypto.randomUUID?.()||String(Date.now())+'-'+Math.random().toString(36).slice(2);
- const url=new URL('elsewhere-gallery.html',location.href);url.searchParams.set('build','7');url.searchParams.set('gallerySession',galleryToken);
- galleryGain=1;applyGalleryGain();visualSettings(false);
+ const url=new URL('elsewhere-gallery.html',location.href);url.searchParams.set('build','8');url.searchParams.set('gallerySession',galleryToken);
+ galleryMusicStarted=!audio.paused&&!audio.ended;galleryGain=1;applyGalleryGain();visualSettings(false);
  // If a popup is blocked, the immersive fullscreen iframe retains exactly the same player.
  try{galleryWindow=window.open(url.href,'ElsewhereGallery','popup=yes,width='+screen.availWidth+',height='+screen.availHeight+',left='+(screen.availLeft||0)+',top='+(screen.availTop||0)+',resizable=yes,scrollbars=no')}catch{}
  if(galleryWindow&&!galleryWindow.closed){try{galleryWindow.focus()}catch{};galleryWatch=setInterval(()=>{try{if(!galleryWindow||galleryWindow.closed)releaseGallery(galleryToken)}catch{releaseGallery(galleryToken)}},450)}
