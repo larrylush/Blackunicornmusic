@@ -385,7 +385,7 @@ function buildWilfDriftwood(){
  // Gallery II, the west side gallery; in the round on a compact cylindrical plinth.
  const x=-20,z=0,baseY=.84,radius=.455;
  artworkOrbits.push({x,z,y:1.24,level:0,room:'west',kind:'round',near:4.7,min:1.65,max:2.6,title:'Wilf Frost sculptures'});
- const baseMat=material(0xece7df,.66,0,{envMapIntensity:0}),recessMat=material(0x736d65,.86,0,{envMapIntensity:0});
+ const baseMat=material(0x35584d,.79,0,{envMapIntensity:0}),recessMat=material(0x223c34,.86,0,{envMapIntensity:0});
  floorShadow(x,z,1.55,1.55);
  function cylinder(rt,rb,h,y,mat){
   const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,64),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m;
@@ -393,7 +393,7 @@ function buildWilfDriftwood(){
  const body=cylinder(radius,radius,.785,.4225,baseMat);
  cylinder(.421,.421,.03,.015,recessMat);
  // Matte tinted glass: no environment reflection or extra render pass.
- const matteCap=material(0xc9d2cf,.94,0,{envMapIntensity:0});
+ const matteCap=material(0x29483f,.94,0,{envMapIntensity:0});
  cylinder(radius,radius-.015,.025,.8275,matteCap);
  walls.push({mesh:body,cx:x,cz:z,radius,x0:x-radius,x1:x+radius,z0:z-radius,z1:z+radius});
  const backUniform={value:wood.map}; // preloaded timber is a temporary/failure fallback
