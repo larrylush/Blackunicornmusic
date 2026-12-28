@@ -561,9 +561,9 @@ function buildLibrary(){
   const glow=new THREE.Mesh(new THREE.SphereGeometry(.068,24,12),new THREE.MeshBasicMaterial({color:0xffd49f}));glow.position.y=1.23;g.add(glow);
   const lamp=new THREE.PointLight(0xffce92,11,4,2);lamp.userData.libraryReadingLamp=true;lamp.position.y=1.17;g.add(lamp);
  }
- // Architectural fill lights are for daylight only; the reading lamp lights the room at night.
- for(const a of [.9,3.8]){const l=new THREE.PointLight(0xffe6c6,43,12,2);l.userData.libraryDaylight=true;l.position.set(5.2*Math.cos(a),y+3.2,4.7*Math.sin(a));scene.add(l)}
- const central=new THREE.PointLight(0xffeddb,36,13,2);central.userData.libraryDaylight=true;central.position.set(0,y+6.4,0);scene.add(central);
+ // Three dimmable overhead lights; the terrace follows daylight independently.
+ for(const a of [.9,3.8]){const l=new THREE.PointLight(0xffe6c6,43,12,2);l.userData.libraryDaylight=true;l.userData.libraryOverhead=true;l.position.set(a===.9?0:5.2*Math.cos(a),y+3.2,a===.9?5.15:4.7*Math.sin(a));scene.add(l)}
+ const central=new THREE.PointLight(0xffeddb,36,13,2);central.userData.libraryDaylight=true;central.userData.libraryOverhead=true;central.position.set(0,y+6.4,0);scene.add(central);
  const terraceLight=new THREE.PointLight(0xffddaa,12,6,2);terraceLight.userData.libraryDaylight=true;terraceLight.position.set(0,y+2,-9.6);scene.add(terraceLight);
 }
 function nearestSeat(){if(!camera||level!==2)return null;return librarySeats.reduce((best,s)=>!best||Math.hypot(s.x-camera.position.x,s.z-camera.position.z)<Math.hypot(best.x-camera.position.x,best.z-camera.position.z)?s:best,null)}
@@ -630,6 +630,44 @@ async function readBook(book){
 
 $('library-books').onclick=showBooks;
 
+// Cut the real shaft from existing static architecture before adding the cabin.
+// Triangle clipping preserves texture coordinates/normals, including the curved slabs.
+// The ground floor remains intact and no per-frame clipping is needed.
+const liftShaft={x0:7.38,x1:10.22,z0:3.21,z1:6.19,y0:.12,y1:LEVEL*2+3.95};
+function carveLiftShaft(){
+ scene.updateMatrixWorld(true);
+ const b=liftShaft,planes=[v=>v[0]-b.x0,v=>b.x1-v[0],v=>v[2]-b.z0,v=>b.z1-v[2],v=>v[1]-b.y0,v=>b.y1-v[1]];
+ const intersect=(a,c,t)=>a.map((v,i)=>v+(c[i]-v)*t);
+ const split=(poly,plane)=>{
+  const inside=[],outside=[];let a=poly[poly.length-1],da=plane(a);
+  for(const c of poly){const dc=plane(c),ai=da>=0,ci=dc>=0;
+   if(ai!==ci){const cross=intersect(a,c,da/(da-dc));inside.push(cross);outside.push(cross)}
+   (ci?inside:outside).push(c);a=c;da=dc;
+  }
+  return [inside,outside];
+ };
+ const candidates=[];scene.traverse(o=>{if(!o.isMesh||o.material?.transparent||!o.geometry?.attributes.position)return;
+  const g=o.geometry;if(!g.boundingBox)g.computeBoundingBox();const r=g.boundingBox.clone().applyMatrix4(o.matrixWorld);
+  if(r.max.x>b.x0&&r.min.x<b.x1&&r.max.z>b.z0&&r.min.z<b.z1&&r.max.y>b.y0&&r.min.y<b.y1)candidates.push(o)
+ });
+ for(const o of candidates){
+  const g=o.geometry,a=g.attributes,p=a.position,n=a.normal,uv=a.uv;if(!n||!uv)continue;
+  const inv=o.matrixWorld.clone().invert(),w=new THREE.Vector3(),v=new THREE.Vector3(),norm=new THREE.Vector3();
+  const read=i=>{w.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);return [w.x,w.y,w.z,n.getX(i),n.getY(i),n.getZ(i),uv.getX(i),uv.getY(i)]};
+  const fragments=[],count=g.index?g.index.count:p.count;let changed=false;
+  for(let i=0;i<count;i+=3){const tri=[0,1,2].map(j=>read(g.index?g.index.getX(i+j):i+j));let inside=tri,kept=[];
+   for(const plane of planes){if(inside.length<3)break;const [next,out]=split(inside,plane);if(out.length>=3)kept.push(out);inside=next;}
+   if(inside.length>=3){changed=true;fragments.push(...kept)}else fragments.push(tri);
+  }
+  if(!changed)continue;
+  const positions=[],normals=[],uvs=[];
+  const append=a=>{v.set(a[0],a[1],a[2]).applyMatrix4(inv);norm.set(a[3],a[4],a[5]).normalize();positions.push(v.x,v.y,v.z);normals.push(norm.x,norm.y,norm.z);uvs.push(a[6],a[7])};
+  for(const poly of fragments)for(let k=1;k+1<poly.length;k++){append(poly[0]);append(poly[k]);append(poly[k+1]);}
+  const out=new THREE.BufferGeometry();out.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));out.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));out.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));out.computeBoundingSphere();o.geometry=out;
+  o.userData.liftShaftCut=true;
+ }
+}
+const liftLandingDoors=[];
 function buildLift(){
  const shaftMat=concreteClone(archStone);shaftMat.side=THREE.DoubleSide;
  // A thick architectural pier surrounding the elevator. Doors face the atrium.
@@ -641,18 +679,30 @@ function buildLift(){
   doorwayPlaque(y===0?['ELEVATOR','GALLERIES · LIBRARY']:y===LEVEL?['UPPER GALLERY','LINDE · EXHIBITION']:['THE LIBRARY','READING ROOM · TERRACE'],7.16,y+3.62,LIFT.z,-Math.PI/2,2.74)
  }
  // Close the vertical shaft face between the actual floor openings.
- box(.35,LEVEL-3.24,3.28,7.4,(LEVEL+3.24)/2,LIFT.z,shaftMat);
- box(.35,LEVEL-3.24,3.28,7.4,(LEVEL*3+3.24)/2,LIFT.z,shaftMat);
- box(.35,shaftTop-(LEVEL*2+3.24),3.28,7.4,(shaftTop+LEVEL*2+3.24)/2,LIFT.z,shaftMat);
+ box(.20,LEVEL-3.24,3.28,7.325,(LEVEL+3.24)/2,LIFT.z,shaftMat);
+ box(.20,LEVEL-3.24,3.28,7.325,(LEVEL*3+3.24)/2,LIFT.z,shaftMat);
+ box(.20,shaftTop-(LEVEL*2+3.24),3.28,7.325,(shaftTop+LEVEL*2+3.24)/2,LIFT.z,shaftMat);
  liftCabin=new THREE.Group();liftCabin.position.set(LIFT.x,0,LIFT.z);liftCabin.rotation.y=-Math.PI/2;scene.add(liftCabin);
  const base=box(2.65,.17,2.55,0,-.055,0,plinth,{parent:liftCabin});box(2.65,.14,2.55,0,2.96,0,metal,{parent:liftCabin});
  box(2.66,2.84,.12,0,1.42,-1.2,wall,{parent:liftCabin});
  for(const x of [-1.25,1.25])box(.12,2.85,2.52,x,1.42,0,wall,{parent:liftCabin});
  const doorMat=material(0x92908a,.34,.65);
+ // The landing doors stay shut unless the car is actually at that floor.
+ for(let f=0;f<3;f++){const doors=[];for(const sign of [-1,1]){
+  const panel=box(.08,2.82,1.28,7.27,f*LEVEL+1.42,LIFT.z+sign*.64,doorMat,{shadow:false});
+  doors.push(panel)
+ }liftLandingDoors.push(doors)}
+
  for(const x of [-.64,.64]){const door=box(1.28,2.82,.095,x,1.42,1.26,doorMat,{parent:liftCabin,shadow:false});liftDoors.push(door)}
  const light=new THREE.PointLight(0xffedc4,18,5,2);light.position.set(0,2.65,0);liftCabin.add(light);
 }
-function updateLiftDoors(open){for(let i=0;i<liftDoors.length;i++){const d=liftDoors[i];d.position.x=(i===0?-1:1)*(.64+.64*open);d.scale.x=Math.max(.001,1-open);d.visible=open<.997}}
+function updateLiftDoors(open){
+ for(let i=0;i<liftDoors.length;i++){const d=liftDoors[i];d.position.x=(i===0?-1:1)*(.64+.64*open);d.scale.x=Math.max(.001,1-open);d.visible=open<.997}
+ for(let f=0;f<liftLandingDoors.length;f++){
+  const amount=Math.abs(liftCabin.position.y-f*LEVEL)<.035?open:0;
+  liftLandingDoors[f].forEach((d,i)=>{d.position.z=LIFT.z+(i===0?-1:1)*(.64+.64*amount);d.scale.z=Math.max(.001,1-amount);d.visible=amount<.997})
+ }
+}
 function liftCall(target,destination=null){
  if(liftTravel||!camera)return;standUp();if(stairProgress!==null){level=stairProgress>=.5?1:0;stairProgress=null;}
  if(target===level){camera.position.set(6.48,1.68+level*LEVEL,LIFT.z);yaw=Math.PI/2;pitch=0;updateLiftUI();return}
@@ -933,23 +983,61 @@ vec3 skyColor(vec3 d){
  return col;
 }
 `;
+// A little one-dimensional coverage texture defines the opaque woodland skyline.
+// It is periodic around the horizon, so the panorama has no seam and no extra meshes.
+function woodlandSkyline(){
+ const size=4096,bytes=new Uint8Array(size);let seed=74121;
+ const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+ const harmonic=n=>Array.from({length:n},rand);
+ const bands=[harmonic(10),harmonic(37),harmonic(257),harmonic(809)];
+ const sample=(a,x)=>{const u=x*a.length,i=Math.floor(u),f=u-i,t=f*f*(3-2*f);return a[i%a.length]*(1-t)+a[(i+1)%a.length]*t};
+ const heights=new Float32Array(size);
+ for(let i=0;i<size;i++){const x=i/size;heights[i]=.305+.085*sample(bands[0],x)+.027*sample(bands[1],x)}
+ // Overlap narrow, uneven crowns: the ridge reads as trees rather than mountains.
+ for(let j=0;j<175;j++){
+  const center=Math.round((j+rand()*.65)*size/175)%size,broad=rand()>.42,radius=Math.round((broad?13:7)+rand()*19);
+  const base=heights[center]-.014,peak=base+.022+rand()*(broad?.044:.064),power=.70+rand()*.55;
+  for(let k=-radius;k<=radius;k++){const i=(center+k+size)%size,x=Math.abs(k/radius);
+   const shape=broad?Math.pow(Math.max(0,1-x*x),.62):Math.pow(Math.max(0,1-x),power);
+   const detail=(.003*Math.sin(k*1.7+j*2.9)+.0035*Math.sin(k*.59+j*1.9))*(1-x);
+   heights[i]=Math.max(heights[i],base+(peak-base)*shape+detail)
+  }
+ }
+ for(let i=0;i<size;i++){
+  const x=i/size,h=heights[i]+.007*(sample(bands[2],x)-.5)+.004*(sample(bands[3],x)-.5);
+  bytes[i]=Math.round(255*THREE.MathUtils.clamp((h-.27)/.32,0,1))
+ }
+ const tex=new THREE.DataTexture(bytes,size,1,THREE.RedFormat);tex.wrapS=THREE.RepeatWrapping;tex.minFilter=tex.magFilter=THREE.LinearFilter;tex.needsUpdate=true;return tex;
+}
 function setupSky(){
- skyUniforms={uDay:{value:1},uTwilight:{value:0},uSunDir:{value:new THREE.Vector3(-.6,.7,.25).normalize()},uPhoto:{value:null},uLoaded:{value:0}};
+ skyUniforms={uDay:{value:1},uTwilight:{value:0},uSunDir:{value:new THREE.Vector3(-.6,.7,.25).normalize()},uPhoto:{value:null},uCanopy:{value:woodlandSkyline()},uLoaded:{value:0}};
  const mat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:skyUniforms,toneMapped:false,
  vertexShader:'varying vec3 vWorld; varying vec2 vUV;void main(){vUV=uv;vWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);}',
- fragmentShader:`varying vec3 vWorld;varying vec2 vUV;uniform sampler2D uPhoto;uniform float uLoaded;${skyGLSL}
+ fragmentShader:`varying vec3 vWorld;varying vec2 vUV;uniform sampler2D uPhoto;uniform sampler2D uCanopy;uniform float uLoaded;${skyGLSL}
  void main(){vec3 dir=normalize(vWorld-vec3(0.,0.,-7.));vec3 sky=skyColor(dir);
- float h=asin(clamp(dir.y,-1.,1.));
- vec2 coord=vec2(vUV.x*4.+.50,clamp((h+.16)/.68,.015,.985));
- vec3 photo=texture2D(uPhoto,coord).rgb;
- // Mirrored woodland tiles meet at identical edges; no narrow vertical seam.
- // A broad atmospheric transition leaves the upper sky open.
- float mask=(1.-smoothstep(.27,.58,dir.y))*uLoaded;
- vec3 forestDay=photo*vec3(.76,.81,.72);
- forestDay=mix(forestDay,vec3(.19,.25,.23),.10);
- vec3 forestNight=photo*vec3(.018,.035,.065)+vec3(.002,.003,.006);
- vec3 forest=mix(forestNight,forestDay,uDay);forest=mix(forest,forest*vec3(1.13,.85,.67),uTwilight*.35);
- gl_FragColor=vec4(mix(sky,forest,mask),1.);
+ // The sky (including stars and clouds) is completely occluded below the
+ // irregular canopy. Only the tiny antialiased edge can blend with the sky.
+ float top=.27+.32*texture2D(uCanopy,vec2(vUV.x,.5)).r;
+ float edge=clamp(fwidth(dir.y)*.65,.0008,.0028);
+ float mask=(1.-smoothstep(top-edge,top+edge,dir.y))*uLoaded;
+ vec3 col=sky;
+ if(mask>0.){
+  float h=asin(clamp(dir.y,-1.,1.));
+  vec2 coord=vec2(vUV.x*4.+.50,clamp((h+.16)/.68,.015,.985));
+  vec3 photo=texture2D(uPhoto,coord).rgb;
+  // Close the cropped photographic trunks with textured foliage at the crown.
+  float crown=smoothstep(top-.09,top-.015,dir.y);
+  if(crown>0.){
+   vec3 leaves=texture2D(uPhoto,vec2(coord.x,clamp(coord.y*.49,.14,.48))).rgb;
+   photo=mix(photo,leaves*vec3(.54,.65,.53),crown);
+  }
+  vec3 forestDay=photo*vec3(.76,.81,.72);
+  forestDay=mix(forestDay,vec3(.19,.25,.23),.10);
+  vec3 forestNight=photo*vec3(.018,.035,.065)+vec3(.002,.003,.006);
+  vec3 forest=mix(forestNight,forestDay,uDay);forest=mix(forest,forest*vec3(1.13,.85,.67),uTwilight*.35);
+  col=mix(sky,forest,mask);
+ }
+ gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
  }`});
  const sky=new THREE.Mesh(new THREE.SphereGeometry(235,64,32),mat);sky.position.set(0,0,-7);sky.renderOrder=-100;scene.add(sky);
@@ -971,15 +1059,27 @@ function addNightLighting(){
   const glow=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),glowMat);glow.position.set(x,.77,z);scene.add(glow)
  }
 }
-let activeLightLevel='';
+let activeLightLevel='',libraryDimmerOverride=null;
+const libraryDayFactor=()=>THREE.MathUtils.smoothstep(daylight,.015,.80);
+const libraryOverheadLevel=()=>libraryDimmerOverride??(.25+.75*libraryDayFactor());
+function syncLibraryDimmer(){
+ const value=Math.round(libraryOverheadLevel()*100),input=$('library-light-slider'),output=$('library-light-value');
+ if(input)input.value=String(value);if(output)output.textContent=value+'%';
+}
+function setLibraryDimmer(value){
+ libraryDimmerOverride=THREE.MathUtils.clamp(Number(value)/100,0,1);
+ for(const [light,base] of interiorLights)if(light.userData.libraryOverhead)light.intensity=base*.94*libraryOverheadLevel();
+ activeLightLevel='';lastLibraryLighting=-1;updateLightVisibility();syncLibraryDimmer();
+}
+
 const originalEnvironmentIntensity=new Map(),libraryLabels=new Set(),libraryShades=new Set();
 let lastLibraryLighting=-1;
 function updateLibraryLighting(){
  const floor=liftTravel?liftTravel.to:level;
- const lightFactor=floor===2?THREE.MathUtils.smoothstep(daylight,.015,.80):1;
+ const lightFactor=floor===2?Math.max(libraryDayFactor(),libraryOverheadLevel()):1;
  if(Math.abs(lightFactor-lastLibraryLighting)<.001)return;
  lastLibraryLighting=lightFactor;
- // A tiny navigation/reflection fill is retained, but the only local light is the reading lamp.
+ // At zero overhead light, retain the reading lamp and tiny navigation fill.
  // Update material scalars on floor or time-of-day changes, never on every animation frame.
  scene.traverse(o=>{if(!o.isMesh)return;for(const m of Array.isArray(o.material)?o.material:[o.material]){
   if(m?.isMeshStandardMaterial&&!originalEnvironmentIntensity.has(m))originalEnvironmentIntensity.set(m,m.envMapIntensity);
@@ -993,11 +1093,11 @@ function updateLibraryLighting(){
  if(glass)glass.emissiveIntensity=.20*nightAmount*lightFactor;
 }
 function updateLightVisibility(){
- const activeFloor=liftTravel?liftTravel.to:level;const key=activeFloor+'|'+(nightAmount>.015)+'|'+(daylight>.015);if(activeLightLevel===key)return;activeLightLevel=key;
+ const activeFloor=liftTravel?liftTravel.to:level;const key=activeFloor+'|'+(nightAmount>.015)+'|'+(daylight>.015)+'|'+(libraryOverheadLevel()>.001);if(activeLightLevel===key)return;activeLightLevel=key;
  for(const [l] of interiorLights){
   if(l.parent===liftCabin){l.visible=true;continue}
   const pos=l.getWorldPosition(new THREE.Vector3()),floor=pos.y>=LEVEL*2-.5?2:pos.y>=LEVEL-.5?1:0;
-  l.visible=floor===activeFloor&&(!l.userData.libraryDaylight||daylight>.015);
+  l.visible=floor===activeFloor&&(l.userData.libraryOverhead?libraryOverheadLevel()>.001:(!l.userData.libraryDaylight||daylight>.015));
  }
  // Fixed exterior bank, never room/proximity triggered. At daytime its power is zero.
  // Select the four main facade washes and two garden entrance washes.
@@ -1013,14 +1113,15 @@ function setTimeOfDay(hour){
  if(sunLight){sunLight.position.copy(dir).multiplyScalar(44).add(new THREE.Vector3(0,5,-12));sunLight.position.y=Math.max(4,sunLight.position.y);sunLight.intensity=2.3*THREE.MathUtils.smoothstep(alt,-.04,.5);sunLight.color.setRGB(1,.89+.10*daylight,.72+.24*daylight);sunLight.castShadow=alt>-.025}
  if(ambientLight){ambientLight.intensity=.32+1.38*daylight;ambientLight.color.setRGB(.42+.49*daylight,.55+.40*daylight,.85+.15*daylight);ambientLight.groundColor.setRGB(.17+.49*daylight,.19+.44*daylight,.25+.33*daylight)}
  for(const [light,base] of interiorLights){
-  if(light.userData.libraryDaylight)light.intensity=base*.94*THREE.MathUtils.smoothstep(daylight,.015,.80);
+  if(light.userData.libraryOverhead)light.intensity=base*.94*libraryOverheadLevel();
+  else if(light.userData.libraryDaylight)light.intensity=base*.94*libraryDayFactor();
   else if(light.userData.libraryReadingLamp)light.intensity=base*(.94+nightAmount*.62);
   else light.intensity=base*(.94+nightAmount*.25);
  }
  for(const [light,base] of exteriorLights)light.intensity=base*nightAmount*.55;updateLightVisibility();
  if(glass){glass.color.setRGB(.70+.15*daylight,.78+.17*daylight,.79+.17*daylight);glass.emissive=new THREE.Color(0xffcf88);glass.emissiveIntensity=.20*nightAmount}
  // Refresh the library's night-only indirect fill even when the floor has not changed.
- lastLibraryLighting=-1;updateLibraryLighting();
+ lastLibraryLighting=-1;updateLibraryLighting();syncLibraryDimmer();
  if(panel)panel.color.setRGB(.86+.10*daylight,.76+.12*daylight,.62+.15*daylight);
  if(amber)amber.color.setRGB(1,.65+.16*daylight,.31+.24*daylight);
  if(!gardenTint)gardenTint=new THREE.Color();gardenTint.setRGB(.055+.745*daylight,.075+.805*daylight,.12+.68*daylight);
@@ -1130,7 +1231,7 @@ function build(){
  productShelf(20,-7.7,0,'Music & merchandise',others.slice(0,8));
  productShelf(20,7.7,Math.PI,'Editions & collections',others.slice(8,16));
  renderer.shadowMap.needsUpdate=true
- });buildWorld();buildGarden();closeAtriumRoofCorners();buildUpperGallery();buildLibrary();buildLift();const beforeDome=new Set(scene.children);buildDome();for(const obj of scene.children)if(!beforeDome.has(obj))obj.traverse(o=>o.layers.enable(2));buildSlidingDoors();exteriorShell();
+ });buildWorld();buildGarden();closeAtriumRoofCorners();buildUpperGallery();buildLibrary();carveLiftShaft();buildLift();const beforeDome=new Set(scene.children);buildDome();for(const obj of scene.children)if(!beforeDome.has(obj))obj.traverse(o=>o.layers.enable(2));buildSlidingDoors();exteriorShell();
  // Architectural sky: a single soft directional source and diffuse environmental fill.
  for(const [x,z] of [[-5,-4],[5,-4],[-5,4],[5,4]]){const lamp=new THREE.PointLight(0xffe9cf,39,12,2);lamp.position.set(x,5.75,z);scene.add(lamp)}const hemi=new THREE.HemisphereLight(0xeaf4ff,0xb6aea1,1.7);ambientLight=hemi;hemi.layers.enable(2);scene.add(hemi);const sun=new THREE.DirectionalLight(0xfff4df,2.1);sunLight=sun;sun.position.set(-25,40,5);sun.target.position.set(0,0,-23);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.camera,{left:-59,right:59,top:59,bottom:-59,near:1,far:145});sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;sun.shadow.radius=3;scene.add(sun,sun.target);addNightLighting();setTimeOfDay(dayHour);updateLightVisibility()
 }
@@ -1155,14 +1256,21 @@ function controls(){
  const unlock=()=>{initPondAudio();if(pondCtx?.state==='suspended')pondCtx.resume().catch(()=>{});unlockAmbience()};
  document.addEventListener('visibilitychange',()=>{if(document.hidden){updateAmbience(0);if(pondGain&&pondCtx)pondGain.gain.setTargetAtTime(0,pondCtx.currentTime,.1)}});
  window.addEventListener('pointerdown',unlock,{passive:true});window.addEventListener('keydown',unlock,{passive:true});
+ $('library-light-slider').addEventListener('input',e=>setLibraryDimmer(e.target.value));
  $('fov-slider').addEventListener('input',e=>{camera.fov=Number(e.target.value);camera.updateProjectionMatrix();$('fov-value').textContent=camera.fov+'°'});$('sit-control').onclick=()=>seated?standUp():sitAt(nearestSeat());
 
- canvas.addEventListener('contextmenu',e=>e.preventDefault());
+ const view=$('view');
+ view.addEventListener('contextmenu',e=>{e.preventDefault();clearTouchMovement()});
+ canvas.addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault()},{passive:false});
+ canvas.addEventListener('touchmove',e=>{if(e.cancelable)e.preventDefault()},{passive:false});
+ canvas.addEventListener('dragstart',e=>e.preventDefault());
+ canvas.addEventListener('touchcancel',clearTouchMovement,{passive:true});
+ canvas.addEventListener('touchend',e=>{if(!e.touches.length)clearTouchMovement()},{passive:true});
  canvas.addEventListener('pointerdown',e=>{
   if(e.button!==0&&e.pointerType==='mouse')return;if(sceneGesture){if(e.pointerType!=='mouse')cancelSceneGesture();return}
   closeMobileMenus();if(dialog.open)return;
   try{canvas.setPointerCapture(e.pointerId)}catch{}
-  const touch=e.pointerType==='touch'||e.pointerType==='pen',g={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:false,walking:false,touch};sceneGesture=g;
+  const touch=e.pointerType==='touch'||e.pointerType==='pen';if(touch&&e.cancelable)e.preventDefault();const g={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:false,walking:false,touch};sceneGesture=g;
   if(touch){holdTimer=setTimeout(()=>{holdTimer=null;if(sceneGesture!==g||g.moved||document.hidden||dialog.open||liftTravel||seated)return;g.walking=true;touchMoves.set(g.id,'w')},260)}
  });
  canvas.addEventListener('pointermove',e=>{
