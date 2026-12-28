@@ -277,9 +277,9 @@ function buildWilfBioSign(){
 function sign(lines,x,y,z,rot,w=5,h=1.25){const m=new THREE.MeshBasicMaterial({map:textTexture(lines),transparent:true,depthWrite:false,side:THREE.FrontSide});return makePlane(w,h,m,x,y,z,rot)}
 function doorwayPlaque(lines,x,y,z,rot,width=2.65){
  const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rot;scene.add(g);
- const plate=material(0xece9df,.49,.08);box(width,.82,.055,0,0,0,plate,{parent:g,shadow:false});
+ const plate=material(0xece9df,.49,.08);box(width,.82,.17,0,0,-.045,plate,{parent:g,shadow:false});
  const m=new THREE.MeshBasicMaterial({map:textTexture(lines,1024,256),transparent:true,depthWrite:false});
- makePlane(width-.13,.73,m,0,0,.035,0,g)
+ makePlane(width-.13,.73,m,0,0,.047,0,g)
 }
 function artFrame(item,x,z,rot,floorOffset=0){
  const g=new THREE.Group();g.position.set(x,2.75+floorOffset,z);g.rotation.y=rot;scene.add(g);
@@ -515,10 +515,12 @@ function gardenGroundTexture(kind){
  else{for(let i=0;i<5900;i++){const x=rand()*512,y=rand()*512,r=.35+rand()*1.25,gray=113+rand()*73;ctx.fillStyle='rgba('+Math.round(gray+9)+','+Math.round(gray+4)+','+Math.round(gray-6)+',.44)';ctx.beginPath();ctx.ellipse(x,y,r,r*(.5+rand()*.5),rand()*Math.PI,0,Math.PI*2);ctx.fill()}}
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t
 }
+let gardenPathOrder=0;
 function gardenPath(points,width,mat,closed=false){
+ const pathOrder=gardenPathOrder++,pathLift=.028+pathOrder*.006;
  const curve=new THREE.CatmullRomCurve3(points.map(([x,z])=>new THREE.Vector3(x,0,z)),closed);const n=Math.max(32,Math.ceil(curve.getLength()/.48)),columns=6,vs=[],uv=[],edge=[],idx=[];
  for(let i=0;i<=n;i++){const u=i/n,p=curve.getPointAt(u),t=curve.getTangentAt(u),w=width*(.96+.04*Math.sin(u*Math.PI*12)+.02*Math.sin(u*Math.PI*23));
-  for(let j=0;j<=columns;j++){const d=j/columns*2-1,x=p.x+t.z*w*.5*d,z=p.z-t.x*w*.5*d;vs.push(x,terrainHeight(x,z)+.028,z);uv.push(x/2.4,z/2.4);edge.push(d);
+  for(let j=0;j<=columns;j++){const d=j/columns*2-1,x=p.x+t.z*w*.5*d,z=p.z-t.x*w*.5*d;vs.push(x,terrainHeight(x,z)+pathLift,z);uv.push(x/2.4,z/2.4);edge.push(d);
    if(i<n&&j<columns){const k=i*(columns+1)+j,l=k+columns+1;idx.push(k,l,k+1,k+1,l,l+1)}
   }
  }
@@ -526,7 +528,7 @@ function gardenPath(points,width,mat,closed=false){
   mat.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float aPathEdge; varying float vPathEdge;').replace('#include <begin_vertex>','#include <begin_vertex>\nvPathEdge=aPathEdge;');shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vPathEdge;').replace('#include <alphatest_fragment>','float margin=.78+.055*sin(vMapUv.x*51.)*sin(vMapUv.y*38.);diffuseColor.a*=1.-smoothstep(margin,1.,abs(vPathEdge));\n#include <alphatest_fragment>')};
   mat.customProgramCacheKey=()=> 'soft-gravel-path-v1';mat.needsUpdate=true
  }
- const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vs,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setAttribute('aPathEdge',new THREE.Float32BufferAttribute(edge,1));geo.setIndex(idx);geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,mat);mesh.receiveShadow=true;mesh.renderOrder=1;scene.add(mesh)
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vs,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setAttribute('aPathEdge',new THREE.Float32BufferAttribute(edge,1));geo.setIndex(idx);geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,mat);mesh.receiveShadow=true;mesh.renderOrder=1+pathOrder*.01;scene.add(mesh)
 }
 const SAUNA={x:40.5,z:-51.5,half:2.08,y0:.10,y1:2.86,depth:3.85,doorX:-.94,doorW:1.08};
 let saunaRoot=null,saunaDoor=null,saunaDoorOpen=0,saunaMood='blue',saunaCeilingLed=null,saunaLights=[],saunaLeds=[],saunaSeats=[],saunaBenchPolygons=[];
@@ -1359,18 +1361,30 @@ function escapeGroundWalkable(x,z,r){
 function makeUgDoor(parent,{x,z,y,width,height,rot=0,floor=-1,top=false,doorMat,frameMat,barMat}){
  const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rot;parent.add(g);
  const add=(p,w,h,d,X,Y,Z,m)=>box(w,h,d,X,Y,Z,m,{parent:p,shadow:false});
- const rim=.10,inset=.024,frameWidth=width-2*inset,frameHeight=height-inset,leafH=frameHeight-rim-.045,leafW=(frameWidth-2*rim-.034)/2,leaves=[];
+ // A solid casing overlaps each cut wall opening, with separate leaf stops.
+ const frameDepth=.70,outerWidth=width+.16,headerTop=height+.075,rim=.10,innerHalf=width/2-rim,jambW=(outerWidth/2-innerHalf),headBottom=height-rim,leafH=headBottom-.045,leafW=innerHalf-.018,leaves=[];
  for(const sign of [-1,1]){
-  add(g,rim,frameHeight-rim-.008,.28,sign*(frameWidth-rim)/2,(frameHeight-rim-.008)/2,0,frameMat);
-  const pivot=new THREE.Group();pivot.position.set(sign*(frameWidth/2-rim-.008),0,0);g.add(pivot);
-  add(pivot,leafW,leafH,.088,-sign*leafW/2,leafH/2+.025,0,doorMat);
-  // A push bar on each side of the leaf and two anchored hinges.
+  add(g,jambW,headBottom,frameDepth,sign*(innerHalf+jambW/2),headBottom/2,0,frameMat);
+  add(g,.058,headBottom-.022,.075,sign*(innerHalf-.018),(headBottom-.022)/2,.087,frameMat);
+  const pivot=new THREE.Group();pivot.position.set(sign*(innerHalf-.006),0,0);g.add(pivot);
+  add(pivot,leafW,leafH,.088,-sign*leafW/2,leafH/2+.028,0,doorMat);
+  if(sign===-1)add(pivot,.080,leafH-.012,.032,leafW+.010,leafH/2+.028,.056,doorMat);
   for(const s of [-1,1])add(pivot,leafW*.66,.075,.05,-sign*leafW/2,1.08,s*.082,barMat);
   for(const Y of [.35,leafH-.35])add(pivot,.085,.20,.14,0,Y,.015,frameMat);
   leaves.push({pivot,sign});
  }
- add(g,frameWidth,rim,.28,0,frameHeight-rim/2,0,frameMat);
- const door={x,z,y,width,rot,floor,top,leaves,open:0};ugDoors.push(door);return door;
+ add(g,outerWidth,headerTop-headBottom,frameDepth,0,(headerTop+headBottom)/2,0,frameMat);
+ add(g,width-2*rim,.058,.075,0,headBottom-.013,.087,frameMat);
+ add(g,width-2*rim,.045,.36,0,.0225,.025,frameMat);
+ const door={x,z,y,width,rot,floor,top,leaves,open:0,group:g,headerTop,frameDepth};ugDoors.push(door);return door;
+}
+function mountUgDoorSign(door,lines,side,width=2.8,dark=false,indicator=null,h=.55){
+ const z=side*(door.frameDepth/2+.016),y=door.headerTop+h/2-.012;
+ const back=new THREE.MeshBasicMaterial({color:dark?0x242529:0xe9e5d9,toneMapped:false});
+ box(width,h,.072,0,y,z,back,{parent:door.group,shadow:false});
+ const text=new THREE.MeshBasicMaterial({map:textTexture(lines,1024,256,{dark}),transparent:true,depthWrite:false,toneMapped:false});
+ makePlane(width-.10,h-.06,text,0,y,z+side*.043,side===1?0:Math.PI,door.group);
+ if(indicator)box(.60,.065,.035,0,door.headerTop-.055,side*(door.frameDepth/2+.025),indicator,{parent:door.group,shadow:false});
 }
 function ugDoorActive(d){return d.floor===level||(d.top&&level===-1&&escapeActive)}
 function ugDoorBlocks(x,z,r){
@@ -1402,7 +1416,7 @@ function buildUnderground(){
  const mat=(c)=>material(c,.91,0,{envMapIntensity:0,fog:false});
  const pale=concreteClone(wall);pale.envMapIntensity=0;pale.roughness=.94;pale.fog=false;const floorMat=mat(0xa6a7a1),roof=mat(0xd0cec6),black=mat(0x171719),blackFloor=mat(0x2a292c),acoustic=mat(0x252528),rig=mat(0x343338),steel=mat(0x41494b);
  const add=(parent,w,h,d,x,Y,z,m)=>box(w,h,d,x,Y,z,m,{parent,shadow:false});
- const plaque=(parent,lines,x,Y,z,rot,w=2.8,dark=false)=>makePlane(w,.68,new THREE.MeshBasicMaterial({map:textTexture(lines,1024,256,{dark}),transparent:true,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}),x,Y,z,rot,parent);
+
  function roomShell(key,R,m,f,c,open={}){
   const g=new THREE.Group();root.add(g);ugRooms[key]=g;const w=R.x1-R.x0,d=R.z1-R.z0,cx=(R.x0+R.x1)/2,cz=(R.z0+R.z1)/2;
   add(g,w,.16,d,cx,y-.08,cz,f);add(g,w,.20,d,cx,y+H+.10,cz,c);
@@ -1423,14 +1437,14 @@ function buildUnderground(){
  for(const [a,b] of [[-8.5,-2.1],[2.1,9]])add(theatre,.055,H,b-a,-12.20,y+H/2,(a+b)/2,black);
  add(theatre,.055,H-3.4,4.2,-12.20,y+(H+3.4)/2,0,black);
  // Full-height framed doors, closed until approached.
- makeUgDoor(theatre,{x:-12.08,z:0,y,width:4.2,height:3.4,rot:Math.PI/2,doorMat:black,frameMat:rig,barMat:steel});
- makeUgDoor(main,{x:-2,z:-7.08,y,width:5.4,height:3.4,doorMat:pale,frameMat:rig,barMat:steel});
+ const theatreExit=makeUgDoor(theatre,{x:-12.08,z:0,y,width:4.2,height:3.4,rot:Math.PI/2,doorMat:black,frameMat:rig,barMat:steel});
+ const extraExit=makeUgDoor(main,{x:-2,z:-7.08,y,width:5.4,height:3.4,doorMat:pale,frameMat:rig,barMat:steel});
  for(const [g,R] of [[main,UG.main],[extra,UG.extra]]){
   for(let x=R.x0+2.6;x<R.x1-1;x+=4.5)add(g,.16,.035,R.z1-R.z0-1.6,x,y+H-.02,(R.z0+R.z1)/2,strip);
  }
- plaque(main,['THEATRE','LIVE SPACE'], -11.77,y+3.85,0,Math.PI/2);
- plaque(main,['GALLERY II','EXHIBITIONS'], -2,y+3.85,-6.77,0);
- plaque(extra,['MAIN EXHIBITION','THEATRE · ELEVATOR'],-2,y+3.85,-7.23,Math.PI);
+ mountUgDoorSign(theatreExit,['THEATRE','LIVE SPACE'],1);
+ mountUgDoorSign(extraExit,['GALLERY II','EXHIBITIONS'],1);
+ mountUgDoorSign(extraExit,['MAIN EXHIBITION','THEATRE · ELEVATOR'],-1);
  // Locked technical door: flat steel leaf in an uninterrupted collision wall.
  add(main,2.1,2.65,.10,-4,y+1.325,8.91,steel);
  add(main,.12,.12,.12,-3.22,y+1.12,8.82,rig);
@@ -1448,14 +1462,13 @@ function buildUnderground(){
  }
  ugFill=new THREE.HemisphereLight(0xe9edff,0xa4a09a,1.45);root.add(ugFill);
  ugTheatreFill=new THREE.HemisphereLight(0xd6d9e8,0x49454c,.8);theatre.add(ugTheatreFill);
- plaque(theatre,['EXIT','MAIN EXHIBITION · ELEVATOR'],-12.27,y+3.85,0,-Math.PI/2,2.8,true);
+ mountUgDoorSign(theatreExit,['EXIT','MAIN EXHIBITION · ELEVATOR'],-1,2.8,true);
  // The escape is a long level passage followed by a steeper flight.
  const d=UG.stair,st=new THREE.Group();root.add(st);ugRooms.escape=st;
  const count=42,run=(d.flightEnd-d.z0)/count,rise=LEVEL/count,cx=(d.x0+d.x1)/2,sw=d.x1-d.x0;
  const green=new THREE.MeshBasicMaterial({color:0x9ed6af,toneMapped:false});
- makeUgDoor(st,{x:cx,z:d.z1-.08,y,width:sw,height:3.4,doorMat:black,frameMat:rig,barMat:steel});
- plaque(theatre,['FIRE EXIT','↑ STAIRS'],cx,y+3.82,d.z1+.12,0,2.4,true);
- add(theatre,.72,.10,.08,cx,y+3.5,d.z1+.13,green);
+ const escapeDoor=makeUgDoor(st,{x:cx,z:d.z1-.08,y,width:sw,height:3.4,doorMat:black,frameMat:rig,barMat:steel});
+ mountUgDoorSign(escapeDoor,['FIRE EXIT','↑ STAIRS'],1,2.4,true,green);
  const corridorLength=d.z1-d.flightEnd,cz=(d.z1+d.flightEnd)/2;
  add(st,sw,.18,corridorLength,cx,y-.09,cz,steel);
  add(st,sw,.18,corridorLength,cx,y+3.49,cz,roof);
@@ -1482,11 +1495,10 @@ function buildExitPavilion(){
  add(w,.15,d.z0-lo,cx,-.055,(d.z0+lo)/2,trim); // lift the landing finish 2 cm above the garden ground
  for(const z of [lo,d.z0]){
   add(w+.24,H-3.3,.24,cx,(H+3.3)/2,z,concrete);
-  makeUgDoor(g,{x:cx,z,y:0,width:w,height:3.3,floor:0,top:z===d.z0,doorMat:leaf,frameMat:trim,barMat:light});
+  const door=makeUgDoor(g,{x:cx,z,y:0,width:w,height:3.3,floor:0,top:z===d.z0,doorMat:leaf,frameMat:trim,barMat:light});
+  mountUgDoorSign(door,z===lo?['FIRE EXIT','THEATRE']:['FIRE EXIT','GARDEN'],z===lo?-1:1,1.7,true,z===d.z0?light:null,.27);
  }
- const sign=(z,rot,lines)=>{const t=new THREE.MeshBasicMaterial({map:textTexture(lines,768,256,{dark:true}),transparent:true,depthWrite:false,toneMapped:false});makePlane(1.7,.35,t,cx,3.48,z,rot,g)};
- sign(lo-.13,Math.PI,['FIRE EXIT','THEATRE']);sign(d.z0+.14,0,['FIRE EXIT','GARDEN']);
- add(.70,.07,.06,cx,3.34,d.z0+.15,light);
+
  g.traverse(o=>o.layers.enable(3));
 }
 function ensureUnderground(){if(!undergroundRoot)undergroundRoot=buildUnderground();if(undergroundRoot.parent!==scene)scene.add(undergroundRoot)}
