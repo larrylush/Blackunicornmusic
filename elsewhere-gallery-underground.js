@@ -462,14 +462,38 @@ function buildQuietmanMural(){
  for(const lx of [16,24]){const l=new THREE.SpotLight(0xfff6eb,22,12,.64,.85,2);l.position.set(lx,6.55,4.5);l.target.position.set(lx,7.9,z);l.userData.muralAccent=true;scene.add(l,l.target)}
  artworkOrbits.push({x,z,y:4.35,rot:Math.PI,level:0,room:'shop',kind:'wall',near:9,min:4.5,max:7.3,arc:.50,title:'QUIETMAN mural'});
 }
+function buShelfTexture(title,detail,width,height){
+ // Match the physical panel aspect ratio, so letters are rendered at their
+ // natural proportions rather than stretched by the 3D plane.
+ const c=document.createElement('canvas'),header=detail==null;c.height=header?192:256;c.width=Math.round(c.height*width/height);
+ const ctx=c.getContext('2d'),W=c.width,H=c.height,pad=Math.round(H*.22);
+ ctx.fillStyle='#111111';ctx.fillRect(0,0,W,H);
+ ctx.textAlign='left';ctx.textBaseline='middle';
+ if(header){
+  ctx.fillStyle='#e8bb77';ctx.fillRect(pad,H*.21,H*.036,H*.58);
+  ctx.font='600 '+Math.round(H*.53)+'px system-ui, sans-serif';ctx.fillStyle='#f5f2ed';ctx.fillText(String(title).toUpperCase(),pad*2,H/2);
+ }else{
+  const max=W-pad*2;ctx.font='600 '+Math.round(H*.26)+'px system-ui, sans-serif';
+  const lines=[];let line='';
+  for(const word of String(title||'').trim().split(/\s+/)){
+   const next=line?line+' '+word:word;if(line&&ctx.measureText(next).width>max){lines.push(line);line=word}else line=next;
+  }if(line)lines.push(line);
+  const clipped=(text,ellipsis=false)=>{let out=text;while(out.length&&ctx.measureText(out+(ellipsis?'…':'')).width>max){out=out.slice(0,-1).trimEnd();ellipsis=true}return out+(ellipsis?'…':'')};
+  ctx.fillStyle='#f5f2ed';
+  if(lines.length<=1)ctx.fillText(clipped(lines[0]||''),pad,H*.39);
+  else{ctx.fillText(clipped(lines[0]),pad,H*.23);ctx.fillText(clipped(lines[1],lines.length>2),pad,H*.50)}
+  ctx.font='500 '+Math.round(H*.19)+'px system-ui, sans-serif';ctx.fillStyle='#e8bb77';ctx.fillText(clipped(String(detail)),pad,H*.80);
+ }
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
+}
 function productShelf(x,z,rot,title,items){
- const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);const shelfMat=wood;const count=4,spacing=1.47;const width=count*spacing+.45;const base=box(width,.32,1.10,0,.16,0,shelfMat,{parent:g});const rotated=Math.abs(Math.sin(rot))>.5;walls.push({mesh:base,x0:x-(rotated?1.10:width)/2,x1:x+(rotated?1.10:width)/2,z0:z-(rotated?width:1.10)/2,z1:z+(rotated?width:1.10)/2});box(width,3.8,.12,0,2.1,-.46,archStone,{parent:g});
+ const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);const shelfMat=wood;const signBacking=new THREE.MeshBasicMaterial({color:0x111111,toneMapped:false});const count=4,spacing=1.47;const width=count*spacing+.45;const base=box(width,.32,1.10,0,.16,0,shelfMat,{parent:g});const rotated=Math.abs(Math.sin(rot))>.5;walls.push({mesh:base,x0:x-(rotated?1.10:width)/2,x1:x+(rotated?1.10:width)/2,z0:z-(rotated?width:1.10)/2,z1:z+(rotated?width:1.10)/2});box(width,3.8,.12,0,2.1,-.46,archStone,{parent:g});
  for(let row=0;row<2;row++){const y=.67+row*1.52;box(width,.11,1.02,0,y,0,shelfMat,{parent:g});box(width,.035,.055,0,y+.045,.51,amber,{parent:g,shadow:false});for(let col=0;col<count;col++){const p=items[row*count+col];if(!p)continue;const xx=(col-(count-1)/2)*spacing,yy=y+.67;
   const mat=new THREE.MeshBasicMaterial({color:0xbcb8ae,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});const size=1.10;let depth=p.category==='Art'?.055:p.category==='CDs'?.10:.20;
   const body=box(size+.045,size+.045,depth,xx,yy,.12,plinth,{parent:g,shadow:true});body.userData.product=p;targets.push(body);const photo=makePlane(size,size,mat,xx,yy,.16+depth/2,0,g);photo.userData.product=p;targets.push(photo);photoSurface(photo,p.img,size,size,'product');
-  box(1.38,.26,.025,xx,y-.10,.56,plinth,{parent:g,shadow:false});const label=makePlane(1.31,.24,new THREE.MeshBasicMaterial({map:textTexture([p.title.length>35?p.title.slice(0,32)+'…':p.title,p.sold?'Sold':p.price||'View details'],512,128),transparent:true,depthWrite:false}),xx,y-.10,.58,0,g);label.userData.product=p;targets.push(label)
+  box(1.38,.29,.025,xx,y-.115,.56,signBacking,{parent:g,shadow:false});const label=makePlane(1.36,.27,new THREE.MeshBasicMaterial({map:buShelfTexture(p.title,p.sold?'Sold':p.price||'View details',1.36,.27),toneMapped:false}),xx,y-.115,.58,0,g);label.userData.product=p;targets.push(label)
  }}
- for(const xx of [-width/2,width/2])box(.13,3.8,1.12,xx,2.1,0,shelfMat,{parent:g});box(width,.28,1.09,0,4.0,0,shelfMat,{parent:g});box(width-.18,.35,.035,0,4.0,.573,plinth,{parent:g,shadow:false});const signmat=new THREE.MeshBasicMaterial({map:textTexture([title],1024,160),transparent:true,depthWrite:false});makePlane(width-.26,.32,signmat,0,4.0,.599,0,g)
+ for(const xx of [-width/2,width/2])box(.13,3.8,1.12,xx,2.1,0,shelfMat,{parent:g});box(width,.28,1.09,0,4.0,0,shelfMat,{parent:g});box(width-.18,.35,.035,0,4.0,.573,signBacking,{parent:g,shadow:false});const signmat=new THREE.MeshBasicMaterial({map:buShelfTexture(title,null,width-.26,.32),toneMapped:false});makePlane(width-.26,.32,signmat,0,4.0,.599,0,g)
 }
 function outlook(x,z,rot){
  const g=new THREE.Group();g.position.set(x,3.8,z);g.rotation.y=rot;scene.add(g);
@@ -2096,7 +2120,7 @@ function build(){
  doorwayPlaque(['ATRIUM'],-10.21,2.08,-4.25,-Math.PI/2);
  doorwayPlaque(['ATRIUM'],10.21,2.08,-4.25,Math.PI/2);
 
- doorwayPlaque(['THE GARDENS'],0,5.87,-26.92,0,3.0);artFrame(art[0],-5,-26.91,0);artFrame(art[1],5,-26.91,0);artFrame(art[2],-9.91,-18,Math.PI/2);artFrame(art[3],9.91,-18,-Math.PI/2);
+ artFrame(art[0],-5,-26.91,0);artFrame(art[1],5,-26.91,0);artFrame(art[2],-9.91,-18,Math.PI/2);artFrame(art[3],9.91,-18,-Math.PI/2);
  buildWilfDriftwood();buildWilfBioSign();
  artFrame(art[4],-29.91,-4,Math.PI/2);artFrame(art[5],-29.91,4,Math.PI/2);artFrame(art[6],-20,-8.91,0);artFrame(art[7],-20,8.91,Math.PI);
 
