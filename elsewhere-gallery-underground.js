@@ -28,8 +28,8 @@ const touchMoves=new Map();let sceneGesture=null,holdTimer=null;
 function releaseTouch(id){touchMoves.delete(id);document.querySelectorAll('[data-move]').forEach(b=>b.toggleAttribute('data-held',[...touchMoves.values()].includes(b.dataset.move)))}
 function cancelSceneGesture(){if(holdTimer!==null){clearTimeout(holdTimer);holdTimer=null}if(sceneGesture)releaseTouch(sceneGesture.id);sceneGesture=null}
 function clearTouchMovement(){cancelSceneGesture();touchMoves.clear();document.querySelectorAll('[data-move]').forEach(b=>b.removeAttribute('data-held'))}
-const artworkOrbits=[];let artworkOrbit=null,orbitCandidate=null,orbitUIKey='';
-const clearMovement=()=>{keys.clear();clearTouchMovement();stopArtworkOrbit()};
+const artworkOrbits=[];let artworkOrbit=null,orbitCandidate=null,orbitUIKey='',guidedWalk=null,guideStatusUntil=0;
+const clearMovement=()=>{keys.clear();clearTouchMovement();stopArtworkOrbit();stopGuidedWalk()};
 const moving=k=>keys.has(k)||[...touchMoves.values()].includes(k);
 window.addEventListener('blur',clearMovement);window.addEventListener('pagehide',clearMovement);window.addEventListener('orientationchange',clearMovement);document.addEventListener('visibilitychange',clearMovement);
 window.addEventListener('pointerup',e=>{releaseTouch(e.pointerId);if(sceneGesture?.id===e.pointerId)cancelSceneGesture()});
@@ -67,15 +67,73 @@ function openFilm(film){
 function fallback(){const content=el('div'),grid=el('div','fallback-grid');for(const item of [...art,...driftwoodExhibits,...lindeArt]){const b=el('button'),img=el('img');img.src=item.src;img.alt=item.artist+' '+item.title;b.append(img,el('small',null,item.title));b.onclick=()=>inspect(item);grid.append(b)}const bio=el('button','pill','About Wilf Frost');bio.onclick=showWilfBio;content.append(el('p','muted','Wilf Frost and Linde — the exhibitions in still images.'),bio,grid);const shop=el('button','pill','Visit the gift shop');shop.onclick=()=>openShop();content.append(shop);showDialog('The exhibitions',content)}
 $('fallback-btn').onclick=fallback;for(let i=-1;i<3;i++){const b=$('floor-'+i);if(b)b.onclick=()=>liftCall(i)};$('dome-play').onclick=()=>{if(!domeSource||domeLoadError){openFilm(films[0]);return}if(domeVideo.ended)domeVideo.currentTime=0;if(domeVideo.paused)playDome();else domeVideo.pause();updateDomeUI()};$('fullscreen').onclick=()=>{try{if(document.fullscreenElement){document.exitFullscreen()?.catch(()=>{})}else{document.documentElement.requestFullscreen?.()?.catch(()=>{})}}catch{}};document.addEventListener('fullscreenchange',()=>{$('fullscreen').textContent=document.fullscreenElement?'Minimise ⤡':'Fullscreen ⤢'});
 function setRoom(n){if(n===room&&$('room-name').textContent===names[n])return;room=n;$('room-name').textContent=names[n];if($('mobile-room-name'))$('mobile-room-name').textContent=names[n];document.querySelectorAll('[data-room]').forEach(x=>x.setAttribute('aria-current',String(x.dataset.room===n)))}
-function goRoom(n){closeMobileMenus();clearMovement();if(!camera||liftTravel)return;escapeActive=false;standUp();if(stairProgress!==null){level=stairProgress>=.5?1:0;stairProgress=null;camera.position.y=LEVEL*level+1.68}if(['underground','extra','theatre'].includes(n)){if(level!==-1){liftCall(-1,n);return}const p=n==='theatre'?[-19,0,Math.PI/2]:n==='extra'?[-2,-12,0]:[4,4.7,Math.PI/2];camera.position.set(p[0],-LEVEL+1.68,p[1]);yaw=p[2];pitch=0;setRoom(n);return}if(n==='upper'||n==='library'){liftCall(n==='upper'?1:2);return}if(level){liftCall(0,n);return}const p=places[n];if(!p)return;camera.position.set(p[0],1.68,p[1]);yaw=p[2];pitch=0;setRoom(n);clearMovement()}
+function showGuideStatus(text,active=false){
+ const panel=$('guided-walk'),label=$('guided-walk-status'),cancel=$('guided-walk-cancel');if(!panel)return;
+ label.textContent=text;panel.hidden=!text;cancel.hidden=!active;guideStatusUntil=active?0:performance.now()+2400;
+}
+function stopGuidedWalk(message=''){if(!guidedWalk&&!message)return;guidedWalk=null;showGuideStatus(message)}
+function guideDestination(n){
+ if(['underground','extra','theatre'].includes(n))return {floor:-1,point:n==='theatre'?[-19,0,Math.PI/2]:n==='extra'?[-2,-12,0]:[4,4.7,Math.PI/2]};
+ if(n==='upper'||n==='library')return {floor:n==='upper'?1:2,point:[6.48,LIFT.z,Math.PI/2]};
+ return places[n]?{floor:0,point:places[n]}:null;
+}
+function guideLine(a,b){const d=Math.hypot(b.x-a.x,b.z-a.z),steps=Math.max(1,Math.ceil(d/.20));for(let i=1;i<=steps;i++){const t=i/steps;if(!walkable(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t,true))return false}return true}
+function guidePath(start,goal){
+ if(guideLine(start,goal))return [goal];
+ const step=.5, key=(x,z)=>x+','+z,pt=(x,z)=>({x:x*step,z:z*step}),cache=new Map();
+ const free=(x,z)=>{const k=key(x,z);if(!cache.has(k)){const p=pt(x,z);cache.set(k,walkable(p.x,p.z,true))}return cache.get(k)};
+ const anchors=(p,reverse=false)=>{const cx=Math.round(p.x/step),cz=Math.round(p.z/step),out=[];for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){const x=cx+i,z=cz+j,q=pt(x,z);if(free(x,z)&&(reverse?guideLine(q,p):guideLine(p,q)))out.push({x,z,k:key(x,z),g:Math.hypot(p.x-q.x,p.z-q.z)})}return out};
+ const starts=anchors(start),ends=anchors(goal,true),endKeys=new Set(ends.map(a=>a.k));if(!starts.length||!ends.length)return null;
+ const heap=[],best=new Map(),parents=new Map(),closed=new Set();const heuristic=(x,z)=>Math.hypot(x*step-goal.x,z*step-goal.z);
+ function push(node){let i=heap.length;heap.push(node);while(i){const p=(i-1)>>1;if(heap[p].f<=node.f)break;heap[i]=heap[p];i=p}heap[i]=node}
+ function pop(){const a=heap[0],last=heap.pop();if(heap.length){let i=0;while(i*2+1<heap.length){let j=i*2+1;if(j+1<heap.length&&heap[j+1].f<heap[j].f)j++;if(heap[j].f>=last.f)break;heap[i]=heap[j];i=j}heap[i]=last}return a}
+ for(const a of starts){best.set(a.k,a.g);push({...a,f:a.g+heuristic(a.x,a.z)})}
+ let found=null,examined=0;
+ while(heap.length&&examined<28000){const a=pop();if(closed.has(a.k)||a.g!==best.get(a.k))continue;closed.add(a.k);examined++;if(endKeys.has(a.k)){found=a;break}
+  for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const x=a.x+dx,z=a.z+dz,k=key(x,z);if(closed.has(k)||!free(x,z)||!guideLine(pt(a.x,a.z),pt(x,z)))continue;const g=a.g+step*Math.hypot(dx,dz);if(g>=(best.get(k)??Infinity))continue;best.set(k,g);parents.set(k,a.k);push({x,z,k,g,f:g+heuristic(x,z)})}
+ }
+ if(!found)return null;const path=[goal];for(let k=found.k;k;k=parents.get(k)){const [x,z]=k.split(',').map(Number);path.push(pt(x,z))}path.reverse();
+ // Simplify only along collision-checked straight segments.
+ const result=[];let a=start,i=0;while(i<path.length){let j=path.length-1;while(j>i&&!guideLine(a,path[j]))j--;result.push(path[j]);a=path[j];i=j+1}return result;
+}
+function planGuidedLeg(){const g=guidedWalk;if(!g||liftTravel)return;
+ const target=g.floor!==level?{x:LIFT.x,z:LIFT.z}:{x:g.point[0],z:g.point[1]};
+ g.phase=g.floor!==level?'board':'walk';g.legFloor=level;g.path=guidePath({x:camera.position.x,z:camera.position.z},target);g.index=0;g.blocked=0;
+ if(!g.path){stopGuidedWalk('No clear walking route — use manual controls');return}
+ showGuideStatus(g.phase==='board'?'Walking to elevator · '+names[g.name]:'Walking to '+names[g.name],true);
+}
+function goRoom(n){if(!camera||liftTravel)return;closeMobileMenus();clearMovement();standUp();const d=guideDestination(n);if(!d)return;
+ if(stairProgress!==null){showGuideStatus('Finish the stairs before selecting a room');return}
+ guidedWalk={name:n,floor:d.floor,point:d.point,phase:'plan',path:null,index:0,blocked:0};planGuidedLeg();
+}
+function guidedDoorClear(x,z){
+ for(const d of slidingDoors){if(d.open>=.78||d.terrace!==(level===2)||(!d.terrace&&level!==0))continue;const p=d.g.position;if(Math.abs(x-p.x)<d.width/2+.33&&Math.abs(z-p.z)<.43)return false}
+ return true;
+}
+function advanceGuidedWalk(dt){const g=guidedWalk;if(!g||dialog.open)return;
+ if(liftTravel)return;
+ if(g.phase==='ride'||g.phase==='plan'){planGuidedLeg();return}
+ if(g.phase==='arrive'){
+  const turn=angDiff(g.point[2],yaw);yaw+=turn*Math.min(1,dt*4);pitch*=Math.max(0,1-dt*4);
+  if(Math.abs(turn)<.025){yaw=g.point[2];pitch=0;stopGuidedWalk('Arrived · '+names[g.name])}return;
+ }
+ if(!g.path)return;const p=camera.position,q=g.path[g.index];
+ if(!q){if(g.phase==='board'){g.phase='ride';showGuideStatus('Elevator · '+names[g.name],true);liftCall(g.floor,null,true)}else g.phase='arrive';return}
+ const dx=q.x-p.x,dz=q.z-p.z,dist=Math.hypot(dx,dz);
+ if(dist<.025){g.index++;g.blocked=0;return}
+ const aim=Math.atan2(-dx,-dz),turn=angDiff(aim,yaw);yaw+=turn*Math.min(1,dt*4.5);pitch*=Math.max(0,1-dt*4);
+ if(Math.abs(turn)>.70)return;const speed=Math.min(dist,dt*3.35),x=p.x+dx*speed/dist,z=p.z+dz*speed/dist;
+ if(guidedDoorClear(x,z)&&tryWalk(x,z)){g.blocked=0;if(level!==g.legFloor){planGuidedLeg();return}}
+ else if((g.blocked+=dt)>3){stopGuidedWalk('Route blocked — select a room again or walk manually')}
+}
 document.querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>{if(started)goRoom(b.dataset.room);else if(b.dataset.room==='shop')openShop();else if(b.dataset.room==='cinema')openFilm(films[0]);else fallback()});
 for(const b of document.querySelectorAll('[data-move]')){
  const k=b.dataset.move;
- b.addEventListener('pointerdown',e=>{if(!started||dialog.open||liftTravel||seated)return;e.preventDefault();closeMobileMenus();stopArtworkOrbit();cancelSceneGesture();try{b.setPointerCapture(e.pointerId)}catch{}touchMoves.set(e.pointerId,k);b.setAttribute('data-held','')});
+ b.addEventListener('pointerdown',e=>{if(!started||dialog.open||liftTravel||seated)return;e.preventDefault();closeMobileMenus();stopArtworkOrbit();stopGuidedWalk();cancelSceneGesture();try{b.setPointerCapture(e.pointerId)}catch{}touchMoves.set(e.pointerId,k);b.setAttribute('data-held','')});
  for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,e=>releaseTouch(e.pointerId));
  b.addEventListener('contextmenu',e=>e.preventDefault());
 }
-function inputKey(e,down){if(dialog.open||!started)return;if(down&&e.target?.closest?.('select,input'))return;const k=e.key.toLowerCase();if(k==='escape'&&down&&artworkOrbit){stopArtworkOrbit();e.preventDefault();return}if(k==='escape'&&down&&seated){standUp();return}const map={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};if(k==='e'&&down&&!e.repeat){pick(renderer.domElement.clientWidth/2,renderer.domElement.clientHeight/2);return}const v=map[k]||k;if('wasd'.includes(v)&&v.length===1){e.preventDefault();if(down)stopArtworkOrbit();down?keys.add(v):keys.delete(v)}}
+function inputKey(e,down){if(dialog.open||!started)return;if(down&&e.target?.closest?.('select,input'))return;const k=e.key.toLowerCase();if(k==='escape'&&down&&guidedWalk){stopGuidedWalk();e.preventDefault();return}if(k==='escape'&&down&&artworkOrbit){stopArtworkOrbit();e.preventDefault();return}if(k==='escape'&&down&&seated){standUp();return}const map={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};if(k==='e'&&down&&!e.repeat){pick(renderer.domElement.clientWidth/2,renderer.domElement.clientHeight/2);return}const v=map[k]||k;if('wasd'.includes(v)&&v.length===1){e.preventDefault();if(down){stopArtworkOrbit();stopGuidedWalk()}down?keys.add(v):keys.delete(v)}}
 window.addEventListener('keydown',e=>inputKey(e,true));window.addEventListener('keyup',e=>inputKey(e,false));
 function material(color,roughness=.72,metalness=0,extra={}){return new THREE.MeshStandardMaterial({color,roughness,metalness,...extra})}
 let stone,wall,ceiling,wood,metal,glass,panel,plinth,softShadow,darkWall,darkFloor,amber,archStone;
@@ -1124,13 +1182,13 @@ function updateLiftDoors(open){
   liftLandingDoors[f].forEach((d,i)=>{d.position.z=LIFT.z+(i===0?-1:1)*(.64+.64*amount);d.scale.z=Math.max(.001,1-amount);d.visible=amount<.997})
  }
 }
-function liftCall(target,destination=null){
+function liftCall(target,destination=null,guided=false){
  if(liftTravel||!camera||![-1,0,1,2].includes(target))return;stopArtworkOrbit();escapeActive=false;standUp();if(stairProgress!==null){level=stairProgress>=.5?1:0;stairProgress=null;}
  if(target===level){camera.position.set(6.48,1.68+level*LEVEL,LIFT.z);yaw=Math.PI/2;pitch=0;updateLiftUI();return}
- clearMovement();camera.position.set(LIFT.x,1.68+level*LEVEL,LIFT.z);yaw=Math.PI/2;pitch=0;
+ if(!guided){clearMovement();camera.position.set(LIFT.x,1.68+level*LEVEL,LIFT.z);yaw=Math.PI/2;pitch=0;}else{camera.position.set(LIFT.x,1.68+level*LEVEL,LIFT.z);pitch=0;}
  // Entering from the current level summons the empty cabin before the trip if necessary.
  liftCabin.position.y=level*LEVEL;liftDoorTime=1;
- liftTravel={start:performance.now(),from:level,to:target,destination,opened:false};playDoorSound();
+ liftTravel={start:performance.now(),from:level,to:target,destination,guided,opened:false};playDoorSound();
  updateLiftUI()
 }
 function updateLift(now,dt){
@@ -1140,7 +1198,7 @@ function updateLift(now,dt){
   let u=THREE.MathUtils.clamp((t-.65)/travel,0,1);u=u*u*(3-2*u);
   const height=LEVEL*THREE.MathUtils.lerp(liftTravel.from,liftTravel.to,u);
   liftCabin.position.y=height;camera.position.set(LIFT.x,height+1.68,LIFT.z);
-  if(t>travel+1.3){const destination=liftTravel.destination;level=liftTravel.to;liftTravel=null;camera.position.set(6.48,level*LEVEL+1.68,LIFT.z);yaw=Math.PI/2;pitch=0;liftDoorTime=1;clearMovement();if(destination)goRoom(destination)}
+  if(t>travel+1.3){const {destination,guided}=liftTravel;level=liftTravel.to;liftTravel=null;liftDoorTime=1;if(!guided){camera.position.set(6.48,level*LEVEL+1.68,LIFT.z);yaw=Math.PI/2;pitch=0;clearMovement();if(destination)goRoom(destination)}}
  }else{
   // Rest the empty cabin on the visitor's level; room shortcuts remain available.
   liftCabin.position.y=level*LEVEL;if(level===-1){const p=camera.position,want=Math.abs(p.z-LIFT.z)<1.8&&p.x>5.6&&p.x<10.3;liftDoorTime=THREE.MathUtils.clamp(liftDoorTime+(want?1:-1)*dt*4.8,0,1)}else liftDoorTime=1
@@ -1155,8 +1213,8 @@ const ugDoors=[];let ugBuildPrimed=false;
 const exitNorth=()=>UG.stair.z0-4.4,exitSouth=()=>UG.stair.z0+5.4;
 const stairHeight=z=>-LEVEL+LEVEL*THREE.MathUtils.clamp((UG.stair.flightEnd-z)/(UG.stair.flightEnd-UG.stair.z0),0,1);
 const inRect=(x,z,r,m=0)=>x>=r.x0+m&&x<=r.x1-m&&z>=r.z0+m&&z<=r.z1-m;
-function basementWalkable(x,z,r=.33){
- if(ugDoorBlocks(x,z,r)||((x>7.00&&x<7.57)&&Math.abs(z-LIFT.z)<1.17&&liftDoorTime<.72))return false;
+function basementWalkable(x,z,r=.33,planning=false){
+ if(!planning&&(ugDoorBlocks(x,z,r)||((x>7.00&&x<7.57)&&Math.abs(z-LIFT.z)<1.17&&liftDoorTime<.72)))return false;
  const a=UG.main,b=UG.extra,c=UG.theatre,d=UG.stair;
  if(inRect(x,z,a,r)||inRect(x,z,b,r)||inRect(x,z,c,r)||inRect(x,z,d,r))return true;
  if(x>6.70&&x<10.1&&z>3.43&&z<5.96)return true;
@@ -1854,10 +1912,10 @@ function build(){
  for(const [x,z] of [[-5,-4],[5,-4],[-5,4],[5,4]]){const lamp=new THREE.PointLight(0xffe9cf,39,12,2);lamp.position.set(x,5.75,z);scene.add(lamp)}const hemi=new THREE.HemisphereLight(0xeaf4ff,0xb6aea1,1.7);ambientLight=hemi;hemi.layers.enable(2);scene.add(hemi);const sun=new THREE.DirectionalLight(0xfff4df,2.1);sunLight=sun;sun.position.set(-25,40,5);sun.target.position.set(0,0,-23);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.camera,{left:-59,right:59,top:59,bottom:-59,near:1,far:145});sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;sun.shadow.radius=3;scene.add(sun,sun.target);addNightLighting();setTimeOfDay(dayHour);updateLightVisibility()
 }
 function groundBuilding(x,z){return (Math.abs(x)<10.3&&z>-27.35&&z<9.3)||(Math.abs(x)<30.3&&Math.abs(z)<9.3)||(Math.abs(x)<2.85&&z>8.6&&z<13.1)||Math.hypot(x,z-DOME.z)<DOME.r+.25}
-function walkable(x,z){
+function walkable(x,z,planning=false){
  const r=.33;if(liftTravel)return false;
- if(level===-1)return basementWalkable(x,z,r);
- if(level===0&&escapeGroundZone(x,z)){if(!escapeGroundWalkable(x,z,r))return false;return true}
+ if(level===-1)return basementWalkable(x,z,r,planning);
+ if(level===0&&escapeGroundZone(x,z)){if(planning&&z>UG.stair.z0)return false;if(!escapeGroundWalkable(x,z,r))return false;return true}
  if(level===2)return libraryWalkable(x,z);
  if(level){const d=ellipse(x,z,9.8,8.75),annex=x>6.70&&x<10.1&&z>3.43&&z<5.96;return annex||(d>.48+r/8.75&&d<1-r/8.75&&!(x>7.23&&z>3.0&&z<3.43)&&!(x>7.23&&z>5.96&&z<6.45))}
  if(x<-47||x>47||z<-58||z>47)return false;
@@ -1865,7 +1923,7 @@ function walkable(x,z){
  const d=Math.hypot(x,z-DOME.z),inDoor=Math.abs(x)<2.26&&z<DOME.z&&z>8.6;
  if(!inDoor&&Math.abs(d-DOME.r)<.43)return false;
  if((x/5.65)**2+((z+44)/7.65)**2<1)return false;
- if(saunaDoorBlocked(x,z,r)||saunaBenchBlocked(x,z,r))return false;
+ if((!planning&&saunaDoorBlocked(x,z,r))||saunaBenchBlocked(x,z,r))return false;
  return !walls.some(b=>b.radius!==undefined?Math.hypot(x-b.cx,z-b.cz)<b.radius+r:x>b.x0-r&&x<b.x1+r&&z>b.z0-r&&z<b.z1+r)
 }
 function getArtworkOrbitCandidate(){
@@ -1941,6 +1999,7 @@ function pick(x,y){if(dialog.open||!renderer)return;const rect=renderer.domEleme
 function controls(){
  const canvas=renderer.domElement;
  $('art-orbit').onclick=startArtworkOrbit;
+ $('guided-walk-cancel').onclick=()=>stopGuidedWalk();
  $('sauna-lighting').addEventListener('change',e=>{saunaMood=['blue','green','amber'].includes(e.target.value)?e.target.value:'blue'});
  $('building-light-slider').addEventListener('input',e=>setBuildingDimmer(e.target.value));
  $('reading-lamp').onclick=()=>{readingLampOn=!readingLampOn;applyBuildingLights();lastLibraryLighting='';updateLightVisibility();syncReadingLamp()};
@@ -1963,7 +2022,7 @@ function controls(){
  canvas.addEventListener('touchend',e=>{if(!e.touches.length)clearTouchMovement()},{passive:true});
  canvas.addEventListener('pointerdown',e=>{
   if(e.button!==0&&e.pointerType==='mouse')return;if(sceneGesture){if(e.pointerType!=='mouse')cancelSceneGesture();return}
-  closeMobileMenus();stopArtworkOrbit();if(dialog.open)return;
+  closeMobileMenus();stopArtworkOrbit();stopGuidedWalk();if(dialog.open)return;
   try{canvas.setPointerCapture(e.pointerId)}catch{}
   const touch=e.pointerType==='touch'||e.pointerType==='pen';if(touch&&e.cancelable)e.preventDefault();const g={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:false,walking:false,touch};sceneGesture=g;
   if(touch){holdTimer=setTimeout(()=>{holdTimer=null;if(sceneGesture!==g||g.moved||document.hidden||dialog.open||liftTravel||seated)return;g.walking=true;touchMoves.set(g.id,'w')},260)}
@@ -1993,8 +2052,9 @@ let last=0,renderBusyUntil=0,lastRenderMask=null,lastRenderZone=null;
 function markRenderBusy(ms=300){if(!started||document.hidden)return;renderBusyUntil=Math.max(renderBusyUntil,performance.now()+ms);const el=$('render-busy');if(el&&el.hidden)el.hidden=false;}
 function updateRenderBusy(now){const el=$('render-busy');if(el&&!el.hidden&&now>=renderBusyUntil)el.hidden=true;}
 function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){last=now;return}const elapsed=now-(last||now),dt=Math.min(.05,elapsed/1000);last=now;if(elapsed>180&&elapsed<3500&&!dialog.open)markRenderBusy(300);updateRenderBusy(now);
- if(artworkOrbit)advanceArtworkOrbit(dt);
- if(!artworkOrbit&&!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
+ if(guideStatusUntil&&now>=guideStatusUntil){guideStatusUntil=0;showGuideStatus('');guideStatusUntil=0}
+ if(guidedWalk)advanceGuidedWalk(dt);else if(artworkOrbit)advanceArtworkOrbit(dt);
+ if(!guidedWalk&&!artworkOrbit&&!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
  updateLift(now,dt);updateUgDoors(dt);const p=camera.position;setRoom(liftTravel?'lift':stairProgress!==null?'stairs':level===-1?basementRoom(p.x,p.z):level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':isSaunaArea(p.x,p.z)?'sauna':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||liftTravel||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;if(transition){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly&&pondReflection?.refresh(camera)==='deferred')return;renderer.render(scene,camera);if(!projectionOnly&&!ug.below)updateProjected();else if(ug.below)for(const a of projected)a.img.style.display='none'}
 }
@@ -2002,7 +2062,7 @@ async function start(){
  try{
   try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js')}catch{THREE=await import('https://unpkg.com/three@0.160.1/build/three.module.js')}
   renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
-  scene=new THREE.Scene();scene.background=new THREE.Color(0xc9dce7);scene.fog=new THREE.Fog(0x65746a,38,112);camera=new THREE.PerspectiveCamera(Number($('fov-slider').value)||60,innerWidth/innerHeight,.10,310);textureLoader=new THREE.TextureLoader();$('view').append(renderer.domElement);build();architecturalEnvironment();resize();window.addEventListener('resize',resize);goRoom('atrium');controls();warmPondReflection();started=true;$('loading').hidden=true;requestAnimationFrame(frame);
+  scene=new THREE.Scene();scene.background=new THREE.Color(0xc9dce7);scene.fog=new THREE.Fog(0x65746a,38,112);camera=new THREE.PerspectiveCamera(Number($('fov-slider').value)||60,innerWidth/innerHeight,.10,310);textureLoader=new THREE.TextureLoader();$('view').append(renderer.domElement);build();architecturalEnvironment();resize();window.addEventListener('resize',resize);camera.position.set(0,1.68,0);setRoom('atrium');controls();warmPondReflection();started=true;$('loading').hidden=true;requestAnimationFrame(frame);
   renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};$('load-status').textContent='3D graphics are unavailable on this device.';$('loading').hidden=false});
  }catch(e){console.warn('Elsewhere gallery:',e);$('load-status').textContent='3D graphics could not start. You can still browse the exhibition and shop.'}
 }
