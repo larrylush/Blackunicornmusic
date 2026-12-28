@@ -1822,7 +1822,7 @@ function adaptResolution(now,ms){
  if(ms<=0)return;ms=Math.min(ms,250);frameAverage=frameAverage*.94+ms*.06;
  if(now-lastAdaptiveCheck<2000||!renderer)return;lastAdaptiveCheck=now;
  let next=resolutionScale;
- if(frameAverage>31){next=Math.max(.68,resolutionScale-.10);fastChecks=0}
+ if(frameAverage>31){next=Math.max(.75,resolutionScale-.10);fastChecks=0}
  else if(frameAverage<19){if(++fastChecks>=3){next=Math.min(1,resolutionScale+.08);fastChecks=0}}
  else fastChecks=0;
  if(Math.abs(next-resolutionScale)>.01){resolutionScale=next;renderer.setPixelRatio(resolutionBase*resolutionScale)}
@@ -1939,7 +1939,7 @@ function updatePondAudio(){
 
 function build(){
  const detail=pbrSet('wall'),marble=pbrSet('marble'),timber=pbrSet('wood');detail.map.userData.wallFinish=true;
- stone=concreteMaterial(0xffffff,.55,marble);stone.normalScale.set(.21,.21);stone.envMapIntensity=.55;
+ stone=concreteMaterial(0xffffff,.55,marble);stone.normalScale.set(.21,.21);stone.envMapIntensity=.32;stone.roughness=.64;
  wall=concreteMaterial(0xe5e2dc,.90,detail);ceiling=concreteMaterial(0xece7df,.91,detail,THREE.DoubleSide);archStone=concreteMaterial(0xd0cdc6,.85,detail);
  glass=new THREE.MeshPhysicalMaterial({color:0xc9d2d0,roughness:.08,metalness:.08,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide,envMapIntensity:.7});
  wood=material(0xdfc9af,.70,.0,{...timber,normalScale:new THREE.Vector2(.25,.25),envMapIntensity:.45});wood.userData.wood=true;
@@ -2103,7 +2103,7 @@ function controls(){
 
 }
 const quality='standard';
-function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;resolutionBase=Math.min(window.devicePixelRatio||1,mobileRecovery ? .85 : 1.15,Math.sqrt(2100000/(w*h)));renderer.setPixelRatio(resolutionBase*resolutionScale);renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
+function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;resolutionBase=Math.min(window.devicePixelRatio||1,mobileRecovery ? 1.5 : 1.15,Math.sqrt(2100000/(w*h)));renderer.setPixelRatio(resolutionBase*resolutionScale);renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
 let last=0;
 function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){last=now;return}const ms=now-(last||now),dt=Math.min(.05,ms/1000);last=now;adaptResolution(now,ms);updateLocalClock(now);
  if(artworkOrbit)advanceArtworkOrbit(dt);
@@ -2119,7 +2119,7 @@ async function start(){
   const loading=$('loading'),status=$('load-status'),bar=document.createElement('progress');bar.max=100;bar.value=0;bar.setAttribute('aria-label','Gallery asset loading');bar.style.cssText='display:block;width:min(260px,65vw);height:6px;margin:18px auto;accent-color:#c5b99c';status.after(bar);status.textContent='Preparing Elsewhere…';
   const manager=new THREE.LoadingManager();let failures=0,settled=false,resolveAssets;const assets=new Promise(resolve=>{resolveAssets=resolve});manager.onProgress=(url,loaded,total)=>{bar.value=Math.min(95,Math.floor(loaded/Math.max(1,total)*95));status.textContent='Loading gallery · '+Math.floor(bar.value)+'%'};manager.onError=()=>{failures++};manager.onLoad=()=>{settled=true;resolveAssets()};
   textureLoader=new THREE.TextureLoader(manager);$('view').append(renderer.domElement);
-  await getProducts();manager.itemStart('gallery-construction');build();architecturalEnvironment();if(mobileRecovery){scene.traverse(o=>{if(!o.isMesh)return;for(const m of Array.isArray(o.material)?o.material:[o.material]){if(!m||(!m.isMeshStandardMaterial&&!m.isMeshPhysicalMaterial))continue;m.normalMap=null;m.roughnessMap=null;if(m.isMeshPhysicalMaterial){m.clearcoat=0;m.transmission=0;}m.needsUpdate=true;}})}await Promise.resolve();manager.itemEnd('gallery-construction');
+  await getProducts();manager.itemStart('gallery-construction');build();architecturalEnvironment();if(mobileRecovery){scene.traverse(o=>{if(!o.isMesh)return;for(const m of Array.isArray(o.material)?o.material:[o.material]){if(!m||(!m.isMeshStandardMaterial&&!m.isMeshPhysicalMaterial))continue;if(m.isMeshPhysicalMaterial){m.clearcoat=0;m.transmission=0;}m.needsUpdate=true;}})}await Promise.resolve();manager.itemEnd('gallery-construction');
   if(!settled)await assets;
   status.textContent='Preparing the gallery…';bar.value=97;resize();window.addEventListener('resize',resize);goRoom('atrium');controls();await new Promise(resolve=>requestAnimationFrame(resolve));renderer.compile(scene,camera);renderer.render(scene,camera);bar.value=100;status.textContent=failures?'Gallery ready · some images unavailable':'Gallery ready · 100%';await new Promise(resolve=>setTimeout(resolve,failures?1200:250));started=true;loading.hidden=true;requestAnimationFrame(frame);
   renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};$('load-status').textContent='3D graphics are unavailable on this device.';$('loading').hidden=false});
