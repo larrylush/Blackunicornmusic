@@ -89,7 +89,7 @@ function overhead(x,z,w,d,dark=false){
  if(!dark){lightAt(x,z-4);lightAt(x,z+4)}
 }
 function archPortal(x,z,rot,gap=5.2,dark=false){
- const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);let inner=gap/2-.1,outer=inner+.65,spring=2.85,ri=2.2,ro=2.8;const infill=new THREE.Shape();infill.moveTo(-gap/2-.16,spring);infill.lineTo(-gap/2-.16,5.48);infill.lineTo(gap/2+.16,5.48);infill.lineTo(gap/2+.16,spring);infill.lineTo(inner,spring);infill.absellipse(0,spring,inner,ri,0,Math.PI,false);infill.lineTo(-gap/2-.16,spring);infill.closePath();const fillGeo=new THREE.ExtrudeGeometry(infill,{depth:.38,bevelEnabled:false,curveSegments:28});fillGeo.translate(0,0,-.19);const fill=new THREE.Mesh(fillGeo,dark?darkWall:archStone);fill.castShadow=true;fill.receiveShadow=true;g.add(fill);const shape=new THREE.Shape();shape.moveTo(-outer,0);shape.lineTo(-outer,spring);shape.absellipse(0,spring,outer,ro,Math.PI,0,true);shape.lineTo(outer,0);shape.lineTo(inner,0);shape.lineTo(inner,spring);shape.absellipse(0,spring,inner,ri,0,Math.PI,false);shape.lineTo(-inner,0);shape.closePath();const geo=new THREE.ExtrudeGeometry(shape,{depth:.65,bevelEnabled:true,bevelSize:.095,bevelThickness:.085,bevelSegments:2,steps:1,curveSegments:28});geo.translate(0,0,-.325);const frame=new THREE.Mesh(geo,dark?darkWall:archStone);frame.castShadow=true;frame.receiveShadow=true;g.add(frame);
+ const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);let inner=gap/2-.1,outer=inner+.65,spring=2.85,ri=2.2,ro=2.8;const infill=new THREE.Shape();infill.moveTo(-gap/2-.16,spring);infill.lineTo(-gap/2-.16,5.48);infill.lineTo(gap/2+.16,5.48);infill.lineTo(gap/2+.16,spring);infill.lineTo(inner,spring);infill.absellipse(0,spring,inner,ri,0,Math.PI,false);infill.lineTo(-gap/2-.16,spring);infill.closePath();const fillGeo=new THREE.ExtrudeGeometry(infill,{depth:.38,bevelEnabled:false,curveSegments:28});fillGeo.translate(0,0,-.19);const fill=new THREE.Mesh(fillGeo,dark?wall:archStone);fill.castShadow=true;fill.receiveShadow=true;g.add(fill);const shape=new THREE.Shape();shape.moveTo(-outer,0);shape.lineTo(-outer,spring);shape.absellipse(0,spring,outer,ro,Math.PI,0,true);shape.lineTo(outer,0);shape.lineTo(inner,0);shape.lineTo(inner,spring);shape.absellipse(0,spring,inner,ri,0,Math.PI,false);shape.lineTo(-inner,0);shape.closePath();const geo=new THREE.ExtrudeGeometry(shape,{depth:.65,bevelEnabled:true,bevelSize:.095,bevelThickness:.085,bevelSegments:2,steps:1,curveSegments:28});geo.translate(0,0,-.325);const frame=new THREE.Mesh(geo,dark?darkWall:archStone);frame.castShadow=true;frame.receiveShadow=true;g.add(frame);
  const line=[];for(let i=0;i<=40;i++){const a=Math.PI-i*Math.PI/40;line.push(new THREE.Vector3((inner+.06)*Math.cos(a),spring+(ri+.06)*Math.sin(a),.40))}tube(line,.032,amber,g)
 }
 function floatingRibbon(points,width,thickness,mat){const path=new THREE.CatmullRomCurve3(points);const v=[],idx=[],uv=[],n=160;for(let i=0;i<=n;i++){const t=i/n,p=path.getPoint(t),d=path.getTangent(t),side=new THREE.Vector3(-d.z,0,d.x).normalize();for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]]){v.push(p.x+side.x*a*width/2,p.y+b*thickness/2,p.z+side.z*a*width/2);uv.push(t*path.getLength()*.42,(a+1)*.5)}if(i<n){const k=i*4;for(let j=0;j<4;j++){const m=(j+1)%4;idx.push(k+j,k+m,k+4+j,k+m,k+4+m,k+4+j)}}}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();const a=new THREE.Mesh(geo,mat);a.castShadow=true;a.receiveShadow=true;scene.add(a);tube(path.getPoints(70).map(p=>p.clone().add(new THREE.Vector3(0,-thickness*.52,0))),.038,amber)}
@@ -250,7 +250,7 @@ function marbleTexture(){
 // The architecture is generated as actual 3D surfaces, not camera-attached scenery.
 const LEVEL=7.65, STAIR_A=3.68, STAIR_GAP=.24, STAIR_IN=.22, STAIR_OUT=.48, LIFT={x:8.75,z:4.7}, DOME={z:21.5,r:10.3,base:2.55};
 let stairProgress=null,seated=null,librarySeats=[],libraryBlocks=[],slidingDoors=[];
-let level=0,liftTravel=null,liftCabin,liftDoors=[],liftDoorTime=1,domeVideo,domeMaterial,domeReady=false,domeInside=false,domeSource='',domePlayTried=false,domeObjectURL='',domeLoadError='';
+let level=0,liftTravel=null,liftCabin,liftDoors=[],liftDoorTime=1,domeVideo,domeMaterial,domeReady=false,domeInside=false,domeSource='',domePlayTried=false,domeObjectURL='',domeLoadError='',domePlaybackKey='',domeLastSave=0,domeHosted=false,domeSeekPending=false;
 const ellipse=(x,z,rx,rz)=>Math.hypot(x/rx,z/rz);
 function surface(vertices,indices,mat,uvs=null,shadow=true,parent=scene){
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
@@ -661,6 +661,8 @@ function buildDome(){
  floorPlane(5.6,2.85,0,.005,10.1,darkFloor);
  for(const x of [-2.7,2.7])box(.25,3.8,2.63,x,1.9,10.205,darkWall,{collide:true});
  box(5.6,.20,2.3,0,3.83,10.04,darkWall);archPortal(0,9,0,5.2,true);
+ // Solid transom behind the atrium arch closes the sky gap without entering the optical dome.
+ box(5.46,1.94,.26,0,4.52,9.54,darkWall,{shadow:true});
  const disc=new THREE.Mesh(new THREE.CircleGeometry(r,128),darkFloor);disc.rotation.x=-Math.PI/2;disc.position.set(0,.01,z);disc.receiveShadow=true;scene.add(disc);
  // The optical and outer shells share the same doorway cut-out. The original
  // entrance is recessed behind the dome wall, with no freestanding frame.
@@ -711,32 +713,43 @@ function buildDome(){
  
  const plaque=makePlane(4.0,1.1,new THREE.MeshBasicMaterial({map:textTexture(['The Light Machine','FULLDOME EXHIBITION'],1024,256,{dark:true}),transparent:true,depthWrite:false}),0,2.2,z+r-.18,Math.PI);plaque.userData.film=films[0];targets.push(plaque);
  // Optional first-party square video source. The original catalogue remains untouched.
- domeVideo=document.createElement('video');domeVideo.preload='metadata';domeVideo.playsInline=true;domeVideo.crossOrigin='anonymous';domeVideo.loop=false;domeVideo.volume=0;
+ domeVideo=document.createElement('video');domeVideo.preload='metadata';domeVideo.playsInline=true;domeVideo.crossOrigin='anonymous';domeVideo.loop=true;domeVideo.volume=0;
  const setSource=cfg=>{if(!cfg||!cfg.source)return;const url=cfg.local?cfg.source:safeURL(cfg.source);if(!url)return;
-  domeVideo.pause();domeReady=false;domeLoadError='';domeMaterial.uniforms.uReady.value=0;domeSource=url;domeMaterial.uniforms.uRotation.value=Number(cfg.rotationRadians)||0;
+  saveDomePosition(true);domeVideo.pause();domeReady=false;domeLoadError='';domeMaterial.uniforms.uReady.value=0;domeSource=url;domeHosted=!cfg.local;domePlaybackKey='elsewhere-dome-position:'+ (cfg.local?cfg.identity:url);domeLastSave=0;domeSeekPending=true;domeMaterial.uniforms.uRotation.value=Number(cfg.rotationRadians)||0;
   if(cfg.local)domeVideo.removeAttribute('crossorigin');else domeVideo.crossOrigin='anonymous';domeVideo.src=url;domeVideo.load();updateDomeUI();if(domeInside)playDome()
  };
+ domeVideo.addEventListener('loadedmetadata',()=>{try{const resume=Number(localStorage.getItem(domePlaybackKey));if(Number.isFinite(resume)&&resume>0&&resume<domeVideo.duration-.15)domeVideo.currentTime=resume}catch{}domeSeekPending=false});
+ domeVideo.addEventListener('timeupdate',()=>saveDomePosition(false));
+ domeVideo.addEventListener('pause',()=>{saveDomePosition(true);updateDomeUI()});
+ domeVideo.addEventListener('play',updateDomeUI);
+ window.addEventListener('pagehide',()=>saveDomePosition(true));
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){saveDomePosition(true);if(!domeVideo.paused){domeVideo.pause();domePlayTried=false}}else if(domeInside&&!domePlayTried&&domeSource)playDome()});
  domeVideo.addEventListener('loadeddata',()=>{if(domeVideo.videoWidth!==domeVideo.videoHeight){domeLoadError='The dome requires a square video master.';domeVideo.pause();updateDomeUI();return}if(domeMaterial.uniforms.uFilm.value)domeMaterial.uniforms.uFilm.value.dispose();const texture=new THREE.VideoTexture(domeVideo);texture.colorSpace=THREE.SRGBColorSpace;domeMaterial.uniforms.uFilm.value=texture;domeMaterial.uniforms.uReady.value=1;domeReady=true;updateDomeUI()});
  domeVideo.addEventListener('error',()=>{domeLoadError='Projection temporarily unavailable.';domeReady=false;domeMaterial.uniforms.uReady.value=0;updateDomeUI()});
- $('dome-file').addEventListener('change',e=>{const file=e.target.files?.[0];if(!file)return;if(domeObjectURL)URL.revokeObjectURL(domeObjectURL);domeObjectURL=URL.createObjectURL(file);setSource({source:domeObjectURL,local:true,rotationRadians:0});e.target.value=''});
+ $('dome-file').addEventListener('change',e=>{const file=e.target.files?.[0];if(!file)return;if(domeObjectURL)URL.revokeObjectURL(domeObjectURL);domeObjectURL=URL.createObjectURL(file);setSource({source:domeObjectURL,local:true,identity:file.name+':'+file.size+':'+file.lastModified,rotationRadians:0});e.target.value=''});
  fetch('elsewhere-dome-film.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(setSource).catch(()=>{});
+}
+function saveDomePosition(force=false){
+ if(!domeVideo||!domePlaybackKey||domeSeekPending||domeVideo.readyState<1||!Number.isFinite(domeVideo.currentTime))return;
+ const now=Date.now();if(!force&&now-domeLastSave<1500)return;domeLastSave=now;
+ try{localStorage.setItem(domePlaybackKey,String(domeVideo.currentTime))}catch{}
 }
 function isDome(x,z){return Math.hypot(x,z-DOME.z)<DOME.r-.25&&z>12}
 function playDome(){
- if(!domeSource||!domeVideo)return;
+ if(!domeSource||!domeVideo||document.hidden)return;
  domePlayTried=true;domeVideo.play().then(()=>updateDomeUI()).catch(()=>updateDomeUI())
 }
 function updateDomeUI(){
  const dock=$('dome-hud'),b=$('dome-play'),status=$('dome-status');
- if(!dock||!domeVideo)return;dock.hidden=!domeInside;
+ if(!dock||!domeVideo)return;dock.hidden=!domeInside;$('dome-load').hidden=domeHosted&&!domeLoadError;
  if(!domeSource){status.textContent='The Light Machine';b.textContent='Watch';b.title='Watch film';b.hidden=false}else if(domeLoadError){status.textContent=domeLoadError;b.textContent='Watch';b.title='Watch film';b.hidden=false}
  else if(domeReady){status.textContent='The Light Machine';b.textContent=domeVideo.ended?'Replay':domeVideo.paused?'Play':'Pause';b.title=domeVideo.ended?'Replay film':domeVideo.paused?'Start projection':'Pause projection';b.hidden=false}
  else{status.textContent='Preparing film…';b.textContent='Play';b.title='Start projection';b.hidden=false}
 }
 function updateDome(dt,now){
  if(!domeVideo)return;const inside=!level&&!liftTravel&&stairProgress===null&&isDome(camera.position.x,camera.position.z);
- if(inside!==domeInside){domeInside=inside;if(inside){if(domeSource){domeVideo.currentTime=0;playDome()}}else{domePlayTried=false}}
- const volume=domeInside&&!dialog.open?1:0;domeVideo.volume=THREE.MathUtils.clamp(domeVideo.volume+(volume-domeVideo.volume)*Math.min(1,dt*3),0,1);
+ if(inside!==domeInside){domeInside=inside;if(inside){if(domeSource)playDome()}else{domePlayTried=false;domeVideo.pause();domeVideo.volume=0;saveDomePosition(true)}}
+ const volume=domeInside&&!dialog.open&&soundEnabled&&!document.hidden?1:0;domeVideo.volume=THREE.MathUtils.clamp(domeVideo.volume+(volume-domeVideo.volume)*Math.min(1,dt*3),0,1);
  if(!domeInside&&domeVideo.volume<.025&&!domeVideo.paused){domeVideo.pause();domeVideo.volume=0}
  if(domeMaterial)domeMaterial.uniforms.uClock.value=now*.001;if(inside)updateDomeUI();else if(!$('dome-hud').hidden)$('dome-hud').hidden=true
 }
@@ -777,18 +790,44 @@ function updateSlidingDoors(dt){
   for(let i=0;i<2;i++){const sign=i?1:-1;d.leaves[i].position.x=sign*(d.width/4+(d.width/2+.045)*d.open)}
  }
 }
-let ambienceAudio=[],doorSample=null,ambienceUnlocked=false;
+let ambienceAudio=[],doorSample=null;
+function environmentAudio(){
+ if(pondCtx)return pondCtx;
+ const Context=window.AudioContext||window.webkitAudioContext;if(!Context)return null;
+ try{pondCtx=new Context();return pondCtx}catch{return null}
+}
+function seamlessBuffer(ctx,decoded,seconds){
+ const n=decoded.length,m=Math.min(Math.floor(n/4),Math.max(2,Math.round(seconds*decoded.sampleRate)));
+ if(m<2)return decoded;
+ const output=ctx.createBuffer(decoded.numberOfChannels,n-m,decoded.sampleRate);
+ for(let c=0;c<decoded.numberOfChannels;c++){
+  const input=decoded.getChannelData(c),out=output.getChannelData(c);
+  out.set(input.subarray(m,n-m),m);
+  for(let i=0;i<m;i++){const t=i/(m-1)*Math.PI*.5;out[i]=Math.max(-1,Math.min(1,input[n-m+i]*Math.cos(t)+input[i]*Math.sin(t)))}
+ }
+ return output;
+}
+function startSeamlessLoop(state,seconds){
+ if(state.source||state.pending||!pondCtx)return;
+ const ctx=pondCtx;
+ state.pending=fetch(state.url).then(r=>{if(!r.ok)throw Error('Audio unavailable');return r.arrayBuffer()})
+ .then(data=>ctx.decodeAudioData(data)).then(decoded=>{
+  const src=ctx.createBufferSource();src.buffer=seamlessBuffer(ctx,decoded,seconds);src.loop=true;src.loopStart=0;src.loopEnd=src.buffer.duration;src.connect(state.gain);src.start();state.source=src
+ }).catch(e=>console.warn('Environment loop unavailable:',e.message)).finally(()=>{state.pending=null});
+}
 function unlockAmbience(){
- if(ambienceUnlocked)return;
- ambienceUnlocked=true;
- if(!ambienceAudio.length){for(const name of ['day','night']){const a=new Audio('assets/audio/elsewhere-garden-'+name+'.mp3');a.loop=true;a.preload='auto';a.volume=0;ambienceAudio.push(a)}}for(const a of ambienceAudio)if(a.paused)a.play().catch(()=>{ambienceUnlocked=false});
+ const ctx=environmentAudio();
+ if(ctx){if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+  if(!ambienceAudio.length){for(const name of ['day','night']){const gain=ctx.createGain();gain.gain.value=0;gain.connect(ctx.destination);ambienceAudio.push({url:'assets/audio/elsewhere-garden-'+name+'.mp3',gain,source:null,pending:null,last:-1})}}
+  for(const a of ambienceAudio)startSeamlessLoop(a,1.5);
+ }
  if(!doorSample){doorSample=new Audio('assets/audio/elsewhere-sliding-door.mp3');doorSample.preload='auto';doorSample.volume=0;doorSample.play().then(()=>{doorSample.pause();doorSample.currentTime=0;doorSample.volume=.38}).catch(()=>{doorSample.volume=.38})}
 }
 function playDoorSound(){if(!doorSample||!soundEnabled||document.hidden)return;try{doorSample.currentTime=0;doorSample.play().catch(()=>{})}catch{}}
 function updateAmbience(dt){
- if(!ambienceAudio.length)return;const exterior=room==='garden'||room==='terrace';
- const target=soundEnabled&&!dialog.open&&exterior?.58:0;
- const weights=[daylight,1-daylight];for(let i=0;i<Math.min(ambienceAudio.length,2);i++){const a=ambienceAudio[i],v=target*weights[i];a.volume=Math.max(0,Math.min(1,a.volume+(v-a.volume)*Math.min(1,dt*1.6)))}
+ if(!pondCtx||!ambienceAudio.length)return;const exterior=room==='garden'||room==='terrace';
+ const target=soundEnabled&&!dialog.open&&!document.hidden&&exterior?.58:0;
+ const weights=[daylight,1-daylight];for(let i=0;i<ambienceAudio.length;i++){const a=ambienceAudio[i],v=target*weights[i];if(Math.abs(v-a.last)>.002){a.gain.gain.setTargetAtTime(v,pondCtx.currentTime,.45);a.last=v}}
 }
 const gallerySession=new URL(location.href).searchParams.get('gallerySession');
 function getAudioBridge(){try{const p=window.opener&&!window.opener.closed?window.opener:window.parent!==window?window.parent:null;return p?.ElsewhereGalleryAudio||null}catch{return null}}
@@ -878,21 +917,21 @@ function setupSky(){
  vertexShader:'varying vec3 vWorld; varying vec2 vUV;void main(){vUV=uv;vWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);}',
  fragmentShader:`varying vec3 vWorld;varying vec2 vUV;uniform sampler2D uPhoto;uniform float uLoaded;${skyGLSL}
  void main(){vec3 dir=normalize(vWorld-vec3(0.,0.,-7.));vec3 sky=skyColor(dir);
- float h=asin(clamp(dir.y,-1.,1.));vec2 coord=vec2(fract(vUV.x+.19),clamp(.5+h/3.14159265*3.15,.06,.94));vec3 photo=texture2D(uPhoto,coord).rgb;
- // Equirectangular image is a single 360-degree photographic woodland. Distant tree line, no tiled panels.
- // Blend the photographed sky itself into the natural procedural sky; don't cut off trunks with a horizontal cloud layer.
- float lum=dot(photo,vec3(.2126,.7152,.0722));
- float skyPixel=smoothstep(.69,.94,lum)*smoothstep(.020,.18,dir.y);
- float mask=(1.-smoothstep(.16,.33,dir.y))*(1.-skyPixel*.9)*uLoaded;
- vec3 forestDay=photo*vec3(.58,.68,.66);
- forestDay=mix(forestDay,vec3(.28,.36,.33),.13);
+ float h=asin(clamp(dir.y,-1.,1.));
+ vec2 coord=vec2(vUV.x*4.+.50,clamp((h+.16)/.68,.015,.985));
+ vec3 photo=texture2D(uPhoto,coord).rgb;
+ // Mirrored woodland tiles meet at identical edges; no narrow vertical seam.
+ // A broad atmospheric transition leaves the upper sky open.
+ float mask=(1.-smoothstep(.27,.58,dir.y))*uLoaded;
+ vec3 forestDay=photo*vec3(.76,.81,.72);
+ forestDay=mix(forestDay,vec3(.19,.25,.23),.10);
  vec3 forestNight=photo*vec3(.018,.035,.065)+vec3(.002,.003,.006);
  vec3 forest=mix(forestNight,forestDay,uDay);forest=mix(forest,forest*vec3(1.13,.85,.67),uTwilight*.35);
  gl_FragColor=vec4(mix(sky,forest,mask),1.);
  #include <colorspace_fragment>
  }`});
  const sky=new THREE.Mesh(new THREE.SphereGeometry(235,64,32),mat);sky.position.set(0,0,-7);sky.renderOrder=-100;scene.add(sky);
- textureLoader.load('assets/images/gallery-materials/forest-perimeter.jpg',t=>{t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;skyUniforms.uPhoto.value=t;skyUniforms.uLoaded.value=1;if(pondReflection)pondReflection.invalidate()});
+ textureLoader.load('assets/images/elsewhere-forest.webp',t=>{t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.MirroredRepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;skyUniforms.uPhoto.value=t;skyUniforms.uLoaded.value=1;if(pondReflection)pondReflection.invalidate()});
 }
 function addNightLighting(){
  // Retain original exhibit/architectural lights and use them more strongly after sunset.
@@ -912,18 +951,15 @@ function addNightLighting(){
 }
 let activeLightLevel='';
 function updateLightVisibility(){
- const key=level+'|'+room+'|'+(nightAmount>.015);if(activeLightLevel===key)return;activeLightLevel=key;
- const p=camera?.position||new THREE.Vector3(),zone=room;
- const centre=zone==='north'?[0,-18]:zone==='west'?[-20,0]:zone==='shop'?[20,0]:zone==='cinema'?[0,21]:[0,0];
+ const activeFloor=liftTravel?liftTravel.to:level;const key=activeFloor+'|'+(nightAmount>.015);if(activeLightLevel===key)return;activeLightLevel=key;
  for(const [l] of interiorLights){
-  if(l.parent===liftCabin){l.visible=zone!=='garden'&&zone!=='cinema';continue}
+  if(l.parent===liftCabin){l.visible=true;continue}
   const pos=l.getWorldPosition(new THREE.Vector3()),floor=pos.y>=LEVEL*2-.5?2:pos.y>=LEVEL-.5?1:0;
-  l.visible=floor===level&&(level!==0||zone==='stairs'||zone==='lift'||(zone!=='garden'&&Math.hypot(pos.x-centre[0],pos.z-centre[1])<(zone==='atrium'?13:15)));
+  l.visible=floor===activeFloor;
  }
- // Outdoor fixtures contribute only in the outdoor spaces, and a small set at once.
- const outdoor=zone==='garden'||zone==='terrace';
- const ranked=outdoor&&nightAmount>.015?[...exteriorLights].sort((a,b)=>a[0].position.distanceToSquared(p)-b[0].position.distanceToSquared(p)).slice(0,4):[];
- const keep=new Set(ranked.map(e=>e[0]));for(const [l] of exteriorLights)l.visible=keep.has(l);
+ // Fixed exterior bank, never room/proximity triggered. At daytime its power is zero.
+ // Select the four main facade washes and two garden entrance washes.
+ for(let i=0;i<exteriorLights.length;i++)exteriorLights[i][0].visible=activeFloor===0&&nightAmount>.015&&i<6;
 }
 function setTimeOfDay(hour){
  dayHour=((Number(hour)%24)+24)%24;const theta=(dayHour-6)/24*Math.PI*2,alt=Math.sin(theta);
@@ -934,7 +970,7 @@ function setTimeOfDay(hour){
  if(sunLight){sunLight.position.copy(dir).multiplyScalar(44).add(new THREE.Vector3(0,5,-12));sunLight.position.y=Math.max(4,sunLight.position.y);sunLight.intensity=2.3*THREE.MathUtils.smoothstep(alt,-.04,.5);sunLight.color.setRGB(1,.89+.10*daylight,.72+.24*daylight);sunLight.castShadow=alt>-.025}
  if(ambientLight){ambientLight.intensity=.32+1.38*daylight;ambientLight.color.setRGB(.42+.49*daylight,.55+.40*daylight,.85+.15*daylight);ambientLight.groundColor.setRGB(.17+.49*daylight,.19+.44*daylight,.25+.33*daylight)}
  for(const [light,base] of interiorLights)light.intensity=base*(.94+nightAmount*.25);
- for(const [light,base] of exteriorLights)light.intensity=base*nightAmount*.55;activeLightLevel='';updateLightVisibility();
+ for(const [light,base] of exteriorLights)light.intensity=base*nightAmount*.55;updateLightVisibility();
  if(glass){glass.color.setRGB(.70+.15*daylight,.78+.17*daylight,.79+.17*daylight);glass.emissive=new THREE.Color(0xffcf88);glass.emissiveIntensity=.20*nightAmount}
  if(panel)panel.color.setRGB(.86+.10*daylight,.76+.12*daylight,.62+.15*daylight);
  if(amber)amber.color.setRGB(1,.65+.16*daylight,.31+.24*daylight);
@@ -990,13 +1026,13 @@ function makeReflectingWater(geo,x,z,rx,rz){
  pondReflection={pond,uniforms,target:rt,invalidate:()=>{lastReflection=-1}};return pond;
 }
 function initPondAudio(){
- if(pondCtx)return;
- try{const AudioContext=window.AudioContext||window.webkitAudioContext;if(!AudioContext)return;
-  pondCtx=new AudioContext();pondAudio=new Audio('assets/audio/elsewhere-pond.mp3');pondAudio.loop=true;pondAudio.preload='auto';
-  const src=pondCtx.createMediaElementSource(pondAudio);pondGain=pondCtx.createGain();pondGain.gain.value=0;
-  pondPan=pondCtx.createPanner();pondPan.panningModel='equalpower';pondPan.distanceModel='linear';pondPan.rolloffFactor=0;
-  src.connect(pondGain).connect(pondPan).connect(pondCtx.destination);pondCtx.resume().catch(()=>{});pondAudio.play().catch(()=>{});
+ const ctx=environmentAudio();if(!ctx)return;
+ if(!pondGain)try{
+  pondGain=ctx.createGain();pondGain.gain.value=0;
+  pondPan=ctx.createPanner();pondPan.panningModel='equalpower';pondPan.distanceModel='linear';pondPan.rolloffFactor=0;
+  pondGain.connect(pondPan).connect(ctx.destination);pondAudio={url:'assets/audio/elsewhere-pond.mp3',gain:pondGain,source:null,pending:null};
  }catch(e){console.warn('Pond audio unavailable',e)}
+ if(pondAudio)startSeamlessLoop(pondAudio,.85);if(ctx.state==='suspended')ctx.resume().catch(()=>{});
 }
 function updatePondAudio(){
  if(!pondCtx||!pondGain||!pondPan||!camera)return;
@@ -1065,9 +1101,10 @@ function pick(x,y){if(dialog.open||!renderer)return;const rect=renderer.domEleme
 function controls(){
  const canvas=renderer.domElement;let drag=null;
  $('time-slider').addEventListener('input',e=>setTimeOfDay(e.target.value));
- $('water-sound').onclick=()=>{soundEnabled=!soundEnabled;initPondAudio();$('water-sound').textContent=soundEnabled?'Sound on':'Sound off';$('water-sound').setAttribute('aria-pressed',String(soundEnabled))};
+ $('water-sound').onclick=()=>{soundEnabled=!soundEnabled;initPondAudio();unlockAmbience();$('water-sound').textContent=soundEnabled?'Sound on':'Sound off';$('water-sound').setAttribute('aria-pressed',String(soundEnabled))};
  $('dome-load').onclick=()=>$('dome-file').click();
- const unlock=()=>{initPondAudio();if(pondCtx?.state==='suspended')pondCtx.resume().catch(()=>{});if(pondAudio?.paused)pondAudio.play().catch(()=>{});unlockAmbience()};
+ const unlock=()=>{initPondAudio();if(pondCtx?.state==='suspended')pondCtx.resume().catch(()=>{});unlockAmbience()};
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){updateAmbience(0);if(pondGain&&pondCtx)pondGain.gain.setTargetAtTime(0,pondCtx.currentTime,.1)}});
  window.addEventListener('pointerdown',unlock,{passive:true});window.addEventListener('keydown',unlock,{passive:true});
  $('fov-slider').addEventListener('input',e=>{camera.fov=Number(e.target.value);camera.updateProjectionMatrix();$('fov-value').textContent=camera.fov+'°'});$('sit-control').onclick=()=>seated?standUp():sitAt(nearestSeat());
 
@@ -1087,7 +1124,7 @@ async function start(){
  try{
   try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js')}catch{THREE=await import('https://unpkg.com/three@0.160.1/build/three.module.js')}
   renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
-  scene=new THREE.Scene();scene.background=new THREE.Color(0xc9dce7);scene.fog=new THREE.Fog(0x65746a,38,112);camera=new THREE.PerspectiveCamera(Number($('fov-slider').value)||72,innerWidth/innerHeight,.10,310);textureLoader=new THREE.TextureLoader();$('view').append(renderer.domElement);build();architecturalEnvironment();resize();window.addEventListener('resize',resize);goRoom('atrium');controls();started=true;$('loading').hidden=true;requestAnimationFrame(frame);
+  scene=new THREE.Scene();scene.background=new THREE.Color(0xc9dce7);scene.fog=new THREE.Fog(0x65746a,38,112);camera=new THREE.PerspectiveCamera(Number($('fov-slider').value)||90,innerWidth/innerHeight,.10,310);textureLoader=new THREE.TextureLoader();$('view').append(renderer.domElement);build();architecturalEnvironment();resize();window.addEventListener('resize',resize);goRoom('atrium');controls();started=true;$('loading').hidden=true;requestAnimationFrame(frame);
   renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};$('load-status').textContent='3D graphics are unavailable on this device.';$('loading').hidden=false});
  }catch(e){console.warn('Elsewhere gallery:',e);$('load-status').textContent='3D graphics could not start. You can still browse the exhibition and shop.'}
 }
