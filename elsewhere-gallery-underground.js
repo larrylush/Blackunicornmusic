@@ -1606,8 +1606,8 @@ function buildUnderground(){
  for(const [a,b] of [[-8.5,-2.1],[2.1,9]])add(theatre,.055,H,b-a,-12.20,y+H/2,(a+b)/2,black);
  add(theatre,.055,H-3.4,4.2,-12.20,y+(H+3.4)/2,0,black);
  // Full-height framed doors, closed until approached.
- const theatreExit=makeUgDoor(theatre,{x:-12.08,z:0,y,width:4.2,height:3.4,rot:Math.PI/2,doorMat:black,frameMat:rig,barMat:steel});
- const extraExit=makeUgDoor(main,{x:-2,z:-7.08,y,width:5.4,height:3.4,doorMat:pale,frameMat:rig,barMat:steel});
+ const theatreExit=makeUgDoor(root,{x:-12.08,z:0,y,width:4.2,height:3.4,rot:Math.PI/2,doorMat:black,frameMat:rig,barMat:steel});
+ const extraExit=makeUgDoor(root,{x:-2,z:-7.08,y,width:5.4,height:3.4,doorMat:pale,frameMat:rig,barMat:steel});
  for(const [g,R] of [[main,UG.main],[extra,UG.extra]]){
   for(let x=R.x0+2.6;x<R.x1-1;x+=4.5)add(g,.16,.035,R.z1-R.z0-1.6,x,y+H-.02,(R.z0+R.z1)/2,strip);
  }
@@ -1636,7 +1636,7 @@ function buildUnderground(){
  const d=UG.stair,st=new THREE.Group();root.add(st);ugRooms.escape=st;
  const count=42,run=(d.flightEnd-d.z0)/count,rise=LEVEL/count,cx=(d.x0+d.x1)/2,sw=d.x1-d.x0;
  const green=new THREE.MeshBasicMaterial({color:0x9ed6af,toneMapped:false});
- const escapeDoor=makeUgDoor(st,{x:cx,z:d.z1-.08,y,width:sw,height:3.4,doorMat:black,frameMat:rig,barMat:steel});
+ const escapeDoor=makeUgDoor(root,{x:cx,z:d.z1-.08,y,width:sw,height:3.4,doorMat:black,frameMat:rig,barMat:steel});
  mountUgDoorSign(escapeDoor,['FIRE EXIT','↑ STAIRS'],1,2.4,true,green);
  const corridorLength=d.z1-d.flightEnd,cz=(d.z1+d.flightEnd)/2;
  add(st,sw,.18,corridorLength,cx,y-.09,cz,steel);
@@ -1674,10 +1674,15 @@ function ensureUnderground(){if(!undergroundRoot)undergroundRoot=buildUndergroun
 function updateUnderground(){
  const p=camera.position,nearExit=level===0&&escapeGroundZone(p.x,p.z)&&p.x>UG.stair.x0+.25&&p.x<UG.stair.x1-.25&&p.z>=UG.stair.z0-2.9&&p.z<=UG.stair.z0+.25,needed=nearExit||level===-1||!!(liftTravel&&(liftTravel.from===-1||liftTravel.to===-1));
  if(needed&&!undergroundRoot&&!ugBuildPrimed){ugBuildPrimed=true;markRenderBusy(450);return {pending:true,nearExit,needed};}
- if(needed){ensureUnderground();const r=nearExit?'escape':basementRoom(p.x,p.z);ugRooms.underground.visible=r==='underground'||r==='extra'||r==='theatre'||!!liftTravel;ugRooms.extra.visible=r==='extra'||r==='underground';ugRooms.theatre.visible=r==='theatre'||r==='underground'||(r==='escape'&&p.z>UG.stair.z1-6);ugRooms.escape.visible=r==='escape'||nearExit||r==='theatre';ugFill.visible=level===-1||!!liftTravel||nearExit;ugFill.intensity=r==='theatre'?(ugMode==='blackout'?.035:ugMode==='show'?.30:.85)*buildingLightLevel:1.45*buildingLightLevel;}
+ if(needed){ensureUnderground();const r=nearExit?'escape':basementRoom(p.x,p.z);ugRooms.underground.visible=r==='underground'||r==='extra'||r==='theatre'||!!liftTravel;ugRooms.extra.visible=r==='extra'||r==='underground';ugRooms.theatre.visible=r==='theatre'||r==='underground'||(r==='escape'&&p.z>UG.stair.z1-6);// Preload the fire escape corridor before the theatre entrance opens; the shared door itself always persists.
+  const approachingTheatre=r==='underground'&&Math.hypot(p.x+12.08,p.z)<6.0;
+  ugRooms.escape.visible=r==='escape'||nearExit||r==='theatre'||approachingTheatre;ugFill.visible=level===-1||!!liftTravel||nearExit;ugFill.intensity=r==='theatre'?(ugMode==='blackout'?.035:ugMode==='show'?.30:.85)*buildingLightLevel:1.45*buildingLightLevel;}
  else if(undergroundRoot?.parent===scene)scene.remove(undergroundRoot);
  const control=$('theatre-controls');if(control){const hide=!(level===-1&&basementRoom(p.x,p.z)==='theatre'&&!liftTravel);if(control.hidden!==hide)control.hidden=hide;}
- return {below:level===-1&&!liftTravel||!!(liftTravel&&liftCabin.position.y< -1.5),nearExit,needed};
+ // Glazed cabin doors must retain the departing floor until the entire
+ // cabin opening has passed below it, not just until the floor level changes.
+ const groundClear=liftCabin.position.y+2.96<-.35;
+ return {below:level===-1&&!liftTravel||!!(liftTravel&&groundClear),nearExit,needed};
 }
 function setUgLighting(mode){
  ugMode=['house','show','blackout'].includes(mode)?mode:'house';const show=ugMode==='show',dark=ugMode==='blackout';
