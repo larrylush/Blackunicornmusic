@@ -11,7 +11,7 @@ const artworkLabels=[
 ];
 const art=artworkLabels.map((a,i)=>({...a,id:i,artist:'Wilf Frost',src:'sonic-deck-mobile-assets/wilf-'+String(i+1).padStart(2,'0')+'.webp'}));
 
-// Wilf Frost — Thames driftwood. Approximate 40 cm reconstructions from the
+// Wilf Frost — Thames driftwood. Approximate reconstructions, enlarged to 80 cm from the
 // two artist photographs. Image-space profiles deliberately exclude the photo
 // background, and only the observed, painted front is photo-textured.
 const driftwoodExhibits=[
@@ -45,7 +45,7 @@ function setupMobileMenus(){
 setupMobileMenus();
 function showDialog(title,content){closeMobileMenus();clearMovement();dialog.classList.remove('film-view','reading-view');$('detail-title').textContent=title;$('detail-body').replaceChildren(content);if(!dialog.open)dialog.showModal()}
 $('detail-close').onclick=()=>dialog.close();dialog.addEventListener('close',()=>{if(dialog.open)return;$('detail-body').replaceChildren();dialog.classList.remove('film-view','reading-view');if(!started)try{getAudioBridge()?.setGain(gallerySession,1)}catch{}});dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
-function inspect(item){const a=el('div','art-detail'),im=el('img');im.src=item.src;im.alt=item.artist+' — '+item.title;const b=el('div');b.append(el('p','muted',item.artist),el('h3',null,item.title),el('p','muted',item.sculpture?'Thames driftwood · approximately 40 cm tall. 3D interpretation from a front photograph; the depth and reverse are estimated.':item.linde?'Linde exhibition · original title not yet supplied.':item.verified?'From the Wilf Frost exhibition.':'Descriptive label — original title not yet confirmed.'));if(item.source){const source=el('a','pill','Wilf’s website ↗');source.href=item.source;source.target='_blank';source.rel='noopener';b.append(source)}const shop=el('button','pill','Browse original art');shop.onclick=()=>openShop('Art');if(!item.linde)b.append(shop);a.append(im,b);showDialog(item.artist,a)}
+function inspect(item){const a=el('div','art-detail'),im=el('img');im.src=item.src;im.alt=item.artist+' — '+item.title;const b=el('div');b.append(el('p','muted',item.artist),el('h3',null,item.title),el('p','muted',item.sculpture?'Thames driftwood · originals approximately 40 cm tall; displayed at twice life size (80 cm). Rounded 3D interpretation from a front photograph; depth and reverse are estimated.':item.linde?'Linde exhibition · original title not yet supplied.':item.verified?'From the Wilf Frost exhibition.':'Descriptive label — original title not yet confirmed.'));if(item.source){const source=el('a','pill','Wilf’s website ↗');source.href=item.source;source.target='_blank';source.rel='noopener';b.append(source)}const shop=el('button','pill','Browse original art');shop.onclick=()=>openShop('Art');if(!item.linde)b.append(shop);a.append(im,b);showDialog(item.artist,a)}
 function safeURL(value){try{const u=new URL(value,location.href);return ['http:','https:'].includes(u.protocol)?u.href:null}catch{return null}}
 function getProducts(){return productsPromise??=fetch('merch.json').then(r=>{if(!r.ok)throw Error('catalogue unavailable');return r.json()}).then(a=>Array.isArray(a)?a:[]).catch(()=>[])}
 async function openShop(filter='All'){
@@ -157,49 +157,71 @@ function artFrame(item,x,z,rot,floorOffset=0){
 
 // The width silhouette is traced in source-photo pixel coordinates. Each row
 // becomes a rounded wooden cross-section, with a closed back, edges and ends.
+// Closed, continuously curved cross-sections, with a colour-gradient reverse.
+// Both the silhouette and the front UVs come from the artist photographs.
 function driftwoodModel(item,photoSize,profile,depth,colors,x,z,rotation,baseY,texture){
  const g=new THREE.Group();g.position.set(x,baseY,z);g.rotation.y=rotation;scene.add(g);
- const [pw,ph]=photoSize,top=profile[0][0],bottom=profile.at(-1)[0],height=.40,scale=height/(bottom-top);
+ const [pw,ph]=photoSize,top=profile[0][0],bottom=profile.at(-1)[0],height=.80,scale=height/(bottom-top);
  const centre=(Math.min(...profile.map(r=>r[1]))+Math.max(...profile.map(r=>r[2])))/2;
- const divisions=8,palette=colors.map(c=>new THREE.Color(c));
+ const segments=40,palette=colors.map(c=>new THREE.Color(c));
  const rgb=t=>{const q=t*(palette.length-1),i=Math.min(palette.length-2,Math.floor(q));return palette[i].clone().lerp(palette[i+1],q-i)};
- function vertex(row,i,rear){
-  const [py,l,r]=profile[row],t=(py-top)/(bottom-top),u=i/divisions,q=u*2-1;
-  const px=l+(r-l)*u,xx=(px-centre)*scale,yy=(bottom-py)*scale;
-  const width=(r-l)*scale,thickness=Math.min(depth,width*.75)*(.94+.05*Math.sin(t*21)+.035*Math.cos(t*37));
-  const bow=thickness*(.12*Math.sin(Math.PI*u)),twist=.0018*Math.sin(t*16)*q;
-  return {p:[rear?xx*.965:xx,yy,rear?-thickness*.49+bow*.34+twist:thickness*.49+bow+twist],uv:[(px+(u<.5?1:-1)*Math.abs(q))/pw,1-py/ph],color:rgb(t)};
- }
- const fronts=profile.map((_,j)=>Array.from({length:divisions+1},(_,i)=>vertex(j,i,false)));
- const backs=profile.map((_,j)=>Array.from({length:divisions+1},(_,i)=>vertex(j,i,true)));
- const frontMat=material(0xffffff,.82,0,{map:texture,emissive:0xffffff,emissiveMap:texture,emissiveIntensity:.13,side:THREE.DoubleSide});
- const rearMat=material(0xffffff,.88,0,{vertexColors:true,side:THREE.DoubleSide});
- function surface(rows,mat,reverse=false){
-  const v=[],uv=[],col=[],idx=[],cols=rows[0].length;
-  for(const row of rows)for(const pt of row){v.push(...pt.p);uv.push(...pt.uv);col.push(pt.color.r,pt.color.g,pt.color.b)}
-  for(let j=0;j<rows.length-1;j++)for(let i=0;i<cols-1;i++){
-   const a=j*cols+i,b=a+1,c=a+cols,d=c+1;
-   if(reverse)idx.push(a,b,c,b,d,c);else idx.push(a,c,b,b,c,d);
+ // Interpolate intermediate cross-sections to avoid a stair-stepped contour.
+ const rows=[];for(let j=0;j<profile.length-1;j++){
+  const a=profile[j],b=profile[j+1],n=Math.max(1,Math.ceil((b[0]-a[0])/7));
+  for(let k=0;k<n;k++){const t=k/n;rows.push(a.map((v,i)=>v+(b[i]-v)*t))}
+ }rows.push(profile.at(-1));
+ const v=[],uv=[],col=[],mask=[],idx=[];
+ const add=(p,tex,c,m)=>{v.push(...p);uv.push(...tex);col.push(c.r,c.g,c.b);mask.push(m);return v.length/3-1};
+ for(let j=0;j<rows.length;j++){
+  const [py,l,r]=rows[j],t=(py-top)/(bottom-top),yy=(bottom-py)*scale,width=(r-l)*scale;
+  const thickness=Math.min(depth,width*.91)*(.96+.035*Math.sin(t*21)+.026*Math.cos(t*37));
+  const bow=.006*Math.sin(t*10)+.003*Math.cos(t*19);
+  for(let i=0;i<segments;i++){
+   const a=2*Math.PI*i/segments,s=Math.sin(a),f=Math.cos(a);
+   // Elliptical sections make the front, edge and back one contiguous surface.
+   const px=(l+r)/2+(r-l)*s/2,xx=(px-centre)*scale;
+   const zz=bow+thickness*.5*f*(1+.035*Math.sin(3*a+t*12));
+   const inset=Math.min(2.7,(r-l)*.12),u=(px-inset*s)/pw;
+   // Painted surface wraps gently at each side; fade to the derived reverse.
+   const paint=THREE.MathUtils.smoothstep(f,-.20,.27);
+   add([xx,yy,zz],[u,1-py/ph],rgb(t),paint);
   }
-  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));
-  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.setIndex(idx);geo.computeVertexNormals();
-  const mesh=new THREE.Mesh(geo,mat);mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.item=item;g.add(mesh);targets.push(mesh);
  }
- surface(fronts,frontMat);surface(backs,rearMat,true);
- surface(profile.map((_,j)=>[backs[j][0],fronts[j][0]]),rearMat);
- surface(profile.map((_,j)=>[fronts[j][divisions],backs[j][divisions]]),rearMat);
- surface([backs[0],fronts[0]],rearMat);
- surface([backs.at(-1),fronts.at(-1)],rearMat,true);
- return g;
+ for(let j=0;j<rows.length-1;j++)for(let i=0;i<segments;i++){
+  const a=j*segments+i,b=j*segments+(i+1)%segments,c=a+segments,d=b+segments;idx.push(a,c,b,b,c,d);
+ }
+ // Closed ends. The narrow photographed top merges into a smooth rounded end;
+ // the bottom remains flat at the mounting surface so it sits on the plinth.
+ for(const j of [0,rows.length-1]){
+  const [py,l,r]=rows[j],t=(py-top)/(bottom-top);
+  const c=add([((l+r)/2-centre)*scale,(bottom-py)*scale,.006*Math.sin(t*10)+.003*Math.cos(t*19)],[(l+r)/2/pw,1-py/ph],rgb(t),0);
+  for(let i=0;i<segments;i++){const a=j*segments+i,b=j*segments+(i+1)%segments;if(j===0)idx.push(c,a,b);else idx.push(c,b,a)}
+ }
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));
+ geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+ geo.setAttribute('woodPaint',new THREE.Float32BufferAttribute(mask,1));geo.setIndex(idx);geo.computeVertexNormals();
+ // Standard PBR lighting, with a smooth per-vertex blend from the projected
+ // source photograph to the plain colour-gradient rear. No hard material seam.
+ const mat=material(0xffffff,.82,0,{map:texture,vertexColors:true,emissive:0x403b37,emissiveIntensity:.12,side:THREE.FrontSide});
+ mat.onBeforeCompile=shader=>{
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float woodPaint; varying float vWoodPaint;').replace('#include <begin_vertex>','#include <begin_vertex>\nvWoodPaint = woodPaint;');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vWoodPaint;').replace('#include <color_fragment>','diffuseColor.rgb = mix(vColor, diffuseColor.rgb, vWoodPaint);');
+ };
+ mat.customProgramCacheKey=()=> 'wilf-rounded-driftwood-v2';
+ const mesh=new THREE.Mesh(geo,mat);mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.item=item;g.add(mesh);targets.push(mesh);return g;
 }
 function buildWilfDriftwood(){
- const z=-18,x=0,baseY=1.22;
- // Shared central museum plinth: collision boundary matches its full footprint.
+ // Gallery II, the west side gallery; in the round on a compact cylindrical plinth.
+ const x=-20,z=0,baseY=.84,radius=.455;
  const baseMat=material(0xece7df,.66),recessMat=material(0x736d65,.86);
- floorShadow(x,z,2.4,1.9);
- box(1.48,1.17,.82,x,.615,z,baseMat,{collide:true});
- box(1.38,.06,.72,x,.03,z,recessMat);
- box(1.48,.02,.82,x,1.21,z,baseMat); // actual top at 1.22 m
+ floorShadow(x,z,1.55,1.55);
+ function cylinder(rt,rb,h,y,mat){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,64),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m;
+ }
+ const body=cylinder(radius,radius,.785,.4225,baseMat);
+ cylinder(.421,.421,.03,.015,recessMat);
+ cylinder(radius,radius-.015,.025,.8275,baseMat);
+ walls.push({mesh:body,cx:x,cz:z,radius,x0:x-radius,x1:x+radius,z0:z-radius,z1:z+radius});
  const photo=driftwoodExhibits.map(item=>{
   const t=textureLoader.load(item.src,()=>{renderer.shadowMap.needsUpdate=true});
   t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
@@ -208,17 +230,19 @@ function buildWilfDriftwood(){
  const left=[[92,120,138],[97,109,144],[107,104,149],[122,102,154],[126,97,170],[132,88,184],[142,82,193],[161,81,204],[181,82,211],[205,84,214],[226,86,216],[245,90,216],[266,92,216],[289,93,216],[319,94,215],[346,96,214],[373,98,214],[397,99,214],[415,99,213],[432,99,210],[452,98,207],[473,98,204],[496,97,204],[521,98,204],[540,98,202],[562,100,199],[580,100,195],[594,103,190],[598,116,184]];
  const right=[[114,350,374],[119,329,386],[128,315,391],[143,308,394],[162,305,397],[177,305,404],[191,306,410],[212,308,414],[237,310,415],[263,309,414],[288,307,417],[315,308,418],[340,308,418],[365,308,419],[390,308,421],[417,308,421],[442,309,422],[470,308,422],[500,308,423],[529,308,423],[551,309,423],[575,312,423],[588,319,420],[597,339,418]];
  const number5=[[23,253,261],[28,244,270],[36,232,278],[50,218,281],[71,212,287],[91,212,291],[112,214,293],[136,214,295],[152,211,301],[163,210,312],[174,209,324],[190,208,327],[211,209,327],[245,210,327],[277,210,329],[307,210,331],[335,211,331],[365,212,332],[395,212,330],[425,212,329],[454,213,328],[485,213,330],[515,213,329],[545,213,329],[575,214,331],[605,216,332],[635,219,332],[660,220,331],[679,224,332],[694,238,331],[701,262,330],[707,310,325]];
- driftwoodModel(driftwoodExhibits[0],[478,618],left,.060,[0xb791a5,0x92768c,0x50687c],-.44,z,.055,baseY,photo[0]);
- driftwoodModel(driftwoodExhibits[0],[478,618],right,.052,[0xd2a18c,0x658e7e,0x615d7d],-.19,z-.022,-.08,baseY,photo[0]);
- driftwoodModel(driftwoodExhibits[1],[542,718],number5,.048,[0xc5a0a5,0xb96c87,0x4f8198],.37,z,-.04,baseY,photo[1]);
- // Quiet, eye-level labels and a focused pool of light, front and reverse.
- for(const [item,cx] of [[driftwoodExhibits[0],-.315],[driftwoodExhibits[1],.37]]){
-  const label=makePlane(.48,.16,new THREE.MeshBasicMaterial({map:textTexture([item.title,'Wilf Frost · driftwood'],768,256),transparent:true,depthWrite:false}),cx,.98,z+.412,0);
+
+ const exhibits=[
+  [driftwoodExhibits[0],[478,618],left,.19,[0xb791a5,0x92768c,0x50687c],photo[0]],
+  [driftwoodExhibits[0],[478,618],right,.17,[0xd2a18c,0x658e7e,0x615d7d],photo[0]],
+  [driftwoodExhibits[1],[542,718],number5,.15,[0xc5a0a5,0xb96c87,0x4f8198],photo[1]]
+ ];
+ exhibits.forEach(([item,size,profile,depth,colors,tex],i)=>{
+  const a=Math.PI/2+i*2*Math.PI/3,dx=Math.sin(a),dz=Math.cos(a),r=.232;
+  driftwoodModel(item,size,profile,depth,colors,x+dx*r,z+dz*r,a,baseY,tex);
+  const label=makePlane(.29,.095,new THREE.MeshBasicMaterial({map:textTexture([item.title,'Wilf Frost'],768,256),transparent:true,depthWrite:false}),x+dx*(radius+.012),.68,z+dz*(radius+.012),a);
   label.userData.item=item;targets.push(label);
- }
- for(const [dz,power] of [[1.45,31],[-1.40,19]]){
-  const light=new THREE.SpotLight(0xfff0dc,power,6,Math.PI/7,.65,2);light.position.set(x,3.8,z+dz);light.target.position.set(x,1.42,z);scene.add(light,light.target);
- }
+  const light=new THREE.SpotLight(0xfff0dc,28,6,Math.PI/7,.7,2);light.position.set(x+dx*1.35,3.55,z+dz*1.35);light.target.position.set(x+dx*r,1.20,z+dz*r);scene.add(light,light.target);
+ });
 }
 
 function shopDisplay(x,z,rot,title,subtitle,filter){
@@ -1335,7 +1359,7 @@ function walkable(x,z){
  const d=Math.hypot(x,z-DOME.z),inDoor=Math.abs(x)<2.26&&z<DOME.z&&z>8.6;
  if(!inDoor&&Math.abs(d-DOME.r)<.43)return false;
  if((x/5.65)**2+((z+44)/7.65)**2<1)return false;
- return !walls.some(b=>x>b.x0-r&&x<b.x1+r&&z>b.z0-r&&z<b.z1+r)
+ return !walls.some(b=>b.radius!==undefined?Math.hypot(x-b.cx,z-b.cz)<b.radius+r:x>b.x0-r&&x<b.x1+r&&z>b.z0-r&&z<b.z1+r)
 }
 function pick(x,y){if(dialog.open||!renderer)return;const rect=renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();ray.layers.mask=camera.layers.mask;ray.setFromCamera(new THREE.Vector2(x/rect.width*2-1,-y/rect.height*2+1),camera);const hit=ray.intersectObjects([...targets,...walls.map(w=>w.mesh).filter(Boolean)],false)[0];if(hit?.object.userData.book)readBook(hit.object.userData.book);else if(hit?.object.userData.seat)sitAt(hit.object.userData.seat);else if(hit?.object.userData.item)inspect(hit.object.userData.item);else if(hit?.object.userData.product)openProduct(hit.object.userData.product);else if(hit?.object.userData.film)openFilm(hit.object.userData.film);else if(hit?.object.userData.shop)openShop(hit.object.userData.shop)}
 function controls(){
