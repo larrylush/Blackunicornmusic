@@ -622,6 +622,7 @@ function enterGallery(e){
  else{
   galleryWindow=null;galleryFrame=document.createElement('iframe');galleryFrame.id='gallery-window';galleryFrame.title='Elsewhere Gallery';galleryFrame.allow='fullscreen; autoplay';galleryFrame.allowFullscreen=true;galleryFrame.src=url.href;document.body.append(galleryFrame);document.body.classList.add('gallery-open');try{galleryFrame.requestFullscreen?.()?.catch(()=>{})}catch{}
  }
+ if(audio.paused||audio.ended)window.ElsewhereGalleryAudio.togglePlayback(galleryToken);
  if(renderer&&available)renderer.setPaused(true);
 }
 document.querySelectorAll('[data-gallery-entry]').forEach(a=>a.addEventListener('click',enterGallery));
