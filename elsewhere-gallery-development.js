@@ -287,6 +287,27 @@ function updateProjected(){
   const ax=B[0]-A[0]+g*B[0],bx=D[0]-A[0]+j*D[0],ay=B[1]-A[1]+g*B[1],by=D[1]-A[1]+j*D[1];const matrix=[ax/100,ay/100,0,g/100,bx/100,by/100,0,j/100,0,0,1,0,A[0],A[1],0,1];if(matrix.some(n=>!Number.isFinite(n))){hide();continue}img.style.display='block';img.style.zIndex=String(1000-Math.round(distance*20));img.style.transform='matrix3d('+matrix.join(',')+')';
  }
 }
+function buildQuietmanMural(){
+ const left=10.15,right=30,w=right-left,h=9.73,x=(left+right)/2,z=8.985;
+ const m=material(0xffffff,.94,0,{envMapIntensity:0});
+ // A continuous surface follows the barrel vault all the way to its apex.
+ // World-space vertical UVs keep lettering straight rather than bending it.
+ const vertices=[],uvs=[],indices=[],n=128,a0=Math.acos((left-20)/10);
+ for(let i=0;i<=n;i++){
+  const a=a0*(1-i/n),xx=20+10*Math.cos(a),top=7.18+2.55*Math.sin(a),u=(right-xx)/w;
+  vertices.push(xx,0,z,xx,top,z);uvs.push(u,0,u,top/h);
+  if(i<n){const k=i*2;indices.push(k,k+1,k+2,k+1,k+3,k+2)}
+ }
+ const plane=surface(vertices,indices,m,uvs,false);plane.visible=false;
+ textureLoader.load('assets/images/gallery-materials/quietman-mural.jpg',t=>{
+  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());
+  const imageRatio=t.image.width/t.image.height,wallRatio=w/h;
+  // Preserve the artwork's proportions and crop evenly about QUIETMAN.
+  const rx=Math.min(1,wallRatio/imageRatio),ry=Math.min(1,imageRatio/wallRatio);
+  t.repeat.set(rx,ry);t.offset.set((1-rx)/2,(1-ry)/2);m.map=t;m.needsUpdate=true;plane.visible=true;
+ },undefined,()=>{plane.visible=false});
+ // Use existing shop lighting; no additional lights, reflections or orbit controls.
+}
 function productShelf(x,z,rot,title,items){
  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);const shelfMat=wood;const count=4,spacing=1.47;const width=count*spacing+.45;const base=box(width,.32,1.10,0,.16,0,shelfMat,{parent:g});const rotated=Math.abs(Math.sin(rot))>.5;walls.push({mesh:base,x0:x-(rotated?1.10:width)/2,x1:x+(rotated?1.10:width)/2,z0:z-(rotated?width:1.10)/2,z1:z+(rotated?width:1.10)/2});box(width,3.8,.12,0,2.1,-.46,archStone,{parent:g});
  for(let row=0;row<2;row++){const y=.67+row*1.52;box(width,.11,1.02,0,y,0,shelfMat,{parent:g});box(width,.035,.055,0,y+.045,.51,amber,{parent:g,shadow:false});for(let col=0;col<count;col++){const p=items[row*count+col];if(!p)continue;const xx=(col-(count-1)/2)*spacing,yy=y+.67;
@@ -1347,12 +1368,13 @@ function build(){
  artFrame(art[4],-29.91,-4,Math.PI/2);artFrame(art[5],-29.91,4,Math.PI/2);artFrame(art[6],-20,-8.91,0);artFrame(art[7],-20,8.91,Math.PI);
 
 
+ buildQuietmanMural();
  getProducts().then(products=>{
  const artProducts=products.filter(p=>p.category==='Art'),others=products.filter(p=>p.category!=='Art');
  productShelf(28.9,-4.4,-Math.PI/2,'Original artwork',artProducts.slice(0,8));
  productShelf(28.9,4.0,-Math.PI/2,'More Wilf Frost',artProducts.slice(8,16));
- productShelf(20,-7.7,0,'Music & merchandise',others.slice(0,8));
- productShelf(20,7.7,Math.PI,'Editions & collections',others.slice(8,16));
+ productShelf(15.6,-7.7,0,'Music & merchandise',others.slice(0,8));
+ productShelf(23.0,-7.7,0,'Editions & collections',others.slice(8,16));
  renderer.shadowMap.needsUpdate=true
  });buildWorld();buildGarden();closeAtriumRoofCorners();buildUpperGallery();buildLibrary();carveLiftShaft();buildLift();const beforeDome=new Set(scene.children);buildDome();for(const obj of scene.children)if(!beforeDome.has(obj))obj.traverse(o=>o.layers.enable(2));buildSlidingDoors();exteriorShell();
  // Architectural sky: a single soft directional source and diffuse environmental fill.
