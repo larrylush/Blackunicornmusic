@@ -16,8 +16,25 @@ const films=[{id:'Rp7op43eUYw',title:'Light Machine'},{id:'ObaIEBai33Q',title:'C
 const places={atrium:[0,0,0],north:[0,-12,0],west:[-13,0,Math.PI/2],shop:[13,0,-Math.PI/2],cinema:[0,16.3,Math.PI],garden:[0,-30.5,0],upper:[8.75,4.7,Math.PI/2]};
 let THREE,scene,camera,renderer,started=false,room='atrium',yaw=0,pitch=0,keys=new Set(),walls=[],targets=[],textureLoader,dialog=$('detail'),productsPromise,projected=[],outlooks=[],gardenPlants=[],gardenWater=null;
 const el=(tag,cls,text)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(text)a.textContent=text;return a};
-const clearMovement=()=>keys.clear();window.addEventListener('blur',clearMovement);document.addEventListener('visibilitychange',clearMovement);
-function showDialog(title,content){clearMovement();dialog.classList.remove('film-view','reading-view');$('detail-title').textContent=title;$('detail-body').replaceChildren(content);if(!dialog.open)dialog.showModal()}
+const touchMoves=new Map();let sceneGesture=null,holdTimer=null;
+function releaseTouch(id){touchMoves.delete(id);document.querySelectorAll('[data-move]').forEach(b=>b.toggleAttribute('data-held',[...touchMoves.values()].includes(b.dataset.move)))}
+function cancelSceneGesture(){if(holdTimer!==null){clearTimeout(holdTimer);holdTimer=null}if(sceneGesture)releaseTouch(sceneGesture.id);sceneGesture=null}
+function clearTouchMovement(){cancelSceneGesture();touchMoves.clear();document.querySelectorAll('[data-move]').forEach(b=>b.removeAttribute('data-held'))}
+const clearMovement=()=>{keys.clear();clearTouchMovement()};
+const moving=k=>keys.has(k)||[...touchMoves.values()].includes(k);
+window.addEventListener('blur',clearMovement);window.addEventListener('pagehide',clearMovement);window.addEventListener('orientationchange',clearMovement);document.addEventListener('visibilitychange',clearMovement);
+window.addEventListener('pointerup',e=>{releaseTouch(e.pointerId);if(sceneGesture?.id===e.pointerId)cancelSceneGesture()});
+window.addEventListener('pointercancel',e=>{releaseTouch(e.pointerId);if(sceneGesture?.id===e.pointerId)cancelSceneGesture()});
+for(const event of ['touchend','touchcancel'])window.addEventListener(event,e=>{if(!e.touches.length)clearTouchMovement()},{passive:true});
+function closeMobileMenus(){for(const [id,panel] of [['mobile-controls-toggle','gallery-controls'],['room-toggle','room-panel']]){const b=$(id),p=$(panel);if(b&&p){b.setAttribute('aria-expanded','false');p.dataset.open='false'}}}
+function setupMobileMenus(){
+ for(const [id,panel] of [['mobile-controls-toggle','gallery-controls'],['room-toggle','room-panel']]){
+  const b=$(id),p=$(panel);if(!b||!p)continue;
+  b.addEventListener('click',()=>{const open=p.dataset.open!=='true';closeMobileMenus();clearMovement();p.dataset.open=String(open);b.setAttribute('aria-expanded',String(open))});
+ }
+}
+setupMobileMenus();
+function showDialog(title,content){closeMobileMenus();clearMovement();dialog.classList.remove('film-view','reading-view');$('detail-title').textContent=title;$('detail-body').replaceChildren(content);if(!dialog.open)dialog.showModal()}
 $('detail-close').onclick=()=>dialog.close();dialog.addEventListener('close',()=>{if(dialog.open)return;$('detail-body').replaceChildren();dialog.classList.remove('film-view','reading-view');if(!started)try{getAudioBridge()?.setGain(gallerySession,1)}catch{}});dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
 function inspect(item){const a=el('div','art-detail'),im=el('img');im.src=item.src;im.alt=item.artist+' — '+item.title;const b=el('div');b.append(el('p','muted',item.artist),el('h3',null,item.title),el('p','muted',item.linde?'Linde exhibition · original title not yet supplied.':item.verified?'From the Wilf Frost exhibition.':'Descriptive label — original title not yet confirmed.'));if(item.source){const source=el('a','pill','Wilf’s website ↗');source.href=item.source;source.target='_blank';source.rel='noopener';b.append(source)}const shop=el('button','pill','Browse original art');shop.onclick=()=>openShop('Art');if(!item.linde)b.append(shop);a.append(im,b);showDialog(item.artist,a)}
 function safeURL(value){try{const u=new URL(value,location.href);return ['http:','https:'].includes(u.protocol)?u.href:null}catch{return null}}
@@ -39,11 +56,16 @@ function openFilm(film){
  const frame=el('div','film-player'),iframe=el('iframe');iframe.title=film.title;iframe.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';iframe.allowFullscreen=true;iframe.referrerPolicy='strict-origin-when-cross-origin';iframe.src='https://www.youtube-nocookie.com/embed/'+film.id+'?autoplay=1&rel=0&playsinline=1';frame.append(iframe);const controls=el('div','film-switch');for(const f of films){const b=el('button','pill',f.title);b.setAttribute('aria-pressed',String(f.id===film.id));b.onclick=()=>openFilm(f);controls.append(b)}const external=el('a','pill','Open on YouTube ↗');external.href='https://www.youtube.com/watch?v='+film.id;external.target='_blank';external.rel='noopener';external.onclick=()=>dialog.close();controls.append(external);const content=document.createDocumentFragment();content.append(frame,controls);showDialog(film.title,content);dialog.classList.add('film-view');if(!started)try{getAudioBridge()?.setGain(gallerySession,0)}catch{}
 }
 function fallback(){const content=el('div'),grid=el('div','fallback-grid');for(const item of [...art,...lindeArt]){const b=el('button'),img=el('img');img.src=item.src;img.alt=item.artist+' '+item.title;b.append(img,el('small',null,item.title));b.onclick=()=>inspect(item);grid.append(b)}content.append(el('p','muted','Wilf Frost and Linde — the exhibitions in still images.'),grid);const shop=el('button','pill','Visit the gift shop');shop.onclick=()=>openShop();content.append(shop);showDialog('The exhibitions',content)}
-$('fallback-btn').onclick=fallback;$('open-shop').onclick=()=>openShop();for(let i=0;i<3;i++){const b=$('floor-'+i);if(b)b.onclick=()=>liftCall(i)};$('dome-play').onclick=()=>{if(!domeSource||domeLoadError){openFilm(films[0]);return}if(domeVideo.ended)domeVideo.currentTime=0;if(domeVideo.paused)playDome();else domeVideo.pause();updateDomeUI()};$('fullscreen').onclick=()=>{try{if(document.fullscreenElement){document.exitFullscreen()?.catch(()=>{})}else{document.documentElement.requestFullscreen?.()?.catch(()=>{})}}catch{}};document.addEventListener('fullscreenchange',()=>{$('fullscreen').textContent=document.fullscreenElement?'Minimise ⤡':'Fullscreen ⤢'});
-function setRoom(n){if(n===room&&$('room-name').textContent===names[n])return;room=n;$('room-name').textContent=names[n];document.querySelectorAll('[data-room]').forEach(x=>x.setAttribute('aria-current',String(x.dataset.room===n)))}
-function goRoom(n){if(!camera||liftTravel)return;standUp();if(stairProgress!==null){level=stairProgress>=.5?1:0;stairProgress=null;camera.position.y=LEVEL*level+1.68}if(n==='upper'||n==='library'){liftCall(n==='upper'?1:2);return}if(level){liftCall(0,n);return}const p=places[n];if(!p)return;camera.position.set(p[0],1.68,p[1]);yaw=p[2];pitch=0;setRoom(n);clearMovement()}
+$('fallback-btn').onclick=fallback;for(let i=0;i<3;i++){const b=$('floor-'+i);if(b)b.onclick=()=>liftCall(i)};$('dome-play').onclick=()=>{if(!domeSource||domeLoadError){openFilm(films[0]);return}if(domeVideo.ended)domeVideo.currentTime=0;if(domeVideo.paused)playDome();else domeVideo.pause();updateDomeUI()};$('fullscreen').onclick=()=>{try{if(document.fullscreenElement){document.exitFullscreen()?.catch(()=>{})}else{document.documentElement.requestFullscreen?.()?.catch(()=>{})}}catch{}};document.addEventListener('fullscreenchange',()=>{$('fullscreen').textContent=document.fullscreenElement?'Minimise ⤡':'Fullscreen ⤢'});
+function setRoom(n){if(n===room&&$('room-name').textContent===names[n])return;room=n;$('room-name').textContent=names[n];if($('mobile-room-name'))$('mobile-room-name').textContent=names[n];document.querySelectorAll('[data-room]').forEach(x=>x.setAttribute('aria-current',String(x.dataset.room===n)))}
+function goRoom(n){closeMobileMenus();clearMovement();if(!camera||liftTravel)return;standUp();if(stairProgress!==null){level=stairProgress>=.5?1:0;stairProgress=null;camera.position.y=LEVEL*level+1.68}if(n==='upper'||n==='library'){liftCall(n==='upper'?1:2);return}if(level){liftCall(0,n);return}const p=places[n];if(!p)return;camera.position.set(p[0],1.68,p[1]);yaw=p[2];pitch=0;setRoom(n);clearMovement()}
 document.querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>{if(started)goRoom(b.dataset.room);else if(b.dataset.room==='shop')openShop();else if(b.dataset.room==='cinema')openFilm(films[0]);else fallback()});
-for(const b of document.querySelectorAll('[data-move]')){const k=b.dataset.move;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(k)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>keys.delete(k)))}
+for(const b of document.querySelectorAll('[data-move]')){
+ const k=b.dataset.move;
+ b.addEventListener('pointerdown',e=>{if(!started||dialog.open||liftTravel||seated)return;e.preventDefault();closeMobileMenus();cancelSceneGesture();try{b.setPointerCapture(e.pointerId)}catch{}touchMoves.set(e.pointerId,k);b.setAttribute('data-held','')});
+ for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,e=>releaseTouch(e.pointerId));
+ b.addEventListener('contextmenu',e=>e.preventDefault());
+}
 function inputKey(e,down){if(dialog.open||!started)return;const k=e.key.toLowerCase();if(k==='escape'&&down&&seated){standUp();return}const map={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};if(k==='e'&&down&&!e.repeat){pick(renderer.domElement.clientWidth/2,renderer.domElement.clientHeight/2);return}const v=map[k]||k;if('wasd'.includes(v)&&v.length===1){e.preventDefault();down?keys.add(v):keys.delete(v)}}
 window.addEventListener('keydown',e=>inputKey(e,true));window.addEventListener('keyup',e=>inputKey(e,false));
 function material(color,roughness=.72,metalness=0,extra={}){return new THREE.MeshStandardMaterial({color,roughness,metalness,...extra})}
@@ -477,7 +499,7 @@ function buildLibrary(){
   const back=furnitureBox(bw,bookH,.018,.007,1,cover,xx,base+bookH/2,.039,g);
   const spine=furnitureBox(.045,bookH,thick+.035,.016,2,cover,xx-bw/2+.012,base+bookH/2,.095,g);
   for(const item of [pg,volume,back,spine]){item.userData.book=book;targets.push(item)}
-  const titleMat=new THREE.MeshBasicMaterial({map:giltCover(book),transparent:true,depthWrite:false});
+  const titleMat=new THREE.MeshBasicMaterial({map:giltCover(book),transparent:true,depthWrite:false});titleMat.userData.libraryBookLabel=true;
   const label=makePlane(bw-.025,bookH-.025,titleMat,xx,base+bookH*.50,.166,0,g);label.userData.book=book;targets.push(label);
   for(const oy of [.10,.23,bookH-.11]){const band=box(.049,.019,thick+.035,xx-bw/2+.011,base+oy,.095,cover,{parent:g,shadow:false});band.userData.book=book;targets.push(band)}
  }
@@ -535,14 +557,14 @@ function buildLibrary(){
   const top=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,.075,48),shelfMat);top.position.y=.56;g.add(top);
   const stem=new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,.58,24),metal);stem.position.y=.29;g.add(stem);
   const lampStem=new THREE.Mesh(new THREE.CylinderGeometry(.022,.032,.64,20),metal);lampStem.position.y=.91;g.add(lampStem);
-  const shade=new THREE.Mesh(new THREE.CylinderGeometry(.15,.26,.23,40,1,true),material(0x8e785b,.82,0,{side:THREE.DoubleSide}));shade.position.y=1.27;g.add(shade);
+  const shade=new THREE.Mesh(new THREE.CylinderGeometry(.15,.26,.23,40,1,true),material(0x8e785b,.82,0,{side:THREE.DoubleSide,emissive:0xa87842,emissiveIntensity:0}));shade.material.userData.libraryLampShade=true;shade.position.y=1.27;g.add(shade);
   const glow=new THREE.Mesh(new THREE.SphereGeometry(.068,24,12),new THREE.MeshBasicMaterial({color:0xffd49f}));glow.position.y=1.23;g.add(glow);
-  const lamp=new THREE.PointLight(0xffce92,11,4,2);lamp.position.y=1.17;g.add(lamp);
+  const lamp=new THREE.PointLight(0xffce92,11,4,2);lamp.userData.libraryReadingLamp=true;lamp.position.y=1.17;g.add(lamp);
  }
- // Soft pool lighting and warm shelf washes at night.
- for(const a of [.9,3.8]){const l=new THREE.PointLight(0xffe6c6,43,12,2);l.position.set(5.2*Math.cos(a),y+3.2,4.7*Math.sin(a));scene.add(l)}
- const central=new THREE.PointLight(0xffeddb,36,13,2);central.position.set(0,y+6.4,0);scene.add(central);
- const terraceLight=new THREE.PointLight(0xffddaa,12,6,2);terraceLight.position.set(0,y+2,-9.6);scene.add(terraceLight);
+ // Architectural fill lights are for daylight only; the reading lamp lights the room at night.
+ for(const a of [.9,3.8]){const l=new THREE.PointLight(0xffe6c6,43,12,2);l.userData.libraryDaylight=true;l.position.set(5.2*Math.cos(a),y+3.2,4.7*Math.sin(a));scene.add(l)}
+ const central=new THREE.PointLight(0xffeddb,36,13,2);central.userData.libraryDaylight=true;central.position.set(0,y+6.4,0);scene.add(central);
+ const terraceLight=new THREE.PointLight(0xffddaa,12,6,2);terraceLight.userData.libraryDaylight=true;terraceLight.position.set(0,y+2,-9.6);scene.add(terraceLight);
 }
 function nearestSeat(){if(!camera||level!==2)return null;return librarySeats.reduce((best,s)=>!best||Math.hypot(s.x-camera.position.x,s.z-camera.position.z)<Math.hypot(best.x-camera.position.x,best.z-camera.position.z)?s:best,null)}
 function sitAt(s){if(!s||level!==2||liftTravel)return;clearMovement();seated=s;camera.position.set(s.x,LEVEL*2+1.13,s.z);yaw=s.rot+Math.PI;pitch=-.035;updateSeatUI()}
@@ -882,7 +904,7 @@ function exteriorShell(){
  // No detached exterior flares: the arch and gable define the garden entry.
 }
 // Atmosphere, real-time reflections and positional water audio.
-let dayHour=14,daylight=1,nightAmount=0,skyUniforms=null,sunLight=null,ambientLight=null;
+let dayHour=22,daylight=1,nightAmount=0,skyUniforms=null,sunLight=null,ambientLight=null;
 let interiorLights=[],exteriorLights=[],gardenTint=null;
 let pondAudio=null,pondCtx=null,pondGain=null,pondPan=null,soundEnabled=true,pondReflection=null;
 const skyGLSL=`
@@ -950,16 +972,37 @@ function addNightLighting(){
  }
 }
 let activeLightLevel='';
+const originalEnvironmentIntensity=new Map(),libraryLabels=new Set(),libraryShades=new Set();
+let lastLibraryLighting=-1;
+function updateLibraryLighting(){
+ const floor=liftTravel?liftTravel.to:level;
+ const lightFactor=floor===2?THREE.MathUtils.smoothstep(daylight,.015,.80):1;
+ if(Math.abs(lightFactor-lastLibraryLighting)<.001)return;
+ lastLibraryLighting=lightFactor;
+ // A tiny navigation/reflection fill is retained, but the only local light is the reading lamp.
+ // Update material scalars on floor or time-of-day changes, never on every animation frame.
+ scene.traverse(o=>{if(!o.isMesh)return;for(const m of Array.isArray(o.material)?o.material:[o.material]){
+  if(m?.isMeshStandardMaterial&&!originalEnvironmentIntensity.has(m))originalEnvironmentIntensity.set(m,m.envMapIntensity);
+  if(m?.userData.libraryBookLabel)libraryLabels.add(m);
+  if(m?.userData.libraryLampShade)libraryShades.add(m);
+ }});
+ for(const [m,base] of originalEnvironmentIntensity)m.envMapIntensity=base*(.035+.965*lightFactor);
+ for(const m of libraryLabels)m.color.setScalar(.12+.88*lightFactor);
+ for(const m of libraryShades)m.emissiveIntensity=.33*nightAmount;
+ if(ambientLight)ambientLight.intensity=(.32+1.38*daylight)*(.14+.86*lightFactor);
+ if(glass)glass.emissiveIntensity=.20*nightAmount*lightFactor;
+}
 function updateLightVisibility(){
- const activeFloor=liftTravel?liftTravel.to:level;const key=activeFloor+'|'+(nightAmount>.015);if(activeLightLevel===key)return;activeLightLevel=key;
+ const activeFloor=liftTravel?liftTravel.to:level;const key=activeFloor+'|'+(nightAmount>.015)+'|'+(daylight>.015);if(activeLightLevel===key)return;activeLightLevel=key;
  for(const [l] of interiorLights){
   if(l.parent===liftCabin){l.visible=true;continue}
   const pos=l.getWorldPosition(new THREE.Vector3()),floor=pos.y>=LEVEL*2-.5?2:pos.y>=LEVEL-.5?1:0;
-  l.visible=floor===activeFloor;
+  l.visible=floor===activeFloor&&(!l.userData.libraryDaylight||daylight>.015);
  }
  // Fixed exterior bank, never room/proximity triggered. At daytime its power is zero.
  // Select the four main facade washes and two garden entrance washes.
  for(let i=0;i<exteriorLights.length;i++)exteriorLights[i][0].visible=activeFloor===0&&nightAmount>.015&&i<6;
+ updateLibraryLighting();
 }
 function setTimeOfDay(hour){
  dayHour=((Number(hour)%24)+24)%24;const theta=(dayHour-6)/24*Math.PI*2,alt=Math.sin(theta);
@@ -969,9 +1012,15 @@ function setTimeOfDay(hour){
  if(skyUniforms){skyUniforms.uDay.value=daylight;skyUniforms.uTwilight.value=twilight;skyUniforms.uSunDir.value.copy(dir)}
  if(sunLight){sunLight.position.copy(dir).multiplyScalar(44).add(new THREE.Vector3(0,5,-12));sunLight.position.y=Math.max(4,sunLight.position.y);sunLight.intensity=2.3*THREE.MathUtils.smoothstep(alt,-.04,.5);sunLight.color.setRGB(1,.89+.10*daylight,.72+.24*daylight);sunLight.castShadow=alt>-.025}
  if(ambientLight){ambientLight.intensity=.32+1.38*daylight;ambientLight.color.setRGB(.42+.49*daylight,.55+.40*daylight,.85+.15*daylight);ambientLight.groundColor.setRGB(.17+.49*daylight,.19+.44*daylight,.25+.33*daylight)}
- for(const [light,base] of interiorLights)light.intensity=base*(.94+nightAmount*.25);
+ for(const [light,base] of interiorLights){
+  if(light.userData.libraryDaylight)light.intensity=base*.94*THREE.MathUtils.smoothstep(daylight,.015,.80);
+  else if(light.userData.libraryReadingLamp)light.intensity=base*(.94+nightAmount*.62);
+  else light.intensity=base*(.94+nightAmount*.25);
+ }
  for(const [light,base] of exteriorLights)light.intensity=base*nightAmount*.55;updateLightVisibility();
  if(glass){glass.color.setRGB(.70+.15*daylight,.78+.17*daylight,.79+.17*daylight);glass.emissive=new THREE.Color(0xffcf88);glass.emissiveIntensity=.20*nightAmount}
+ // Refresh the library's night-only indirect fill even when the floor has not changed.
+ lastLibraryLighting=-1;updateLibraryLighting();
  if(panel)panel.color.setRGB(.86+.10*daylight,.76+.12*daylight,.62+.15*daylight);
  if(amber)amber.color.setRGB(1,.65+.16*daylight,.31+.24*daylight);
  if(!gardenTint)gardenTint=new THREE.Color();gardenTint.setRGB(.055+.745*daylight,.075+.805*daylight,.12+.68*daylight);
@@ -1099,7 +1148,7 @@ function walkable(x,z){
 }
 function pick(x,y){if(dialog.open||!renderer)return;const rect=renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();ray.layers.mask=camera.layers.mask;ray.setFromCamera(new THREE.Vector2(x/rect.width*2-1,-y/rect.height*2+1),camera);const hit=ray.intersectObjects([...targets,...walls.map(w=>w.mesh).filter(Boolean)],false)[0];if(hit?.object.userData.book)readBook(hit.object.userData.book);else if(hit?.object.userData.seat)sitAt(hit.object.userData.seat);else if(hit?.object.userData.item)inspect(hit.object.userData.item);else if(hit?.object.userData.product)openProduct(hit.object.userData.product);else if(hit?.object.userData.film)openFilm(hit.object.userData.film);else if(hit?.object.userData.shop)openShop(hit.object.userData.shop)}
 function controls(){
- const canvas=renderer.domElement;let drag=null;
+ const canvas=renderer.domElement;
  $('time-slider').addEventListener('input',e=>setTimeOfDay(e.target.value));
  $('water-sound').onclick=()=>{soundEnabled=!soundEnabled;initPondAudio();unlockAmbience();$('water-sound').textContent=soundEnabled?'Sound on':'Sound off';$('water-sound').setAttribute('aria-pressed',String(soundEnabled))};
  $('dome-load').onclick=()=>$('dome-file').click();
@@ -1108,15 +1157,30 @@ function controls(){
  window.addEventListener('pointerdown',unlock,{passive:true});window.addEventListener('keydown',unlock,{passive:true});
  $('fov-slider').addEventListener('input',e=>{camera.fov=Number(e.target.value);camera.updateProjectionMatrix();$('fov-value').textContent=camera.fov+'°'});$('sit-control').onclick=()=>seated?standUp():sitAt(nearestSeat());
 
- canvas.addEventListener('pointerdown',e=>{if(e.button!==0&&e.pointerType==='mouse')return;canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:false}});
- canvas.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5)drag.moved=true;if(drag.moved){const sensitivity=4.014/Math.max(500,canvas.clientWidth);yaw-=(e.clientX-drag.lastX)*sensitivity;pitch=Math.max(-1.52,Math.min(1.52,pitch-(e.clientY-drag.lastY)*sensitivity))}drag.lastX=e.clientX;drag.lastY=e.clientY});
- canvas.addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.id)return;if(!drag.moved){const r=canvas.getBoundingClientRect();pick(e.clientX-r.left,e.clientY-r.top)}drag=null});canvas.addEventListener('pointercancel',()=>drag=null)
+ canvas.addEventListener('contextmenu',e=>e.preventDefault());
+ canvas.addEventListener('pointerdown',e=>{
+  if(e.button!==0&&e.pointerType==='mouse')return;if(sceneGesture){if(e.pointerType!=='mouse')cancelSceneGesture();return}
+  closeMobileMenus();if(dialog.open)return;
+  try{canvas.setPointerCapture(e.pointerId)}catch{}
+  const touch=e.pointerType==='touch'||e.pointerType==='pen',g={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:false,walking:false,touch};sceneGesture=g;
+  if(touch){holdTimer=setTimeout(()=>{holdTimer=null;if(sceneGesture!==g||g.moved||document.hidden||dialog.open||liftTravel||seated)return;g.walking=true;touchMoves.set(g.id,'w')},260)}
+ });
+ canvas.addEventListener('pointermove',e=>{
+  const g=sceneGesture;if(!g||g.id!==e.pointerId)return;
+  if(e.pointerType==='mouse'&&e.buttons===0){cancelSceneGesture();return}
+  if(Math.hypot(e.clientX-g.x,e.clientY-g.y)>(g.touch?9:5)){g.moved=true;if(holdTimer!==null){clearTimeout(holdTimer);holdTimer=null}}
+  if(g.moved){const sensitivity=4.014/Math.max(500,canvas.clientWidth);yaw-=(e.clientX-g.lastX)*sensitivity;pitch=Math.max(-1.52,Math.min(1.52,pitch-(e.clientY-g.lastY)*sensitivity))}
+  g.lastX=e.clientX;g.lastY=e.clientY;
+ });
+ canvas.addEventListener('pointerup',e=>{const g=sceneGesture;if(!g||g.id!==e.pointerId)return;const tap=!g.moved&&!g.walking;cancelSceneGesture();if(tap){const r=canvas.getBoundingClientRect();pick(e.clientX-r.left,e.clientY-r.top)}});
+ for(const ev of ['pointercancel','lostpointercapture'])canvas.addEventListener(ev,e=>{if(sceneGesture?.id===e.pointerId)cancelSceneGesture()});
+
 }
 const quality='standard';
 function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.15,Math.sqrt(2100000/(w*h))));renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
 let last=0;
 function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){last=now;return}const dt=Math.min(.05,(now-(last||now))/1000);last=now;
- if(!dialog.open&&!liftTravel&&!seated){const forward=Number(keys.has('w'))-Number(keys.has('s')),strafe=Number(keys.has('d'))-Number(keys.has('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
+ if(!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
  updateLift(now);const p=camera.position;setRoom(liftTravel?'lift':stairProgress!==null?'stairs':level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updateSeatUI();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updatePondAudio();updateLightVisibility();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;camera.layers.set(projectionOnly?2:0);if(!dialog.open){renderer.render(scene,camera);if(!projectionOnly)updateProjected()}
 }
