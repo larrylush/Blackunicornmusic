@@ -26,10 +26,11 @@ const places={atrium:[0,0,0],north:[0,-12,0],west:[-13,0,Math.PI/2],shop:[13,0,-
 let THREE,scene,camera,renderer,started=false,room='atrium',yaw=0,pitch=0,keys=new Set(),walls=[],targets=[],textureLoader,dialog=$('detail'),productsPromise,projected=[],outlooks=[],gardenPlants=[],gardenWater=null;
 const el=(tag,cls,text)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(text)a.textContent=text;return a};
 const touchMoves=new Map();let sceneGesture=null,holdTimer=null;
+const artworkOrbits=[];let artworkOrbit=null,orbitCandidate=null,orbitUIKey='';
 function releaseTouch(id){touchMoves.delete(id);document.querySelectorAll('[data-move]').forEach(b=>b.toggleAttribute('data-held',[...touchMoves.values()].includes(b.dataset.move)))}
 function cancelSceneGesture(){if(holdTimer!==null){clearTimeout(holdTimer);holdTimer=null}if(sceneGesture)releaseTouch(sceneGesture.id);sceneGesture=null}
 function clearTouchMovement(){cancelSceneGesture();touchMoves.clear();document.querySelectorAll('[data-move]').forEach(b=>b.removeAttribute('data-held'))}
-const clearMovement=()=>{keys.clear();clearTouchMovement()};
+const clearMovement=()=>{keys.clear();clearTouchMovement();stopArtworkOrbit()};
 const moving=k=>keys.has(k)||[...touchMoves.values()].includes(k);
 window.addEventListener('blur',clearMovement);window.addEventListener('pagehide',clearMovement);window.addEventListener('orientationchange',clearMovement);document.addEventListener('visibilitychange',clearMovement);
 window.addEventListener('pointerup',e=>{releaseTouch(e.pointerId);if(sceneGesture?.id===e.pointerId)cancelSceneGesture()});
@@ -71,11 +72,11 @@ function goRoom(n){closeMobileMenus();clearMovement();if(!camera||liftTravel)ret
 document.querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>{if(started)goRoom(b.dataset.room);else if(b.dataset.room==='shop')openShop();else if(b.dataset.room==='cinema')openFilm(films[0]);else fallback()});
 for(const b of document.querySelectorAll('[data-move]')){
  const k=b.dataset.move;
- b.addEventListener('pointerdown',e=>{if(!started||dialog.open||liftTravel||seated)return;e.preventDefault();closeMobileMenus();cancelSceneGesture();try{b.setPointerCapture(e.pointerId)}catch{}touchMoves.set(e.pointerId,k);b.setAttribute('data-held','')});
+ b.addEventListener('pointerdown',e=>{if(!started||dialog.open||liftTravel||seated)return;e.preventDefault();closeMobileMenus();stopArtworkOrbit();cancelSceneGesture();try{b.setPointerCapture(e.pointerId)}catch{}touchMoves.set(e.pointerId,k);b.setAttribute('data-held','')});
  for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,e=>releaseTouch(e.pointerId));
  b.addEventListener('contextmenu',e=>e.preventDefault());
 }
-function inputKey(e,down){if(dialog.open||!started)return;const k=e.key.toLowerCase();if(k==='escape'&&down&&seated){standUp();return}const map={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};if(k==='e'&&down&&!e.repeat){pick(renderer.domElement.clientWidth/2,renderer.domElement.clientHeight/2);return}const v=map[k]||k;if('wasd'.includes(v)&&v.length===1){e.preventDefault();down?keys.add(v):keys.delete(v)}}
+function inputKey(e,down){if(dialog.open||!started)return;const k=e.key.toLowerCase();if(k==='escape'&&down&&artworkOrbit){stopArtworkOrbit();e.preventDefault();return}if(k==='escape'&&down&&seated){standUp();return}const map={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};if(k==='e'&&down&&!e.repeat){pick(renderer.domElement.clientWidth/2,renderer.domElement.clientHeight/2);return}const v=map[k]||k;if('wasd'.includes(v)&&v.length===1){e.preventDefault();if(down)stopArtworkOrbit();down?keys.add(v):keys.delete(v)}}
 window.addEventListener('keydown',e=>inputKey(e,true));window.addEventListener('keyup',e=>inputKey(e,false));
 function material(color,roughness=.72,metalness=0,extra={}){return new THREE.MeshStandardMaterial({color,roughness,metalness,...extra})}
 let stone,wall,ceiling,wood,metal,glass,panel,plinth,softShadow,darkWall,darkFloor,amber,archStone;
@@ -144,6 +145,7 @@ function doorwayPlaque(lines,x,y,z,rot,width=2.65){
 }
 function artFrame(item,x,z,rot,floorOffset=0){
  const g=new THREE.Group();g.position.set(x,2.75+floorOffset,z);g.rotation.y=rot;scene.add(g);
+ artworkOrbits.push({x,z,y:2.75+floorOffset,rot,level:0,room:x<-10?'west':'north',kind:'wall',near:5.5,min:2.75,max:4.2,arc:.55,title:item.title});
  let groupWidth=3.45,groupHeight=3.05;
  const imageMat=new THREE.MeshBasicMaterial({color:0xffffff});const painting=makePlane(groupWidth,groupHeight,imageMat,0,0,.105,0,g);
  const shell=box(groupWidth+.18,groupHeight+.18,.13,0,0,.025,metal,{parent:g});const mount=box(groupWidth+.06,groupHeight+.06,.035,0,0,.085,plinth,{parent:g,shadow:false});painting.userData.item=item;targets.push(painting);
@@ -220,6 +222,7 @@ function driftwoodModel(item,photoSize,profile,depth,woodOffset,x,z,rotation,bas
 function buildWilfDriftwood(){
  // Gallery II, the west side gallery; in the round on a compact cylindrical plinth.
  const x=-20,z=0,baseY=.84,radius=.455;
+ artworkOrbits.push({x,z,y:1.24,level:0,room:'west',kind:'round',near:4.7,min:1.65,max:2.6,title:'Wilf Frost sculptures'});
  const baseMat=material(0xece7df,.66),recessMat=material(0x736d65,.86);
  floorShadow(x,z,1.55,1.55);
  function cylinder(rt,rb,h,y,mat){
@@ -286,6 +289,23 @@ function updateProjected(){
   const g=(dx3*dy2-dx2*dy3)/det,j=(dx1*dy3-dx3*dy1)/det;if([1+g,1+j,1+g+j].some(n=>n<.08||!Number.isFinite(n))){hide();continue}
   const ax=B[0]-A[0]+g*B[0],bx=D[0]-A[0]+j*D[0],ay=B[1]-A[1]+g*B[1],by=D[1]-A[1]+j*D[1];const matrix=[ax/100,ay/100,0,g/100,bx/100,by/100,0,j/100,0,0,1,0,A[0],A[1],0,1];if(matrix.some(n=>!Number.isFinite(n))){hide();continue}img.style.display='block';img.style.zIndex=String(1000-Math.round(distance*20));img.style.transform='matrix3d('+matrix.join(',')+')';
  }
+}
+// The full interior south wall of the gift shop, with no shelving in front.
+function buildQuietmanMural(){
+ const w=19.85,h=7.4,x=20.075,z=8.985;
+ const m=material(0xffffff,.94,0,{envMapIntensity:.22});
+ const plane=makePlane(w,h,m,x,h/2,z,Math.PI);plane.receiveShadow=true;plane.visible=false;
+ textureLoader.load('assets/images/gallery-materials/quietman-mural.jpg',t=>{
+  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());
+  const imageRatio=t.image.width/t.image.height,wallRatio=w/h;
+  // Preserve the artwork's proportions and crop evenly about QUIETMAN.
+  const rx=Math.min(1,wallRatio/imageRatio),ry=Math.min(1,imageRatio/wallRatio);
+  t.repeat.set(rx,ry);t.offset.set((1-rx)/2,(1-ry)/2);m.map=t;m.needsUpdate=true;plane.visible=true;
+ },undefined,()=>{plane.visible=false});
+ for(const lx of [14.5,20,25.5]){
+  const l=new THREE.SpotLight(0xfff6eb,36,13,.70,.85,2);l.position.set(lx,6.45,5.25);l.target.position.set(lx,3.55,z);scene.add(l,l.target);
+ }
+ artworkOrbits.push({x,z,y:3.7,rot:Math.PI,level:0,room:'shop',kind:'wall',near:9,min:4.5,max:7.3,arc:.50,title:'QUIETMAN mural'});
 }
 function productShelf(x,z,rot,title,items){
  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);const shelfMat=wood;const count=4,spacing=1.47;const width=count*spacing+.45;const base=box(width,.32,1.10,0,.16,0,shelfMat,{parent:g});const rotated=Math.abs(Math.sin(rot))>.5;walls.push({mesh:base,x0:x-(rotated?1.10:width)/2,x1:x+(rotated?1.10:width)/2,z0:z-(rotated?width:1.10)/2,z1:z+(rotated?width:1.10)/2});box(width,3.8,.12,0,2.1,-.46,archStone,{parent:g});
@@ -447,6 +467,7 @@ function buildUpperGallery(){
  for(let i=0;i<lindeArt.length;i++){
  const a=.99+i*(Math.PI*2-.79)/15,x=9.45*Math.cos(a),z=8.40*Math.sin(a),rot=Math.atan2(-x,-z),item=lindeArt[i];
  const g=new THREE.Group();g.position.set(x,LEVEL+2.42,z);g.rotation.y=rot;scene.add(g);
+ artworkOrbits.push({x,z,y:LEVEL+2.42,rot,level:1,room:'upper',kind:'wall',near:3.7,min:1.65,max:2.55,arc:.42,title:item.title});
  const imgMat=new THREE.MeshBasicMaterial({color:0xffffff});const painting=makePlane(1,1,imgMat,0,0,.115,0,g);painting.visible=false;painting.userData.item=item;targets.push(painting);
  textureLoader.load(item.src,t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());const ratio=t.image.width/t.image.height,h=Math.min(2.20,1.88/ratio),w=h*ratio;
   box(w+.28,h+.28,.13,0,0,.025,frameMat,{parent:g});box(w+.18,h+.18,.035,0,0,.09,mountMat,{parent:g,shadow:false});painting.scale.set(w,h,1);imgMat.map=t;imgMat.needsUpdate=true;painting.visible=true;
@@ -825,7 +846,7 @@ function updateLiftDoors(open){
  }
 }
 function liftCall(target,destination=null){
- if(liftTravel||!camera)return;standUp();if(stairProgress!==null){level=stairProgress>=.5?1:0;stairProgress=null;}
+ if(liftTravel||!camera)return;stopArtworkOrbit();standUp();if(stairProgress!==null){level=stairProgress>=.5?1:0;stairProgress=null;}
  if(target===level){camera.position.set(6.48,1.68+level*LEVEL,LIFT.z);yaw=Math.PI/2;pitch=0;updateLiftUI();return}
  clearMovement();camera.position.set(LIFT.x,1.68+level*LEVEL,LIFT.z);yaw=Math.PI/2;pitch=0;
  // Entering from the current level summons the empty cabin before the trip if necessary.
@@ -1358,12 +1379,13 @@ function build(){
  artFrame(art[4],-29.91,-4,Math.PI/2);artFrame(art[5],-29.91,4,Math.PI/2);artFrame(art[6],-20,-8.91,0);artFrame(art[7],-20,8.91,Math.PI);
 
 
+ buildQuietmanMural();
  getProducts().then(products=>{
  const artProducts=products.filter(p=>p.category==='Art'),others=products.filter(p=>p.category!=='Art');
  productShelf(28.9,-4.4,-Math.PI/2,'Original artwork',artProducts.slice(0,8));
  productShelf(28.9,4.0,-Math.PI/2,'More Wilf Frost',artProducts.slice(8,16));
- productShelf(20,-7.7,0,'Music & merchandise',others.slice(0,8));
- productShelf(20,7.7,Math.PI,'Editions & collections',others.slice(8,16));
+ productShelf(15.6,-7.7,0,'Music & merchandise',others.slice(0,8));
+ productShelf(23.0,-7.7,0,'Editions & collections',others.slice(8,16));
  renderer.shadowMap.needsUpdate=true
  });buildWorld();buildGarden();closeAtriumRoofCorners();buildUpperGallery();buildLibrary();carveLiftShaft();buildLift();const beforeDome=new Set(scene.children);buildDome();for(const obj of scene.children)if(!beforeDome.has(obj))obj.traverse(o=>o.layers.enable(2));buildSlidingDoors();exteriorShell();
  // Architectural sky: a single soft directional source and diffuse environmental fill.
@@ -1381,9 +1403,80 @@ function walkable(x,z){
  if((x/5.65)**2+((z+44)/7.65)**2<1)return false;
  return !walls.some(b=>b.radius!==undefined?Math.hypot(x-b.cx,z-b.cz)<b.radius+r:x>b.x0-r&&x<b.x1+r&&z>b.z0-r&&z<b.z1+r)
 }
+// Collision-checked, cancelable viewing paths, independent of manual navigation.
+function getArtworkOrbitCandidate(){
+ if(!started||!camera||dialog.open||liftTravel||seated||stairProgress!==null)return null;
+ const p=camera.position;let best=null,bestDist=Infinity;
+ for(const t of artworkOrbits){
+  if(t.room!==room||t.level!==level)continue;
+  const dx=p.x-t.x,dz=p.z-t.z,d=Math.hypot(dx,dz);
+  if(d>t.near||d<.01)continue;
+  if(t.kind==='wall'&&(Math.cos(Math.atan2(dx,dz)-t.rot)<.32||(Math.sin(yaw)*dx+Math.cos(yaw)*dz)/d<.15))continue;
+  if(d<bestDist){best=t;bestDist=d}
+ }
+ return best;
+}
+function orbitPoint(t,angle,r){return {x:t.x+Math.sin(angle)*r,z:t.z+Math.cos(angle)*r}}
+function orbitPathClear(x1,z1,x2,z2){
+ const n=Math.max(1,Math.ceil(Math.hypot(x2-x1,z2-z1)/.18));
+ for(let i=1;i<=n;i++){const u=i/n;if(!walkable(x1+(x2-x1)*u,z1+(z2-z1)*u))return false}
+ return true;
+}
+function planArtworkOrbit(t){
+ const p=camera.position,dx=p.x-t.x,dz=p.z-t.z,initial=Math.atan2(dx,dz),d=Math.hypot(dx,dz);
+ const radii=[Math.max(t.min,Math.min(t.max,d)),(t.min+t.max)/2,t.min,t.max];
+ for(const radius of radii)for(const arc of t.kind==='round'?[Math.PI]:[t.arc,t.arc*.65,t.arc*.38]){
+  const wall=t.kind==='wall',a=wall?t.rot+Math.max(-arc,Math.min(arc,angDiff(initial,t.rot))):initial;
+  const first=orbitPoint(t,a,radius);if(!orbitPathClear(p.x,p.z,first.x,first.z))continue;
+  let valid=true;const start=wall?t.rot-arc:a,span=wall?2*arc:Math.PI*2;
+  let prev=orbitPoint(t,start,radius);if(!walkable(prev.x,prev.z))continue;
+  for(let i=1;i<=48;i++){const q=orbitPoint(t,start+span*i/48,radius);if(!orbitPathClear(prev.x,prev.z,q.x,q.z)){valid=false;break}prev=q}
+  if(valid)return {target:t,angle:a,radius,arc,phase:'approach',dir:1};
+ }
+ return null;
+}
+function stopArtworkOrbit(){artworkOrbit=null}
+function startArtworkOrbit(){
+ if(artworkOrbit){stopArtworkOrbit();updateArtworkOrbitUI();return}
+ const t=getArtworkOrbitCandidate();if(!t)return;
+ const plan=planArtworkOrbit(t);if(!plan){$('art-orbit').title='Move to a clearer position to orbit this artwork';return}
+ clearMovement();artworkOrbit=plan;updateArtworkOrbitUI();
+}
+function advanceArtworkOrbit(dt){
+ const o=artworkOrbit;if(!o)return;
+ if(dialog.open||liftTravel||seated||stairProgress!==null||level!==o.target.level){stopArtworkOrbit();return}
+ const p=camera.position,t=o.target;
+ if(o.phase==='approach'){
+  const q=orbitPoint(t,o.angle,o.radius),d=Math.hypot(q.x-p.x,q.z-p.z),u=d<.025?1:Math.min(1,dt*1.6/d),x=p.x+(q.x-p.x)*u,z=p.z+(q.z-p.z)*u;
+  if(!orbitPathClear(p.x,p.z,x,z)||!tryWalk(x,z)){stopArtworkOrbit();return}
+  if(u===1)o.phase='orbit';
+ }else{
+  let next=o.angle+dt*.27*o.dir;
+  if(t.kind==='wall'){
+   const lo=t.rot-o.arc,hi=t.rot+o.arc;
+   if(next>hi){next=hi;o.dir=-1}else if(next<lo){next=lo;o.dir=1}
+  }
+  const q=orbitPoint(t,next,o.radius);
+  if(!orbitPathClear(p.x,p.z,q.x,q.z)||!tryWalk(q.x,q.z)){stopArtworkOrbit();return}
+  o.angle=next;
+ }
+ const dx=p.x-t.x,dz=p.z-t.z,aimYaw=Math.atan2(dx,dz),aimPitch=Math.atan2(t.y-p.y,Math.hypot(dx,dz)),blend=1-Math.exp(-dt*5);
+ yaw+=angDiff(aimYaw,yaw)*blend;pitch+=(aimPitch-pitch)*blend;
+}
+function updateArtworkOrbitUI(){
+ const b=$('art-orbit');if(!b)return;
+ orbitCandidate=artworkOrbit?.target||getArtworkOrbitCandidate();
+ b.hidden=!orbitCandidate;
+ const active=!!artworkOrbit,label=active?'Stop orbit':orbitCandidate?.kind==='wall'?'View angles':'Orbit';
+ const key=active+'|'+(orbitCandidate?.title||'')+'|'+label;
+ if(key===orbitUIKey)return;orbitUIKey=key;
+ b.setAttribute('aria-pressed',String(active));b.setAttribute('aria-label',active?'Stop artwork orbit':label+' · '+(orbitCandidate?.title||'artwork'));b.title=b.getAttribute('aria-label');
+ $('orbit-symbol').textContent=active?'■':'⟳';$('orbit-label').textContent=label;
+}
 function pick(x,y){if(dialog.open||!renderer)return;const rect=renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();ray.layers.mask=camera.layers.mask;ray.setFromCamera(new THREE.Vector2(x/rect.width*2-1,-y/rect.height*2+1),camera);const hit=ray.intersectObjects([...targets,...walls.map(w=>w.mesh).filter(Boolean)],false)[0];if(hit?.object.userData.book)readBook(hit.object.userData.book);else if(hit?.object.userData.seat)sitAt(hit.object.userData.seat);else if(hit?.object.userData.item)inspect(hit.object.userData.item);else if(hit?.object.userData.product)openProduct(hit.object.userData.product);else if(hit?.object.userData.film)openFilm(hit.object.userData.film);else if(hit?.object.userData.shop)openShop(hit.object.userData.shop)}
 function controls(){
  const canvas=renderer.domElement;
+ $('art-orbit').onclick=startArtworkOrbit;
  $('time-slider').addEventListener('input',e=>setTimeOfDay(e.target.value));
  $('water-sound').onclick=()=>{soundEnabled=!soundEnabled;initPondAudio();unlockAmbience();$('water-sound').textContent=soundEnabled?'Sound on':'Sound off';$('water-sound').setAttribute('aria-pressed',String(soundEnabled))};
  $('dome-load').onclick=()=>$('dome-file').click();
@@ -1402,7 +1495,7 @@ function controls(){
  canvas.addEventListener('touchend',e=>{if(!e.touches.length)clearTouchMovement()},{passive:true});
  canvas.addEventListener('pointerdown',e=>{
   if(e.button!==0&&e.pointerType==='mouse')return;if(sceneGesture){if(e.pointerType!=='mouse')cancelSceneGesture();return}
-  closeMobileMenus();if(dialog.open)return;
+  closeMobileMenus();if(dialog.open)return;stopArtworkOrbit();
   try{canvas.setPointerCapture(e.pointerId)}catch{}
   const touch=e.pointerType==='touch'||e.pointerType==='pen';if(touch&&e.cancelable)e.preventDefault();const g={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:false,walking:false,touch};sceneGesture=g;
   if(touch){holdTimer=setTimeout(()=>{holdTimer=null;if(sceneGesture!==g||g.moved||document.hidden||dialog.open||liftTravel||seated)return;g.walking=true;touchMoves.set(g.id,'w')},260)}
@@ -1422,9 +1515,10 @@ const quality='standard';
 function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.15,Math.sqrt(2100000/(w*h))));renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
 let last=0;
 function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){last=now;return}const dt=Math.min(.05,(now-(last||now))/1000);last=now;
- if(!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
+ if(artworkOrbit)advanceArtworkOrbit(dt);
+ else if(!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
- updateLift(now);const p=camera.position;setRoom(liftTravel?'lift':stairProgress!==null?'stairs':level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updateSeatUI();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updatePondAudio();updateLightVisibility();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;camera.layers.set(projectionOnly?2:0);if(!dialog.open){renderer.render(scene,camera);if(!projectionOnly)updateProjected()}
+ updateLift(now);const p=camera.position;setRoom(liftTravel?'lift':stairProgress!==null?'stairs':level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updateSeatUI();updateArtworkOrbitUI();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updatePondAudio();updateLightVisibility();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;camera.layers.set(projectionOnly?2:0);if(!dialog.open){renderer.render(scene,camera);if(!projectionOnly)updateProjected()}
 }
 async function start(){
  try{
