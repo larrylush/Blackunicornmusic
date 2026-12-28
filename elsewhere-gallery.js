@@ -202,7 +202,7 @@ function gardenPath(points,width,mat,closed=false){
 function buildGarden(){
  const gravel=material(0xffffff,.94,0,{map:gardenGroundTexture('gravel'),side:THREE.DoubleSide});
  const loop=Array.from({length:16},(_,i)=>{const a=i/16*Math.PI*2;return [8.8*Math.sin(a),-44+10.3*Math.cos(a)]});
- gardenPath(loop,2.7,gravel,true);gardenPath([[0,-27.1],[0,-30.8],[0,-33.95]],2.8,gravel);
+ gardenPath(loop,2.7,gravel,true);gardenPath([[0,-27.08],[0,-30.8],[0,-33.95]],3.35,gravel);
  gardenPath([[-8.75,-44],[-11.8,-44.5],[-14,-48],[-15,-52.7]],2.1,gravel);
  gardenPath([[8.75,-44],[12,-44.4],[14.5,-39],[15,-34]],2.1,gravel);
  gardenPath([[0,-54.1],[0,-55.65]],2.2,gravel);
@@ -693,7 +693,6 @@ function buildWorld(){
  const pathMat=material(0xffffff,.86,0,{map:gardenGroundTexture('gravel'),side:THREE.DoubleSide});
  // A continuous, walkable courtyard circuit surrounds the actual museum footprint.
  gardenPath([[-35,-2],[-38,-15],[-21,-30],[0,-32],[22,-30],[39,-15],[39,9],[24,22],[16,34],[0,38],[-17,34],[-29,19],[-37,9]],3.5,pathMat,true);
- gardenPath([[0,-30],[0,-27]],3.35,pathMat);
  setupSky();
  // The distant forest is the photograph. Leave the lawn open and let
  // the slightly darker woodland verge merge smoothly with that horizon.
@@ -703,11 +702,12 @@ function buildWorld(){
 function buildSlidingDoors(){
  function pair(x,y,z,rot,width,height,terrace=false){
   const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rot;scene.add(g);
-  const glazing=new THREE.MeshPhysicalMaterial({color:terrace?0x98c8cb:0x18272b,transparent:true,opacity:terrace?.30:.73,roughness:.14,metalness:.18,depthWrite:false,side:THREE.DoubleSide});
+  const glazing=terrace?new THREE.MeshPhysicalMaterial({color:0x98c8cb,transparent:true,opacity:.30,roughness:.14,metalness:.18,depthWrite:false,side:THREE.DoubleSide}):material(0x171b1c,.78,.20,{envMapIntensity:.12});
   const leaves=[];for(const sign of [-1,1]){const leaf=new THREE.Group();leaf.position.x=sign*width/4;g.add(leaf);box(width/2-.055,height,.072,0,height/2,0,glazing,{parent:leaf,shadow:false});for(const xx of [-width/4+.035,width/4-.035])box(.063,height,.10,xx,height/2,0,metal,{parent:leaf});box(width/2,.055,.10,0,height-.032,0,metal,{parent:leaf});box(width/2,.055,.10,0,.03,0,metal,{parent:leaf});box(.045,.53,.065,-sign*(width/4-.18),height*.48,.073,metal,{parent:leaf});leaves.push(leaf)}
   box(width+.23,.13,.23,0,height+.06,0,metal,{parent:g});box(width+.10,.025,.18,0,.018,0,metal,{parent:g});
   for(const sign of [-1,1])box(.13,height+.14,.22,sign*(width/2+.065),height/2,0,metal,{parent:g});
   if(!terrace){box(5.6,.68,.35,0,3.90,0,darkWall,{parent:g});for(const sign of [-1,1])box(width/2+.15,height+.12,.26,sign*(width*.75+.15),height/2,0,darkWall,{parent:g});}else{box(width+.3,.31,.40,0,height+.18,0,archStone,{parent:g});for(const sign of [-1,1])box(.40,height+.34,.55,sign*(width/2+.17),height/2,0,archStone,{parent:g});}
+  if(!terrace){for(const leaf of leaves)batchFurniture(leaf);batchFurniture(g);g.traverse(o=>o.layers.enable(2))}
   slidingDoors.push({g,leaves,width,terrace,open:0,want:false})
  }
  pair(0,0,10.98,0,4.90,3.55,false);pair(0,LEVEL*2,-8.34,0,5.55,3.40,true)
@@ -766,7 +766,7 @@ function exteriorShell(){
    if(section.length>1)tube(section,radius,outer)
   };
   wingBand(perimeter,.32);
-  const canopy=perimeter.map((p,i)=>new THREE.Vector3(x+(p.x-x)*1.045,7.92+.40*Math.sin(i/128*Math.PI*2),z+(p.z-z)*1.04));wingBand(canopy,.15)
+  // The upper floating decorative band was removed; the continuous main eave remains.
  }
  // Curved white-concrete outer skins are real geometry, preserving the existing
  // flat internal exhibition surfaces. Their floor-level collision follows the skin.
@@ -785,8 +785,7 @@ function exteriorShell(){
   facade([side*10.15,-27.15],[side*10.15,-9.15],side,0);
   facade([side*2.85,-27.15],[side*10.15,-27.15],0,-1)
  }
- // Structural flares at the garden entry; the opening stays completely walkable.
- for(const x of [-1,1]){const p=Array.from({length:35},(_,i)=>{const t=i/34;return new THREE.Vector3(x*(3.25+3.8*t),5.4+1.7*Math.sin(t*Math.PI),-27.4-3.1*t)});tube(p,.34,outer)}
+ // No detached exterior flares: the arch and gable define the garden entry.
 }
 // Atmosphere, real-time reflections and positional water audio.
 let dayHour=14,daylight=1,nightAmount=0,skyUniforms=null,sunLight=null,ambientLight=null;
@@ -1027,7 +1026,7 @@ let last=0;
 function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){last=now;return}const dt=Math.min(.05,(now-(last||now))/1000);last=now;
  if(!dialog.open&&!liftTravel&&!seated){const forward=Number(keys.has('w'))-Number(keys.has('s')),strafe=Number(keys.has('d'))-Number(keys.has('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
- updateLift(now);const p=camera.position;setRoom(liftTravel?'lift':stairProgress!==null?'stairs':level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updateSeatUI();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updatePondAudio();updateLightVisibility();const projectionOnly=level===0&&domeInside&&p.z>14.7;camera.layers.set(projectionOnly?2:0);if(!dialog.open){renderer.render(scene,camera);if(!projectionOnly)updateProjected()}
+ updateLift(now);const p=camera.position;setRoom(liftTravel?'lift':stairProgress!==null?'stairs':level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updateSeatUI();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updatePondAudio();updateLightVisibility();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;camera.layers.set(projectionOnly?2:0);if(!dialog.open){renderer.render(scene,camera);if(!projectionOnly)updateProjected()}
 }
 async function start(){
  try{
