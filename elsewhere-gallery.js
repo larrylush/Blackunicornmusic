@@ -200,9 +200,6 @@ function gardenPath(points,width,mat,closed=false){
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vs,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,mat);mesh.receiveShadow=true;scene.add(mesh)
 }
 function buildGarden(){
- const grassTex=gardenGroundTexture('grass');grassTex.repeat.set(16,12);
- const lawn=material(0xffffff,.98,0,{map:grassTex});floor(42,30.5,0,-42.25,lawn);
- const farLawn=new THREE.Mesh(new THREE.PlaneGeometry(90,60),lawn);farLawn.rotation.x=-Math.PI/2;farLawn.position.set(0,-.055,-46);scene.add(farLawn);
  const gravel=material(0xffffff,.94,0,{map:gardenGroundTexture('gravel'),side:THREE.DoubleSide});
  const loop=Array.from({length:16},(_,i)=>{const a=i/16*Math.PI*2;return [8.8*Math.sin(a),-44+10.3*Math.cos(a)]});
  gardenPath(loop,2.7,gravel,true);gardenPath([[0,-27.1],[0,-30.8],[0,-33.95]],2.8,gravel);
@@ -215,17 +212,28 @@ function buildGarden(){
  // The continuous world panorama is built by buildWorld().
  // Quiet forest clearing: no billboard vegetation or ornamental planters.
  bench(-12.4,-39,true);bench(12.1,-49,true);bench(-4.2,-55.2);bench(4.2,-32.1);
- // Low clipped hedging and planting beds define the formal lawn without blocking the paths.
- const shrubMat=material(0xc3d3b1,.96,0,{map:gardenGroundTexture('grass'),envMapIntensity:.12});
- const shrubGeo=new THREE.SphereGeometry(1,9,6),positions=[];
- for(const sign of [-1,1]){
-  // Interrupted rows preserve walking routes to benches and around the water.
-  for(const [z0,z1] of [[-53.7,-48.3],[-40.6,-34.6]])for(let z=z0;z<=z1;z+=.85)positions.push([sign*17.3,.48,z,.68,.63,.66]);
-  for(let i=0;i<7;i++)positions.push([sign*(9.5+i*.86),.40,-57.1,.64,.53,.66]);
+ // Quiet little groups of real, curved ornamental grasses. One mesh for all
+ // blades, no spheres, billboard trees, alpha sorting, or animated foliage.
+ const blades=[],indices=[],colors=[];let seed=918273;
+ const rand=()=>{seed=seed*16807%2147483647;return seed/2147483647};
+ function tuft(x,z,size){
+  const count=21;
+  for(let j=0;j<count;j++){
+   const a=rand()*Math.PI*2,dx=Math.cos(a),dz=Math.sin(a),l=size*(.55+rand()*.65),bend=l*(.34+rand()*.60),width=size*(.042+rand()*.036),off=rand()*size*.15;
+   const shade=new THREE.Color().setRGB(.12+rand()*.075,.19+rand()*.085,.075+rand()*.07);
+   const base=blades.length/3;
+   for(let k=0;k<=4;k++){
+    const t=k/4,h=l*(t-.20*t*t),r=off+bend*t*t,w=width*(1-t)*.5+.001;
+    for(const side of [-1,1]){blades.push(x+dx*r+dz*w*side,.012+h,z+dz*r-dx*w*side);colors.push(shade.r*(.62+.52*t),shade.g*(.68+.46*t),shade.b*(.66+.48*t))}
+    if(k<4){const i=base+2*k;indices.push(i,i+2,i+1,i+1,i+2,i+3)}
+   }
+  }
  }
- const bushes=new THREE.InstancedMesh(shrubGeo,shrubMat,positions.length),dummy=new THREE.Object3D();
- positions.forEach(([x,y,z,sx,sy,sz],i)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.y=i*.91;dummy.updateMatrix();bushes.setMatrixAt(i,dummy.matrix);bushes.setColorAt(i,new THREE.Color(i%3===0?0xc1d1b3:0xffffff))});
- bushes.instanceMatrix.needsUpdate=true;bushes.receiveShadow=true;bushes.castShadow=false;scene.add(bushes);
+ for(const side of [-1,1])for(const [x,z,count] of [[15.8,-39,4],[17.8,-47,5],[11.3,-56.4,4]]){
+  for(let i=0;i<count;i++)tuft(side*(x+(rand()-.5)*.8),z+(i-(count-1)/2)*.75,.48+rand()*.28);
+ }
+ const planting=new THREE.BufferGeometry();planting.setAttribute('position',new THREE.Float32BufferAttribute(blades,3));planting.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));planting.setIndex(indices);planting.computeVertexNormals();
+ const grasses=new THREE.Mesh(planting,material(0xffffff,.96,0,{vertexColors:true,side:THREE.DoubleSide,envMapIntensity:.12}));grasses.name='small-ornamental-grass-beds';grasses.receiveShadow=true;scene.add(grasses);
  sign(['ELSEWHERE'],0,6.25,-27.39,Math.PI,4.7,1);
 }
 function updateGarden(now){if(gardenWater)gardenWater.value=now*.001}
@@ -343,6 +351,69 @@ function libraryWalkable(x,z){
  for(const b of libraryBlocks){const dx=x-b.x,dz=z-b.z,u=dx*Math.cos(b.rot)-dz*Math.sin(b.rot),v=dx*Math.sin(b.rot)+dz*Math.cos(b.rot);if(Math.abs(u)<b.w/2+.24&&Math.abs(v)<b.d/2+.24)return false}
  return true
 }
+// The bevel is actual curved geometry, not a flat normal-map trick. Grid points
+// are concentrated in the rounded corners, so large flat surfaces cost very little.
+function furnitureBox(w,h,d,r,detail,mat,x,y,z,parent){
+ const soft=!!mat.userData.weave,n=2*detail+(soft?2:1),geo=new THREE.BoxGeometry(1,1,1,n,n,n),p=geo.attributes.position,no=geo.attributes.normal,uv=geo.attributes.uv;
+ const hw=w/2,hh=h/2,hd=d/2; r=Math.min(r,hw*.96,hh*.96,hd*.96);
+ const remap=(v,half)=>{const i=Math.round((v+.5)*n);return i<=detail?-half+r*i/detail:soft&&i===detail+1?0:half-r*(n-i)/detail};
+ const scale=mat.userData.weave?12:mat.userData.wood?.55:1,faceCount=(n+1)*(n+1);
+ for(let i=0;i<p.count;i++){
+  const a=remap(p.getX(i),hw),b=remap(p.getY(i),hh),c=remap(p.getZ(i),hd);
+  const u=THREE.MathUtils.clamp(a,-hw+r,hw-r),v=THREE.MathUtils.clamp(b,-hh+r,hh-r),q=THREE.MathUtils.clamp(c,-hd+r,hd-r);
+  let dx=a-u,dy=b-v,dz=c-q;const len=Math.hypot(dx,dy,dz)||1;dx/=len;dy/=len;dz/=len;
+  let px=u+r*dx,py=v+r*dy,pz=q+r*dz;
+  if(soft){const fx=Math.max(0,1-(px/hw)**2),fy=Math.max(0,1-(py/hh)**2),fz=Math.max(0,1-(pz/hd)**2);px+=dx*Math.min(.024,hw*.14)*fy*fz;py+=dy*Math.min(.035,hh*.20)*fx*fz;pz+=dz*Math.min(.027,hd*.16)*fx*fy}
+  p.setXYZ(i,px,py,pz);no.setXYZ(i,dx,dy,dz);
+  const face=Math.floor(i/faceCount);uv.setXY(i,uv.getX(i)*(face<2?d:w)*scale,uv.getY(i)*(face<2?h:face<4?d:h)*scale);
+ }
+ p.needsUpdate=no.needsUpdate=uv.needsUpdate=true;geo.computeBoundingSphere();
+ const mesh=new THREE.Mesh(geo,mat);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh
+}
+function wovenUpholstery(){
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
+ const ctx=canvas.getContext('2d'),im=ctx.createImageData(128,128);let seed=84;
+ for(let yy=0;yy<128;yy++)for(let xx=0;xx<128;xx++){
+  seed=seed*16807%2147483647;const warp=Math.cos(xx*Math.PI/4),weft=Math.cos(yy*Math.PI/4);
+  const crossing=((xx>>3)+(yy>>3))%2===0,thread=crossing?warp+.28*weft:weft+.28*warp;
+  const v=226+4.4*thread+4*(seed/2147483647-.5),k=(yy*128+xx)*4;
+  im.data[k]=v;im.data[k+1]=v;im.data[k+2]=v;im.data[k+3]=255;
+ }
+ ctx.putImageData(im,0,0);const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+ const fabric=material(0xbeb3a4,.94,0,{map,bumpMap:map,bumpScale:.00028,envMapIntensity:.22});fabric.userData.weave=true;return fabric
+}
+// Batch the high-detail furniture by material and interaction target. This
+// keeps the shader and draw-call cost of the new furniture close to the old one.
+function batchFurniture(parent){
+ const groups=new Map();
+ for(const mesh of parent.children){
+  if(!mesh.isMesh||mesh.material.transparent||mesh.material.isMeshBasicMaterial)continue;
+  const tag=mesh.userData.seat?'seat':mesh.userData.book?.id||'static';
+  const key=mesh.material.uuid+'|'+tag+'|'+Number(mesh.castShadow);
+  if(!groups.has(key))groups.set(key,[]);groups.get(key).push(mesh)
+ }
+ for(const list of groups.values()){
+  if(list.length<2)continue;
+  const pos=[],norm=[],uv=[],idx=[],v=new THREE.Vector3(),n=new THREE.Vector3(),normalMatrix=new THREE.Matrix3();
+  for(const mesh of list){
+   mesh.updateMatrix();normalMatrix.getNormalMatrix(mesh.matrix);
+   const attrs=mesh.geometry.attributes,base=pos.length/3;
+   for(let i=0;i<attrs.position.count;i++){
+    v.fromBufferAttribute(attrs.position,i).applyMatrix4(mesh.matrix);pos.push(v.x,v.y,v.z);
+    n.fromBufferAttribute(attrs.normal,i).applyMatrix3(normalMatrix).normalize();norm.push(n.x,n.y,n.z);
+    uv.push(attrs.uv.getX(i),attrs.uv.getY(i))
+   }
+   for(let i=0;i<mesh.geometry.index.count;i++)idx.push(base+mesh.geometry.index.getX(i))
+  }
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(norm,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeBoundingSphere();
+  const first=list[0],merged=new THREE.Mesh(geo,first.material);merged.userData=first.userData;merged.castShadow=first.castShadow;merged.receiveShadow=true;parent.add(merged);
+  if(first.userData.seat||first.userData.book)targets.push(merged);
+  for(const mesh of list){const i=targets.indexOf(mesh);if(i>=0)targets.splice(i,1);parent.remove(mesh);mesh.geometry.dispose()}
+ }
+}
+function furnitureContact(g,w,d){
+ const sm=new THREE.Mesh(new THREE.PlaneGeometry(w,d),softShadow);sm.rotation.x=-Math.PI/2;sm.position.y=.008;g.add(sm)
+}
 function buildLibrary(){
  const y=LEVEL*2,mat=concreteClone(archStone);mat.side=THREE.DoubleSide;
  const marble=concreteClone(stone);marble.side=THREE.DoubleSide;
@@ -361,30 +432,72 @@ function buildLibrary(){
  ellipticalWall(9.8*1.26,8.75*1.26,y+.05,y+1.14,TERRACE_A-TERRACE_GAP,TERRACE_A+TERRACE_GAP,glass,{segments:40});
  tube(ringArc(9.8*1.26,8.75*1.26,y+1.16,0,TERRACE_A-TERRACE_GAP,TERRACE_A+TERRACE_GAP),.06,metal);
  for(const a of [TERRACE_A-TERRACE_GAP,TERRACE_A+TERRACE_GAP]){const points=[1,1.26].map(r=>new THREE.Vector3(9.8*r*Math.cos(a),y+1.16,8.75*r*Math.sin(a)));tube(points,.06,metal);const v=[points[0].x,y+.05,points[0].z,points[1].x,y+.05,points[1].z,points[0].x,y+1.12,points[0].z,points[1].x,y+1.12,points[1].z];surface(v,[0,1,2,2,1,3],glass,null,false);const post=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,1.15,10),metal);post.position.set(points[1].x,y+.58,points[1].z);scene.add(post)}
- // One low, understated walnut bookcase away from the terrace view.
- const shelfMat=wood.clone();shelfMat.roughness=.85;shelfMat.envMapIntensity=.22;shelfMat.userData.wood=true;
- const g=new THREE.Group(),x=-.8,z=7.65,rot=Math.PI,w=5.15,d=.62;g.position.set(x,y,z);g.rotation.y=rot;scene.add(g);libraryBlock(x,z,rot,w,d);
- box(w,2.1,.12,0,1.05,-.27,shelfMat,{parent:g});box(w,.10,.65,0,.13,0,shelfMat,{parent:g});box(w,.10,.65,0,1.04,0,shelfMat,{parent:g});box(w,.11,.69,0,2.1,0,shelfMat,{parent:g});
- for(const xx of [-w/2,w/2])box(.13,2.12,.65,xx,1.06,0,shelfMat,{parent:g});
- const colors=[0x30443d,0x775641,0x534959,0x3c563f,0x8a6d4e,0x344653];
+ // A single, purpose-built walnut library cabinet. Solid beveled timber,
+ // recessed black plinth, divided bays, and individually bound volumes.
+ const shelfMat=wood.clone();shelfMat.color.set(0xd2c7b9);shelfMat.roughness=.87;shelfMat.roughnessMap=null;shelfMat.normalScale.set(.09,.09);shelfMat.envMapIntensity=.20;shelfMat.userData.wood=true;
+ const rearMat=shelfMat.clone();rearMat.color.set(0xb1a69a);const bookTrim=material(0x332c27,.69),pageMat=material(0xc9bd9e,.96);
+ const g=new THREE.Group(),x=-.8,z=7.65,rot=Math.PI,w=5.15,d=.67;g.name='bespoke-walnut-bookcase';g.position.set(x,y,z);g.rotation.y=rot;scene.add(g);libraryBlock(x,z,rot,w,d);
+ furnitureContact(g,w+.38,d+.3);
+ const cabinet=(ww,hh,dd,r,xx,yy,zz,mat=shelfMat)=>furnitureBox(ww,hh,dd,r,2,mat,xx,yy,zz,g);
+ cabinet(w-.26,.12,d-.13,.014,0,.065,-.025,bookTrim);
+ cabinet(w,.12,d,.022,0,.18,0);cabinet(w,.12,d,.022,0,1.10,0);cabinet(w+.055,.125,d+.035,.027,0,2.13,0);
+ cabinet(w-.18,1.88,.065,.016,0,1.17,-d/2+.033,rearMat);
+ for(const xx of [-w/2+.073,w/2-.073])cabinet(.145,2.11,d,.018,xx,1.12,0);
+ for(const xx of [-w/6,w/6])cabinet(.08,1.89,d-.09,.012,xx,1.15,-.026);
+ // The six readable titles are arranged with the front covers facing the viewer.
+ const colors=[0x30443d,0x775641,0x534959,0x3c563f,0x8a6d4e,0x344653],bindings=colors.map(c=>material(c,.86)),accent=material(0xb6a481,.7,.15);
  for(let i=0;i<libraryBooks.length;i++){
-  const book=libraryBooks[i],xx=(i-2.5)*.76,bookH=.68+(i%3)*.035;
-  const volume=box(.54,bookH,.18,xx,1.10+bookH/2,.12,material(colors[i],.78),{parent:g,shadow:false});volume.userData.book=book;targets.push(volume);
+  const book=libraryBooks[i],xx=(i-2.5)*.80,bookH=.68+(i%3)*.035,bw=.49,base=1.164,thick=.105;
+  const cover=bindings[i],pg=furnitureBox(bw-.03,bookH-.045,thick-.025,.009,1,pageMat,xx,base+bookH/2,.095,g);
+  const volume=furnitureBox(bw,bookH,.022,.009,2,cover,xx,base+bookH/2,.153,g);
+  const back=furnitureBox(bw,bookH,.018,.007,1,cover,xx,base+bookH/2,.039,g);
+  const spine=furnitureBox(.045,bookH,thick+.035,.016,2,cover,xx-bw/2+.012,base+bookH/2,.095,g);
+  for(const item of [pg,volume,back,spine]){item.userData.book=book;targets.push(item)}
   const titleMat=new THREE.MeshBasicMaterial({map:textTexture([book.title,book.author],1024,512,{dark:true}),transparent:true,depthWrite:false});
-  const label=makePlane(.48,.33,titleMat,xx,1.10+bookH*.60,.215,0,g);label.userData.book=book;targets.push(label);
-  box(.52,.018,.19,xx,1.13,.12,plinth,{parent:g,shadow:false});
+  const label=makePlane(bw-.055,.35,titleMat,xx,base+bookH*.60,.166,0,g);label.userData.book=book;targets.push(label);
+  for(const oy of [.07,bookH-.075])box(bw*.68,.008,.003,xx,base+oy,.167,accent,{parent:g,shadow:false});
  }
- 
- // Low contemporary upholstered sofas at the centre, facing an unobstructed view.
- const fabric=material(0xb9ac98,.91),trim=material(0x574735,.72),legs=material(0x9b8060,.38,.25);
+ // Three small groups of unlabelled decorative volumes beneath the readable books.
+ // Vary the thickness, height and muted jewel tones; use small book-shaped solids.
+ for(let bay=0;bay<3;bay++){
+  let cx=(bay-1)*w/3-.54;
+  for(let j=0;j<6;j++){
+   const bw=.105+.062*((j*7+bay*3)%5)/4,bh=.51+.26*((j*3+bay)%7)/6,dep=.36+.045*(j%3),color=bindings[(j+bay*2)%colors.length];
+   cx+=bw/2;const spine=furnitureBox(bw,bh,dep,.012,1,color,cx,.242+bh*.5,.035,g);
+   // Fine horizontal spine bands: no invented titles.
+   for(const pos of [.09,bh-.095])box(bw*.82,.012,.004,cx,.242+pos,.035+dep*.5+.002,bookTrim,{parent:g,shadow:false});
+   cx+=bw/2+.017;
+  }
+ }
+ batchFurniture(g);
+ // One designed three-seat upholstered sofa, with rounded tailored cushions,
+ // layered back and arm upholstery, woven material, discreet recessed base.
+ const fabric=wovenUpholstery(),baseFabric=fabric.clone();baseFabric.color.set(0xa69b8c);baseFabric.userData.weave=true;
+ const seamMat=material(0x948678,.89),feet=material(0x373431,.48,.42);
  for(const [x,z,rot] of [[0,2.7,Math.PI]]){
-  const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rot;scene.add(g);libraryBlock(x,z,rot,2.8,1.3);
+  const sofa=new THREE.Group();sofa.name='tailored-three-seat-sofa';sofa.position.set(x,y,z);sofa.rotation.y=rot;scene.add(sofa);libraryBlock(x,z,rot,3.18,1.38);furnitureContact(sofa,3.6,1.75);
   const seat={x,z,rot};librarySeats.push(seat);
-  const cushion=box(2.76,.39,1.22,0,.40,0,fabric,{parent:g});cushion.userData.seat=seat;targets.push(cushion);
-  box(2.76,.34,1.28,0,.19,0,trim,{parent:g});box(2.76,.75,.32,0,.75,-.49,fabric,{parent:g});
-  for(const ax of [-1.25,1.25]){const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.18,.67,4,10),fabric);arm.rotation.x=Math.PI/2;arm.position.set(ax,.7,0);g.add(arm);arm.userData.seat=seat;targets.push(arm)}
-  for(const xx of [-.9,0,.9]){const p=box(.85,.16,.92,xx,.62,.06,fabric,{parent:g});p.userData.seat=seat;targets.push(p)}
-  for(const xx of [-1.05,1.05])for(const zz of [-.44,.44])box(.08,.14,.08,xx,.07,zz,legs,{parent:g});
+  const pad=(ww,hh,dd,r,n,xx,yy,zz,mat=fabric,target=true)=>{
+   const m=furnitureBox(ww,hh,dd,r,n,mat,xx,yy,zz,sofa);if(target){m.userData.seat=seat;targets.push(m)}return m
+  };
+  pad(2.93,.13,1.10,.046,3,0,.125,-.025,feet,false);
+  pad(3.13,.37,1.30,.16,4,0,.31,0,baseFabric);
+  pad(3.12,.64,.25,.115,4,0,.71,-.515,baseFabric);
+  for(const side of [-1,1]){
+   pad(.35,.68,1.26,.165,4,side*1.40,.63,-.015);
+   pad(.14,.46,1.05,.065,3,side*1.23,.67,.015,baseFabric);
+   for(const zz of [-.42,.42])pad(.10,.12,.10,.018,1,side*1.22,.075,zz,feet,false);
+  }
+  for(const xx of [-.78,0,.78]){
+   const sc=pad(.755,.235,.89,.108,4,xx,.555,.102);
+   const back=pad(.756,.68,.245,.118,4,xx,.896,-.30);back.rotation.x=-.11;
+   // Subtle tailored welt along the visible front/lower edge of each seat cushion.
+   const line=[[-.29,.43,.475],[-.18,.43,.499],[0,.43,.507],[.18,.43,.499],[.29,.43,.475]].map(([a,b,c])=>new THREE.Vector3(xx+a,b,c));
+   tube(line,.008,seamMat,sofa);
+  }
+  const pillowMat=fabric.clone();pillowMat.color.set(0x8e9b90);pillowMat.userData.weave=true;
+  const left=pad(.47,.47,.18,.086,4,-1.02,.92,-.13,pillowMat);left.rotation.set(-.19,-.16,-.19);
+  const right=pad(.44,.44,.17,.081,4,1.03,.90,-.12,pillowMat);right.rotation.set(-.18,.14,.18);batchFurniture(sofa);
  }
  // Reading pools: shaded fixtures, metal stems and small walnut side tables.
  for(const [x,z] of [[1.95,2.7]]){
@@ -575,16 +688,15 @@ function updateDome(dt,now){
 function buildWorld(){
  const lawnTex=gardenGroundTexture('grass');lawnTex.repeat.set(70,70);
  const lawn=material(0xffffff,.93,0,{map:lawnTex,transparent:true,depthWrite:false,fog:false});
- lawn.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGardenWorld;').replace('#include <begin_vertex>','#include <begin_vertex>\nvGardenWorld=(modelMatrix*vec4(position,1.)).xyz;');shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vGardenWorld;').replace('#include <opaque_fragment>','diffuseColor.a*=1.-smoothstep(54.,104.,length(vGardenWorld.xz-vec2(0.,-7.)));\n#include <opaque_fragment>')};
- lawn.customProgramCacheKey=()=> 'garden-fade-v10';floorPlane(218,218,0,-.055,-7,lawn);
+ lawn.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGardenWorld;').replace('#include <begin_vertex>','#include <begin_vertex>\nvGardenWorld=(modelMatrix*vec4(position,1.)).xyz;');shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vGardenWorld;').replace('#include <opaque_fragment>','float edge=length(vGardenWorld.xz-vec2(0.,-7.));float verge=smoothstep(46.,76.,edge+2.7*sin(vGardenWorld.x*.17)+2.4*sin(vGardenWorld.z*.15));diffuseColor.rgb*=mix(vec3(1.),vec3(.55,.64,.50),verge);diffuseColor.a*=1.-smoothstep(54.,104.,edge);\n#include <opaque_fragment>')};
+ lawn.customProgramCacheKey=()=> 'garden-fade-v11';floorPlane(218,218,0,-.055,-7,lawn);
  const pathMat=material(0xffffff,.86,0,{map:gardenGroundTexture('gravel'),side:THREE.DoubleSide});
  // A continuous, walkable courtyard circuit surrounds the actual museum footprint.
  gardenPath([[-35,-2],[-38,-15],[-21,-30],[0,-32],[22,-30],[39,-15],[39,9],[24,22],[16,34],[0,38],[-17,34],[-29,19],[-37,9]],3.5,pathMat,true);
  gardenPath([[0,-30],[0,-27]],3.35,pathMat);
  setupSky();
- const shrub=material(0xa6ba98,.98,0,{map:gardenGroundTexture('grass'),envMapIntensity:.12}),geo=new THREE.SphereGeometry(1,9,6),n=92,border=new THREE.InstancedMesh(geo,shrub,n),dummy=new THREE.Object3D();
- for(let i=0;i<n;i++){const a=i/n*Math.PI*2,r=64+3.4*Math.sin(i*.65)+2.6*Math.cos(i*.37);dummy.position.set(r*Math.cos(a),.8,-7+r*Math.sin(a));dummy.scale.set(3.1+Math.sin(i*.91)*.55,1.25+.45*Math.cos(i*.79),3.0);dummy.rotation.y=a;dummy.updateMatrix();border.setMatrixAt(i,dummy.matrix);border.setColorAt(i,new THREE.Color(i%4===0?0xc1cab9:0xe4e9db))}
- border.instanceMatrix.needsUpdate=true;border.receiveShadow=false;scene.add(border);
+ // The distant forest is the photograph. Leave the lawn open and let
+ // the slightly darker woodland verge merge smoothly with that horizon.
 
 }
 // Architectural sliding doors, synchronized with distance from the listener.
@@ -649,8 +761,12 @@ function exteriorShell(){
    surface(v,idx,outer,uv)
   }
   const perimeter=Array.from({length:129},(_,i)=>{const a=i*Math.PI*2/128,c=Math.cos(a),q=Math.sin(a);return new THREE.Vector3(x+10.55*Math.sign(c)*Math.pow(Math.abs(c),.42),7.4+.22*Math.sin(2*a),z+9.55*Math.sign(q)*Math.pow(Math.abs(q),.42))});
-  tube(perimeter,.32,outer);
-  const canopy=perimeter.map((p,i)=>new THREE.Vector3(x+(p.x-x)*1.045,7.92+.40*Math.sin(i/128*Math.PI*2),z+(p.z-z)*1.04));tube(canopy,.15,outer)
+  const wingBand=(points,radius)=>{if(x!==20){tube(points,radius,outer);return}
+   let section=[];for(const p of points){const inside=p.x>6.70-radius&&p.x<10.67+radius&&p.z>2.65-radius&&p.z<6.75+radius;if(inside){if(section.length>1)tube(section,radius,outer);section=[]}else section.push(p)}
+   if(section.length>1)tube(section,radius,outer)
+  };
+  wingBand(perimeter,.32);
+  const canopy=perimeter.map((p,i)=>new THREE.Vector3(x+(p.x-x)*1.045,7.92+.40*Math.sin(i/128*Math.PI*2),z+(p.z-z)*1.04));wingBand(canopy,.15)
  }
  // Curved white-concrete outer skins are real geometry, preserving the existing
  // flat internal exhibition surfaces. Their floor-level collision follows the skin.
