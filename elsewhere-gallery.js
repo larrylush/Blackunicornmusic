@@ -524,8 +524,9 @@ function gardenPath(points,width,mat,closed=false){
 const SAUNA={x:26.5,z:-44,half:2.08,y0:.10,y1:2.86,depth:3.85,doorX:-.94,doorW:1.08};
 let saunaRoot=null,saunaDoor=null,saunaDoorOpen=0,saunaMood='blue',saunaLights=[],saunaLeds=[],saunaSeats=[],saunaBenchPolygons=[];
 const SAUNA_DETAIL={claddingY:1.28,artY0:1.30,artY1:1.925,artZ0:-2.85,artZ1:-2.23};
-function isSaunaArea(x,z){return Math.abs(x-SAUNA.x)<4.9&&z>SAUNA.z-4.55&&z<SAUNA.z+7.7}
-function isSaunaInterior(x,z){return Math.abs(x-SAUNA.x)<SAUNA.half-.10&&z>SAUNA.z-SAUNA.depth+.10&&z<SAUNA.z-.11}
+const saunaEnabled=false;
+function isSaunaArea(x,z){return saunaEnabled&&Math.abs(x-SAUNA.x)<4.9&&z>SAUNA.z-4.55&&z<SAUNA.z+7.7}
+function isSaunaInterior(x,z){return saunaEnabled&&Math.abs(x-SAUNA.x)<SAUNA.half-.10&&z>SAUNA.z-SAUNA.depth+.10&&z<SAUNA.z-.11}
 function saunaDoorBlocked(x,z,r=.33){
  const a=SAUNA;if(!saunaDoor||saunaDoorOpen>.68)return false;
  return Math.abs(x-a.x-a.doorX)<a.doorW/2+r&&Math.abs(z-a.z-.04)<.09+r;
@@ -782,7 +783,7 @@ function buildGarden(){
  }
  const planting=new THREE.BufferGeometry();planting.setAttribute('position',new THREE.Float32BufferAttribute(blades,3));planting.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));planting.setIndex(indices);planting.computeVertexNormals();
  const grasses=new THREE.Mesh(planting,material(0xffffff,.96,0,{vertexColors:true,side:THREE.DoubleSide,envMapIntensity:.12}));grasses.name='small-ornamental-grass-beds';grasses.receiveShadow=true;scene.add(grasses);
- sign(['ELSEWHERE'],0,6.25,-27.39,Math.PI,4.7,1);buildSunleaf();
+ sign(['ELSEWHERE'],0,6.25,-27.39,Math.PI,4.7,1);if(saunaEnabled)buildSunleaf();
 }
 function updateGarden(now){if(gardenWater)gardenWater.value=now*.001}
 
