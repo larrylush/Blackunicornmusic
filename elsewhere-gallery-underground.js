@@ -860,7 +860,7 @@ function marbleTexture(){
 }
 // The architecture is generated as actual 3D surfaces, not camera-attached scenery.
 const LEVEL=7.65, STAIR_A=3.68, STAIR_GAP=.24, STAIR_IN=.22, STAIR_OUT=.48, LIFT={x:8.75,z:4.7}, DOME={z:21.5,r:10.3,base:2.55};
-let stairProgress=null,seated=null,librarySeats=[],libraryBlocks=[],slidingDoors=[];
+let stairProgress=null,seated=null,librarySeats=[],libraryBlocks=[],slidingDoors=[],grandDoor=null;
 let level=0,liftTravel=null,liftCabin,liftDoors=[],liftDoorTime=1,domeVideo,domeMaterial,domeReady=false,domeInside=false,domeSource='',domePlayTried=false,domeObjectURL='',domeLoadError='',domePlaybackKey='',domeLastSave=0,domeHosted=false,domeSeekPending=false;
 const ellipse=(x,z,rx,rz)=>Math.hypot(x/rx,z/rz);
 function surface(vertices,indices,mat,uvs=null,shadow=true,parent=scene){
@@ -1637,6 +1637,56 @@ function buildWorld(){
 
 }
 // Architectural sliding doors, synchronized with distance from the listener.
+function buildGrandEntrance(){
+ // The existing five-metre masonry arch remains unchanged. The two leaves
+ // follow its elliptical head and turn inward on their outer jambs.
+ const g=new THREE.Group();g.name='Elsewhere ceremonial entrance';g.position.set(0,0,-27.15);scene.add(g);
+ const steel=material(0x92999b,.32,.78,{envMapIntensity:.8}),darkSteel=material(0x485152,.39,.66,{envMapIntensity:.65});
+ const glazing=new THREE.MeshPhysicalMaterial({color:0xb1cfce,roughness:.13,metalness:.06,transparent:true,opacity:.30,depthWrite:false,side:THREE.DoubleSide,envMapIntensity:.55});
+ const hinge=2.41,span=2.38,bottom=.045,archY=x=>2.85+2.20*Math.sqrt(Math.max(0,1-(x/2.5)**2))-.085;
+ const curve=(parent,points,r,mat)=>{const m=tube(points.map(p=>new THREE.Vector3(...p)),r,mat,parent);m.castShadow=false;return m};
+ const outer=[];for(let i=0;i<=36;i++){const a=i/36*Math.PI;outer.push([2.45*Math.cos(a),2.85+2.15*Math.sin(a),0])}
+ curve(g,outer,.055,darkSteel);
+ for(const sign of [-1,1])box(.13,2.85,.19,sign*2.445,1.425,0,darkSteel,{parent:g,shadow:false});
+ box(4.98,.035,.28,0,.0175,0,darkSteel,{parent:g,shadow:false});
+ const leaves=[];
+ for(const sign of [-1,1]){
+  const pivot=new THREE.Group();pivot.position.x=sign*hinge;g.add(pivot);leaves.push({pivot,sign});
+  const X=t=>-sign*t,Y=t=>archY(hinge-t);
+  const shape=new THREE.Shape();shape.moveTo(X(.025),bottom);shape.lineTo(X(span),bottom);shape.lineTo(X(span),Y(span)-.035);
+  for(let i=24;i>=0;i--){const t=.025+(span-.025)*i/24;shape.lineTo(X(t),Y(t)-.035)}shape.closePath();
+  const pane=new THREE.Mesh(new THREE.ShapeGeometry(shape,24),glazing);pane.castShadow=false;pane.receiveShadow=false;pivot.add(pane);
+  const rail=(t,y,r=.036)=>box(r*2,y-bottom,.092,X(t),(y+bottom)/2,0,steel,{parent:pivot,shadow:false});
+  rail(.035,Y(.035));rail(span,Y(span));box(span-.02,.09,.11,X(span/2),bottom+.03,0,steel,{parent:pivot,shadow:false});
+  const top=[];for(let i=0;i<=28;i++){const t=.035+(span-.035)*i/28;top.push([X(t),Y(t),0])}curve(pivot,top,.048,steel);
+  // Art-deco fan and long organic tracery, symmetrical across the pair.
+  box(span-.045,.068,.084,X(span/2),2.83,0,steel,{parent:pivot,shadow:false});
+  for(const t of [.29,.84,1.40,1.94]){
+   const upper=[ [X(t),2.83,0],[X(t*.88+span*.07),3.24,0],[X(t*.81+span*.15),Y(t*.81+span*.15)-.23,0],[X(t*.81+span*.15),Y(t*.81+span*.15)-.018,0] ];
+   curve(pivot,upper,.024,steel);
+   const shift=(t-span*.5)*.11;
+   curve(pivot,[[X(t),.11,0],[X(t+shift),.88,0],[X(t-shift),1.68,0],[X(t),2.83,0]],.026,darkSteel);
+  }
+  for(const face of [-1,1]){
+   box(.065,.61,.09,X(span-.14),1.22,face*.122,steel,{parent:pivot,shadow:false});
+   for(const y of [.94,1.50])box(.07,.07,.17,X(span-.14),y,face*.077,steel,{parent:pivot,shadow:false});
+  }
+  batchFurniture(pivot);
+ }
+ batchFurniture(g);grandDoor={g,leaves,open:0,want:false};
+}
+function grandEntranceBlocked(x,z,r){
+ return !!grandDoor&&grandDoor.open<.72&&Math.abs(z-grandDoor.g.position.z)<r+.11&&Math.abs(x)<2.47+r;
+}
+function updateGrandEntrance(dt){
+ if(!grandDoor||!camera)return;
+ const d=grandDoor,p=camera.position,q=Math.hypot(p.x,p.z-d.g.position.z);
+ const want=level===0&&!liftTravel&&q<(d.want?6.4:5.1);
+ if(want!==d.want){d.want=want;playDoorSound()}
+ d.open+=((want?1:0)-d.open)*Math.min(1,dt*3.1);
+ const smooth=d.open*d.open*(3-2*d.open);
+ for(const {pivot,sign} of d.leaves)pivot.rotation.y=sign*Math.PI*.48*smooth;
+}
 function buildSlidingDoors(){
  function pair(x,y,z,rot,width,height,terrace=false){
   const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rot;scene.add(g);
@@ -1652,6 +1702,7 @@ function buildSlidingDoors(){
 }
 function updateSlidingDoors(dt){
  if(!camera)return;
+ updateGrandEntrance(dt);
  for(const d of slidingDoors){
   const p=camera.position,q=Math.hypot(p.x-d.g.position.x,p.z-d.g.position.z),allowed=d.terrace?level===2:level===0&&stairProgress===null;
   const want=allowed&&!liftTravel&&q<(d.want?4.1:3.3);
@@ -2050,7 +2101,7 @@ function build(){
  productShelf(15.6,-7.7,0,'Music & merchandise',others.slice(0,8));
  productShelf(23.0,-7.7,0,'Editions & collections',others.slice(8,16));
  renderer.shadowMap.needsUpdate=true
- });buildWorld();buildGarden();closeAtriumRoofCorners();buildUpperGallery();buildLibrary();carveLiftShaft(liftShaft,true);carveLiftShaft({x0:UG.stair.x0,x1:UG.stair.x1,z0:UG.stair.z0,z1:exitSouth(),y0:-.24,y1:.18},true);const beforeLift=new Set(scene.children);buildLift();for(const obj of scene.children)if(!beforeLift.has(obj))obj.traverse(o=>o.layers.enable(3));buildExitPavilion();const beforeDome=new Set(scene.children);buildDome();for(const obj of scene.children)if(!beforeDome.has(obj))obj.traverse(o=>o.layers.enable(2));buildSlidingDoors();exteriorShell();
+ });buildWorld();buildGarden();closeAtriumRoofCorners();buildUpperGallery();buildLibrary();carveLiftShaft(liftShaft,true);carveLiftShaft({x0:UG.stair.x0,x1:UG.stair.x1,z0:UG.stair.z0,z1:exitSouth(),y0:-.24,y1:.18},true);const beforeLift=new Set(scene.children);buildLift();for(const obj of scene.children)if(!beforeLift.has(obj))obj.traverse(o=>o.layers.enable(3));buildExitPavilion();const beforeDome=new Set(scene.children);buildDome();for(const obj of scene.children)if(!beforeDome.has(obj))obj.traverse(o=>o.layers.enable(2));buildSlidingDoors();buildGrandEntrance();exteriorShell();
  // Architectural sky: a single soft directional source and diffuse environmental fill.
  for(const [x,z] of [[-5,-4],[5,-4],[-5,4],[5,4]]){const lamp=new THREE.PointLight(0xffe9cf,39,12,2);lamp.position.set(x,5.75,z);scene.add(lamp)}const hemi=new THREE.HemisphereLight(0xeaf4ff,0xb6aea1,1.7);ambientLight=hemi;hemi.layers.enable(2);scene.add(hemi);const sun=new THREE.DirectionalLight(0xfff4df,2.1);sunLight=sun;sun.position.set(-25,40,5);sun.target.position.set(0,0,-23);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.camera,{left:-59,right:59,top:59,bottom:-59,near:1,far:145});sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;sun.shadow.radius=3;scene.add(sun,sun.target);addNightLighting();setTimeOfDay(dayHour);updateLightVisibility()
 }
@@ -2066,7 +2117,7 @@ function walkable(x,z,planning=false){
  const d=Math.hypot(x,z-DOME.z),inDoor=Math.abs(x)<2.26&&z<DOME.z&&z>8.6;
  if(!inDoor&&Math.abs(d-DOME.r)<.43)return false;
  if((x/5.65)**2+((z+44)/7.65)**2<1)return false;
- if((!planning&&saunaDoorBlocked(x,z,r))||saunaBenchBlocked(x,z,r))return false;
+ if((!planning&&(saunaDoorBlocked(x,z,r)||grandEntranceBlocked(x,z,r)))||saunaBenchBlocked(x,z,r))return false;
  return !walls.some(b=>b.radius!==undefined?Math.hypot(x-b.cx,z-b.cz)<b.radius+r:x>b.x0-r&&x<b.x1+r&&z>b.z0-r&&z<b.z1+r)
 }
 function getArtworkOrbitCandidate(){
