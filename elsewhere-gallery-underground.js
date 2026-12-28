@@ -486,14 +486,81 @@ function buShelfTexture(title,detail,width,height){
  }
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
 }
+function wrappedShelfProduct(parent,p,x,y,depth){
+ const size=1.10,front=new THREE.MeshBasicMaterial({color:0x252525,toneMapped:false}),edge=new THREE.MeshStandardMaterial({color:0x252525,roughness:.72});
+ const body=box(size,size,depth,x,y+size/2,.12,edge,{parent,shadow:true});body.userData.product=p;targets.push(body);
+ const src=safeURL(p.img);if(!src)return;
+ textureLoader.load(src,t=>{
+  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  const ratio=t.image.width/t.image.height,w=size*Math.min(1,ratio),hh=size*Math.min(1,1/ratio);
+  body.geometry.dispose();body.geometry=new THREE.BoxGeometry(w,hh,depth);body.position.y=y+hh/2;
+  front.map=t;front.color.set(0xffffff);front.needsUpdate=true;
+  const wrap=(rx,ry,ox,oy)=>{const a=t.clone();a.repeat.set(rx,ry);a.offset.set(ox,oy);a.needsUpdate=true;return new THREE.MeshBasicMaterial({map:a,toneMapped:false})};
+  // Edge strips continue the artwork over the actual packaging sides.
+  body.material=[wrap(-.045,1,1,0),wrap(-.045,1,.045,0),wrap(1,.045,0,.955),wrap(1,.045,0,0),front,edge];
+  renderer.shadowMap.needsUpdate=true;
+ },undefined,()=>{
+  // Remote sellers sometimes prohibit WebGL sampling. Keep the opaque
+  // dark box and project the image edge-to-edge on its front, never a white mat.
+  const face=makePlane(size,size,front,x,y+size/2,.12+depth/2+.002,0,parent);face.userData.product=p;targets.push(face);
+  const img=el('img','projected-image');img.src=src;img.alt='';img.draggable=false;img.style.objectFit='cover';$('view').append(img);projected.push({mesh:face,img,w:size,h:size,kind:'product'});
+ });
+}
 function productShelf(x,z,rot,title,items){
  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);const shelfMat=wood;const signBacking=new THREE.MeshBasicMaterial({color:0x111111,toneMapped:false});const count=4,spacing=1.47;const width=count*spacing+.45;const base=box(width,.32,1.10,0,.16,0,shelfMat,{parent:g});const rotated=Math.abs(Math.sin(rot))>.5;walls.push({mesh:base,x0:x-(rotated?1.10:width)/2,x1:x+(rotated?1.10:width)/2,z0:z-(rotated?width:1.10)/2,z1:z+(rotated?width:1.10)/2});box(width,3.8,.12,0,2.1,-.46,archStone,{parent:g});
  for(let row=0;row<2;row++){const y=.67+row*1.52;box(width,.11,1.02,0,y,0,shelfMat,{parent:g});box(width,.035,.055,0,y+.045,.51,amber,{parent:g,shadow:false});for(let col=0;col<count;col++){const p=items[row*count+col];if(!p)continue;const xx=(col-(count-1)/2)*spacing,yy=y+.67;
-  const mat=new THREE.MeshBasicMaterial({color:0xbcb8ae,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});const size=1.10;let depth=p.category==='Art'?.055:p.category==='CDs'?.10:.20;
-  const body=box(size+.045,size+.045,depth,xx,yy,.12,plinth,{parent:g,shadow:true});body.userData.product=p;targets.push(body);const photo=makePlane(size,size,mat,xx,yy,.16+depth/2,0,g);photo.userData.product=p;targets.push(photo);photoSurface(photo,p.img,size,size,'product');
+  const depth=p.category==='Art'?.055:p.category==='CDs'?.10:.20;wrappedShelfProduct(g,p,xx,y+.055,depth);
   box(1.38,.29,.025,xx,y-.115,.56,signBacking,{parent:g,shadow:false});const label=makePlane(1.36,.27,new THREE.MeshBasicMaterial({map:buShelfTexture(p.title,p.sold?'Sold':p.price||'View details',1.36,.27),toneMapped:false}),xx,y-.115,.58,0,g);label.userData.product=p;targets.push(label)
  }}
  for(const xx of [-width/2,width/2])box(.13,3.8,1.12,xx,2.1,0,shelfMat,{parent:g});box(width,.28,1.09,0,4.0,0,shelfMat,{parent:g});box(width-.18,.35,.035,0,4.0,.573,signBacking,{parent:g,shadow:false});const signmat=new THREE.MeshBasicMaterial({map:buShelfTexture(title,null,width-.26,.32),toneMapped:false});makePlane(width-.26,.32,signmat,0,4.0,.599,0,g)
+}
+let postcardRack=null;
+function buildPostcardRack(){
+ const x=12.45,z=7.02,root=new THREE.Group(),spin=new THREE.Group();root.name='Tourist-shop rotating postcard rack';root.position.set(x,0,z);scene.add(root);root.add(spin);
+ const wire=material(0x232527,.61,.45),paper=new THREE.MeshBasicMaterial({color:0xf2eee3,toneMapped:false}),rubber=material(0x181818,.94);
+ const add=(p,w,h,d,X,Y,Z,m=wire)=>box(w,h,d,X,Y,Z,m,{parent:p,shadow:false});
+ const pole=new THREE.Mesh(new THREE.CylinderGeometry(.032,.032,2.38,12),wire);pole.position.y=1.19;root.add(pole);
+ const base=add(root,.81,.065,.09,0,.095,0);base.userData.rackSpin=true;targets.push(base);const cross=add(root,.09,.065,.81,0,.095,0);cross.userData.rackSpin=true;targets.push(cross);
+ for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
+  const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.064,.064,.043,12),rubber);wheel.rotation.z=Math.PI/2;wheel.rotation.y=a;wheel.position.set(Math.sin(a)*.37,.064,Math.cos(a)*.37);root.add(wheel);
+ }
+ const items=[...art,...lindeArt,...driftwoodExhibits],radius=.26,W=.22,H=.245;
+ const topGrip=add(spin,.54,.055,.54,0,2.23,0);topGrip.userData.rackSpin=true;targets.push(topGrip);
+ // Four complete vertical wire cages, each with seven card pockets.
+ for(let face=0;face<4;face++){
+  const a=face*Math.PI/2,dx=Math.sin(a),dz=Math.cos(a),side=new THREE.Group();side.position.set(dx*radius,0,dz*radius);side.rotation.y=a;spin.add(side);
+  for(const u of [-.135,.135]){const upright=add(side,.014,1.98,.014,u,1.20,-.025);upright.userData.rackSpin=true;targets.push(upright)}
+  for(let row=0;row<7;row++){
+   const Y=.365+row*.27,item=items[face*7+row];
+   const bar=add(side,.275,.013,.014,0,Y-H/2+.022,.045);bar.userData.rackSpin=true;targets.push(bar);
+   for(const u of [-.115,.115]){const rail=add(side,.013,.16,.012,u,Y-.045,.045);rail.userData.rackSpin=true;targets.push(rail)}
+   add(side,.275,.012,.09,0,Y-H/2-.006,.005);
+   if(!item)continue;
+   const backing=add(side,W,H,.010,0,Y,.012,paper);backing.userData.postcard=item;targets.push(backing);
+   const imgMat=new THREE.MeshBasicMaterial({color:0xc2bdb2,toneMapped:false});const card=makePlane(W-.008,H-.008,imgMat,0,Y,.018,0,side);card.userData.postcard=item;targets.push(card);
+   textureLoader.load(item.src,t=>{t.colorSpace=THREE.SRGBColorSpace;const ratio=t.image.width/t.image.height,aspect=(W-.008)/(H-.008);if(ratio>aspect)card.scale.y=aspect/ratio;else card.scale.x=ratio/aspect;
+    // Small local thumbnails rather than retaining full-resolution gallery art.
+    const c=document.createElement('canvas'),scale=Math.min(1,384/Math.max(t.image.width,t.image.height));c.width=Math.max(1,Math.round(t.image.width*scale));c.height=Math.max(1,Math.round(t.image.height*scale));c.getContext('2d').drawImage(t.image,0,0,c.width,c.height);const thumb=new THREE.CanvasTexture(c);thumb.colorSpace=THREE.SRGBColorSpace;t.dispose();imgMat.map=thumb;imgMat.color.set(0xffffff);imgMat.needsUpdate=true;
+   });
+  }
+  batchFurniture(side);for(const mesh of side.children)if(mesh.userData.rackSpin&&!targets.includes(mesh))targets.push(mesh);
+ }
+ walls.push({mesh:null,cx:x,cz:z,radius:.48});
+ postcardRack={root,spin,velocity:0};
+}
+function rackHit(x,y){
+ if(!postcardRack||room!=='shop'||camera.position.distanceTo(postcardRack.root.position)>4.4)return false;
+ const rect=renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();ray.layers.mask=camera.layers.mask;ray.setFromCamera(new THREE.Vector2((x-rect.left)/rect.width*2-1,-(y-rect.top)/rect.height*2+1),camera);
+ const hit=ray.intersectObjects([...targets,...walls.map(w=>w.mesh).filter(Boolean)],false)[0]?.object;return !!(hit?.userData.postcard||hit?.userData.rackSpin)
+}
+function updatePostcardRack(dt){
+ if(!postcardRack)return;
+ postcardRack.root.visible=level===0&&camera.position.x>7.5;
+ if(!sceneGesture?.rack&&Math.abs(postcardRack.velocity)>.01){postcardRack.spin.rotation.y+=postcardRack.velocity*dt;postcardRack.velocity*=Math.exp(-dt*3.4)}
+}
+function openPostcard(item){
+ const a=el('div','art-detail'),im=el('img');im.src=item.src;im.alt=item.title+' postcard';const b=el('div');b.append(el('p','muted',item.artist),el('h3',null,item.title),el('p',null,'Art postcard'),el('p','muted','Price and online checkout to be confirmed.'));
+ const inquiry=el('a','pill','Enquire about this postcard');inquiry.href='mailto:blackunirecords@gmail.com?subject='+encodeURIComponent('Elsewhere postcard: '+item.title)+'&body='+encodeURIComponent('Hello, I am interested in the postcard of '+item.title+' by '+item.artist+'. Please let me know the price and availability.');b.append(inquiry);a.append(im,b);showDialog('Postcards',a)
 }
 function outlook(x,z,rot){
  const g=new THREE.Group();g.position.set(x,3.8,z);g.rotation.y=rot;scene.add(g);
@@ -2125,7 +2192,7 @@ function build(){
  artFrame(art[4],-29.91,-4,Math.PI/2);artFrame(art[5],-29.91,4,Math.PI/2);artFrame(art[6],-20,-8.91,0);artFrame(art[7],-20,8.91,Math.PI);
 
 
- buildQuietmanMural();
+ buildQuietmanMural();buildPostcardRack();
  getProducts().then(products=>{
  const artProducts=products.filter(p=>p.category==='Art'),others=products.filter(p=>p.category!=='Art');
  productShelf(28.9,-4.4,-Math.PI/2,'Original artwork',artProducts.slice(0,8));
@@ -2221,7 +2288,7 @@ function updateArtworkOrbitUI(){
  b.setAttribute('aria-pressed',String(active));b.setAttribute('aria-label',active?'Stop artwork orbit':label+' · '+(orbitCandidate?.title||'artwork'));b.title=b.getAttribute('aria-label');
  $('orbit-symbol').textContent=active?'■':'⟳';$('orbit-label').textContent=label;
 }
-function pick(x,y){if(dialog.open||!renderer)return;const rect=renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();ray.layers.mask=camera.layers.mask;ray.setFromCamera(new THREE.Vector2(x/rect.width*2-1,-y/rect.height*2+1),camera);const hit=ray.intersectObjects([...targets,...walls.map(w=>w.mesh).filter(Boolean)],false)[0];if(hit?.object.userData.wilfBio)showWilfBio();else if(hit?.object.userData.book)readBook(hit.object.userData.book);else if(hit?.object.userData.seat)sitAt(hit.object.userData.seat);else if(hit?.object.userData.item)inspect(hit.object.userData.item);else if(hit?.object.userData.product)openProduct(hit.object.userData.product);else if(hit?.object.userData.film)openFilm(hit.object.userData.film);else if(hit?.object.userData.shop)openShop(hit.object.userData.shop)}
+function pick(x,y){if(dialog.open||!renderer)return;const rect=renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();ray.layers.mask=camera.layers.mask;ray.setFromCamera(new THREE.Vector2(x/rect.width*2-1,-y/rect.height*2+1),camera);const hit=ray.intersectObjects([...targets,...walls.map(w=>w.mesh).filter(Boolean)],false)[0];if(hit?.object.userData.postcard&&room==='shop')openPostcard(hit.object.userData.postcard);else if(hit?.object.userData.rackSpin&&room==='shop'&&postcardRack)postcardRack.velocity=3.0;else if(hit?.object.userData.wilfBio)showWilfBio();else if(hit?.object.userData.book)readBook(hit.object.userData.book);else if(hit?.object.userData.seat)sitAt(hit.object.userData.seat);else if(hit?.object.userData.item)inspect(hit.object.userData.item);else if(hit?.object.userData.product)openProduct(hit.object.userData.product);else if(hit?.object.userData.film)openFilm(hit.object.userData.film);else if(hit?.object.userData.shop)openShop(hit.object.userData.shop)}
 function controls(){
  const canvas=renderer.domElement;
  $('art-orbit').onclick=startArtworkOrbit;
@@ -2250,14 +2317,15 @@ function controls(){
   if(e.button!==0&&e.pointerType==='mouse')return;if(sceneGesture){if(e.pointerType!=='mouse')cancelSceneGesture();return}
   closeMobileMenus();stopArtworkOrbit();stopGuidedWalk();if(dialog.open)return;
   try{canvas.setPointerCapture(e.pointerId)}catch{}
-  const touch=e.pointerType==='touch'||e.pointerType==='pen';if(touch&&e.cancelable)e.preventDefault();const g={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:false,walking:false,touch};sceneGesture=g;
-  if(touch){holdTimer=setTimeout(()=>{holdTimer=null;if(sceneGesture!==g||g.moved||document.hidden||dialog.open||liftTravel||seated)return;g.walking=true;touchMoves.set(g.id,'w')},260)}
+  const touch=e.pointerType==='touch'||e.pointerType==='pen';if(touch&&e.cancelable)e.preventDefault();const g={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:false,walking:false,touch,rack:rackHit(e.clientX,e.clientY)};sceneGesture=g;
+  if(g.rack)postcardRack.velocity=0;
+  if(touch&&!g.rack){holdTimer=setTimeout(()=>{holdTimer=null;if(sceneGesture!==g||g.moved||document.hidden||dialog.open||liftTravel||seated)return;g.walking=true;touchMoves.set(g.id,'w')},260)}
  });
  canvas.addEventListener('pointermove',e=>{
   const g=sceneGesture;if(!g||g.id!==e.pointerId)return;
   if(e.pointerType==='mouse'&&e.buttons===0){cancelSceneGesture();return}
   if(Math.hypot(e.clientX-g.x,e.clientY-g.y)>(g.touch?9:5)){g.moved=true;if(holdTimer!==null){clearTimeout(holdTimer);holdTimer=null}}
-  if(g.moved){const sensitivity=4.014/Math.max(500,canvas.clientWidth);yaw-=(e.clientX-g.lastX)*sensitivity;pitch=Math.max(-1.52,Math.min(1.52,pitch-(e.clientY-g.lastY)*sensitivity))}
+  if(g.moved&&g.rack){const d=(e.clientX-g.lastX)*.013;postcardRack.spin.rotation.y+=d;postcardRack.velocity=THREE.MathUtils.clamp(d*28,-5,5)}else if(g.moved){const sensitivity=4.014/Math.max(500,canvas.clientWidth);yaw-=(e.clientX-g.lastX)*sensitivity;pitch=Math.max(-1.52,Math.min(1.52,pitch-(e.clientY-g.lastY)*sensitivity))}
   g.lastX=e.clientX;g.lastY=e.clientY;
  });
  canvas.addEventListener('pointerup',e=>{const g=sceneGesture;if(!g||g.id!==e.pointerId)return;const tap=!g.moved&&!g.walking;cancelSceneGesture();if(tap){const r=canvas.getBoundingClientRect();pick(e.clientX-r.left,e.clientY-r.top)}});
@@ -2282,7 +2350,7 @@ function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){l
  if(guidedWalk)advanceGuidedWalk(dt);else if(artworkOrbit)advanceArtworkOrbit(dt);
  if(!guidedWalk&&!artworkOrbit&&!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
- updateLift(now,dt);updateUgDoors(dt);const p=camera.position;setRoom(liftTravel?'lift':stairProgress!==null?'stairs':level===-1?basementRoom(p.x,p.z):level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':isSaunaArea(p.x,p.z)?'sauna':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||liftTravel||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;if(transition){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly&&pondReflection?.refresh(camera)==='deferred')return;renderer.render(scene,camera);if(!projectionOnly&&!ug.below)updateProjected();else if(ug.below)for(const a of projected)a.img.style.display='none'}
+ updateLift(now,dt);updateUgDoors(dt);const p=camera.position;setRoom(liftTravel?'lift':stairProgress!==null?'stairs':level===-1?basementRoom(p.x,p.z):level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':isSaunaArea(p.x,p.z)?'sauna':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium');updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||liftTravel||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;if(transition){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly&&pondReflection?.refresh(camera)==='deferred')return;renderer.render(scene,camera);if(!projectionOnly&&!ug.below)updateProjected();else if(ug.below)for(const a of projected)a.img.style.display='none'}
 }
 async function start(){
  try{
