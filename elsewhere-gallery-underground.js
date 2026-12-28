@@ -1531,20 +1531,27 @@ function makeUgDoor(parent,{x,z,y,width,height,rot=0,floor=-1,top=false,doorMat,
  const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rot;parent.add(g);
  const add=(p,w,h,d,X,Y,Z,m)=>box(w,h,d,X,Y,Z,m,{parent:p,shadow:false});
  // A solid casing overlaps each cut wall opening, with separate leaf stops.
- const frameDepth=.70,outerWidth=width+.16,headerTop=height+.075,rim=.10,innerHalf=width/2-rim,jambW=(outerWidth/2-innerHalf),headBottom=height-rim,leafH=headBottom-.045,leafW=innerHalf-.018,leaves=[];
+ const frameDepth=.70,outerWidth=width+.16,headerTop=height+.075,rim=.10,innerHalf=width/2-rim,headBottom=height-rim,leafH=headBottom-.045,leafW=innerHalf-.018,leaves=[];
+ // Continuous extruded U-profiles replace the overlapping jamb/header boxes.
+ // This removes their coincident faces at both upper corners.
+ const uProfile=(outer,top,inside,bottom,depth,centreZ,mat)=>{
+  const shape=new THREE.Shape();shape.moveTo(-outer,0);shape.lineTo(-outer,top);shape.lineTo(outer,top);shape.lineTo(outer,0);shape.lineTo(inside,0);shape.lineTo(inside,bottom);shape.lineTo(-inside,bottom);shape.lineTo(-inside,0);shape.closePath();
+  const geo=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false,steps:1,curveSegments:1});geo.translate(0,0,centreZ-depth/2);
+  const m=new THREE.Mesh(geo,mat);m.castShadow=false;m.receiveShadow=true;g.add(m);return m;
+ };
+ const casingMat=frameMat.clone();
+ uProfile(outerWidth/2,headerTop,innerHalf,headBottom,frameDepth,0,casingMat);
+ const stopMat=frameMat.clone();stopMat.polygonOffset=true;stopMat.polygonOffsetFactor=-1;stopMat.polygonOffsetUnits=-1;
+ uProfile(innerHalf+.013,headBottom+.015,innerHalf-.046,headBottom-.054,.066,.116,stopMat);
  for(const sign of [-1,1]){
-  add(g,jambW,headBottom,frameDepth,sign*(innerHalf+jambW/2),headBottom/2,0,frameMat);
-  add(g,.058,headBottom-.022,.075,sign*(innerHalf-.018),(headBottom-.022)/2,.087,frameMat);
   const pivot=new THREE.Group();pivot.position.set(sign*(innerHalf-.006),0,0);g.add(pivot);
   add(pivot,leafW,leafH,.088,-sign*leafW/2,leafH/2+.028,0,doorMat);
   if(sign===-1)add(pivot,.080,leafH-.012,.032,leafW+.010,leafH/2+.028,.056,doorMat);
-  for(const s of [-1,1])add(pivot,leafW*.66,.075,.05,-sign*leafW/2,1.08,s*.082,barMat);
-  for(const Y of [.35,leafH-.35])add(pivot,.085,.20,.14,0,Y,.015,frameMat);
+  for(const side of [-1,1])add(pivot,leafW*.66,.075,.085,-sign*leafW/2,1.08,side*.082,barMat);
+  for(const Y of [.35,leafH-.35]){const hinge=new THREE.Mesh(new THREE.CylinderGeometry(.047,.047,.20,10),casingMat);hinge.position.set(0,Y,.014);pivot.add(hinge);}
   leaves.push({pivot,sign});
  }
- add(g,outerWidth,headerTop-headBottom,frameDepth,0,(headerTop+headBottom)/2,0,frameMat);
- add(g,width-2*rim,.058,.075,0,headBottom-.013,.087,frameMat);
- add(g,width-2*rim,.045,.36,0,.0225,.025,frameMat);
+ add(g,width-2*rim-.014,.022,.36,0,.011,.025,casingMat);
  const door={x,z,y,width,rot,floor,top,leaves,open:0,group:g,headerTop,frameDepth};ugDoors.push(door);return door;
 }
 function mountUgDoorSign(door,lines,side,width=2.8,dark=false,indicator=null,h=.55){
