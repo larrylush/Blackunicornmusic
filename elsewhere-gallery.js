@@ -10,6 +10,15 @@ const artworkLabels=[
  {title:'Figure embracing a pale tree',verified:false}
 ];
 const art=artworkLabels.map((a,i)=>({...a,id:i,artist:'Wilf Frost',src:'sonic-deck-mobile-assets/wilf-'+String(i+1).padStart(2,'0')+'.webp'}));
+
+// Wilf Frost — Thames driftwood. Approximate 40 cm reconstructions from the
+// two artist photographs. Image-space profiles deliberately exclude the photo
+// background, and only the observed, painted front is photo-textured.
+const driftwoodExhibits=[
+ {id:'wilf-driftwood-babushkas',artist:'Wilf Frost',title:'Babushkas',verified:false,sculpture:true,src:'assets/images/wilf-driftwood-babushkas.jpg',source:'https://www.wilfisms.com/painting-on-reclaimed-materials'},
+ {id:'wilf-driftwood-number-5',artist:'Wilf Frost',title:'Number 5',verified:true,sculpture:true,src:'assets/images/wilf-driftwood-number-5.jpg',source:'https://www.wilfisms.com/painting-on-reclaimed-materials'}
+];
+
 const lindeArt=Array.from({length:16},(_,i)=>({id:'linde-'+(i+1),artist:'Linde',title:'Work '+String(i+1).padStart(2,'0'),verified:false,linde:true,src:'assets/images/linde/linde-'+String(i+1).padStart(2,'0')+'.webp'}));
 const names={atrium:'Atrium',north:'Gallery I',west:'Gallery II',shop:'Gift shop',cinema:'Projection dome',garden:'The gardens',upper:'Linde · Upper gallery',library:'The library',terrace:'Library terrace',stairs:'Spiral staircase',lift:'Elevator'};
 const films=[{id:'Rp7op43eUYw',title:'Light Machine'},{id:'ObaIEBai33Q',title:'Chill Out Space – Celestial Vision'},{id:'crDyjXmDb28',title:'Departures'},{id:'b_eLcfwnf6Y',title:'Film 4'}];
@@ -36,7 +45,7 @@ function setupMobileMenus(){
 setupMobileMenus();
 function showDialog(title,content){closeMobileMenus();clearMovement();dialog.classList.remove('film-view','reading-view');$('detail-title').textContent=title;$('detail-body').replaceChildren(content);if(!dialog.open)dialog.showModal()}
 $('detail-close').onclick=()=>dialog.close();dialog.addEventListener('close',()=>{if(dialog.open)return;$('detail-body').replaceChildren();dialog.classList.remove('film-view','reading-view');if(!started)try{getAudioBridge()?.setGain(gallerySession,1)}catch{}});dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
-function inspect(item){const a=el('div','art-detail'),im=el('img');im.src=item.src;im.alt=item.artist+' — '+item.title;const b=el('div');b.append(el('p','muted',item.artist),el('h3',null,item.title),el('p','muted',item.linde?'Linde exhibition · original title not yet supplied.':item.verified?'From the Wilf Frost exhibition.':'Descriptive label — original title not yet confirmed.'));if(item.source){const source=el('a','pill','Wilf’s website ↗');source.href=item.source;source.target='_blank';source.rel='noopener';b.append(source)}const shop=el('button','pill','Browse original art');shop.onclick=()=>openShop('Art');if(!item.linde)b.append(shop);a.append(im,b);showDialog(item.artist,a)}
+function inspect(item){const a=el('div','art-detail'),im=el('img');im.src=item.src;im.alt=item.artist+' — '+item.title;const b=el('div');b.append(el('p','muted',item.artist),el('h3',null,item.title),el('p','muted',item.sculpture?'Thames driftwood · approximately 40 cm tall. 3D interpretation from a front photograph; the depth and reverse are estimated.':item.linde?'Linde exhibition · original title not yet supplied.':item.verified?'From the Wilf Frost exhibition.':'Descriptive label — original title not yet confirmed.'));if(item.source){const source=el('a','pill','Wilf’s website ↗');source.href=item.source;source.target='_blank';source.rel='noopener';b.append(source)}const shop=el('button','pill','Browse original art');shop.onclick=()=>openShop('Art');if(!item.linde)b.append(shop);a.append(im,b);showDialog(item.artist,a)}
 function safeURL(value){try{const u=new URL(value,location.href);return ['http:','https:'].includes(u.protocol)?u.href:null}catch{return null}}
 function getProducts(){return productsPromise??=fetch('merch.json').then(r=>{if(!r.ok)throw Error('catalogue unavailable');return r.json()}).then(a=>Array.isArray(a)?a:[]).catch(()=>[])}
 async function openShop(filter='All'){
@@ -55,7 +64,7 @@ function openProduct(p){
 function openFilm(film){
  const frame=el('div','film-player'),iframe=el('iframe');iframe.title=film.title;iframe.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';iframe.allowFullscreen=true;iframe.referrerPolicy='strict-origin-when-cross-origin';iframe.src='https://www.youtube-nocookie.com/embed/'+film.id+'?autoplay=1&rel=0&playsinline=1';frame.append(iframe);const controls=el('div','film-switch');for(const f of films){const b=el('button','pill',f.title);b.setAttribute('aria-pressed',String(f.id===film.id));b.onclick=()=>openFilm(f);controls.append(b)}const external=el('a','pill','Open on YouTube ↗');external.href='https://www.youtube.com/watch?v='+film.id;external.target='_blank';external.rel='noopener';external.onclick=()=>dialog.close();controls.append(external);const content=document.createDocumentFragment();content.append(frame,controls);showDialog(film.title,content);dialog.classList.add('film-view');if(!started)try{getAudioBridge()?.setGain(gallerySession,0)}catch{}
 }
-function fallback(){const content=el('div'),grid=el('div','fallback-grid');for(const item of [...art,...lindeArt]){const b=el('button'),img=el('img');img.src=item.src;img.alt=item.artist+' '+item.title;b.append(img,el('small',null,item.title));b.onclick=()=>inspect(item);grid.append(b)}content.append(el('p','muted','Wilf Frost and Linde — the exhibitions in still images.'),grid);const shop=el('button','pill','Visit the gift shop');shop.onclick=()=>openShop();content.append(shop);showDialog('The exhibitions',content)}
+function fallback(){const content=el('div'),grid=el('div','fallback-grid');for(const item of [...art,...driftwoodExhibits,...lindeArt]){const b=el('button'),img=el('img');img.src=item.src;img.alt=item.artist+' '+item.title;b.append(img,el('small',null,item.title));b.onclick=()=>inspect(item);grid.append(b)}content.append(el('p','muted','Wilf Frost and Linde — the exhibitions in still images.'),grid);const shop=el('button','pill','Visit the gift shop');shop.onclick=()=>openShop();content.append(shop);showDialog('The exhibitions',content)}
 $('fallback-btn').onclick=fallback;for(let i=0;i<3;i++){const b=$('floor-'+i);if(b)b.onclick=()=>liftCall(i)};$('dome-play').onclick=()=>{if(!domeSource||domeLoadError){openFilm(films[0]);return}if(domeVideo.ended)domeVideo.currentTime=0;if(domeVideo.paused)playDome();else domeVideo.pause();updateDomeUI()};$('fullscreen').onclick=()=>{try{if(document.fullscreenElement){document.exitFullscreen()?.catch(()=>{})}else{document.documentElement.requestFullscreen?.()?.catch(()=>{})}}catch{}};document.addEventListener('fullscreenchange',()=>{$('fullscreen').textContent=document.fullscreenElement?'Minimise ⤡':'Fullscreen ⤢'});
 function setRoom(n){if(n===room&&$('room-name').textContent===names[n])return;room=n;$('room-name').textContent=names[n];if($('mobile-room-name'))$('mobile-room-name').textContent=names[n];document.querySelectorAll('[data-room]').forEach(x=>x.setAttribute('aria-current',String(x.dataset.room===n)))}
 function goRoom(n){closeMobileMenus();clearMovement();if(!camera||liftTravel)return;standUp();if(stairProgress!==null){level=stairProgress>=.5?1:0;stairProgress=null;camera.position.y=LEVEL*level+1.68}if(n==='upper'||n==='library'){liftCall(n==='upper'?1:2);return}if(level){liftCall(0,n);return}const p=places[n];if(!p)return;camera.position.set(p[0],1.68,p[1]);yaw=p[2];pitch=0;setRoom(n);clearMovement()}
@@ -145,6 +154,73 @@ function artFrame(item,x,z,rot,floorOffset=0){
  // Small accent spotlight illuminates the frame and surrounding plaster.
  const l=new THREE.SpotLight(0xffedda,40,9,Math.PI/5,.8,2);const normal=new THREE.Vector3(Math.sin(rot),0,Math.cos(rot));l.position.copy(g.position).addScaledVector(normal,2.7);l.position.y=6.9+floorOffset;l.target.position.copy(g.position);scene.add(l,l.target)
 }
+
+// The width silhouette is traced in source-photo pixel coordinates. Each row
+// becomes a rounded wooden cross-section, with a closed back, edges and ends.
+function driftwoodModel(item,photoSize,profile,depth,colors,x,z,rotation,baseY,texture){
+ const g=new THREE.Group();g.position.set(x,baseY,z);g.rotation.y=rotation;scene.add(g);
+ const [pw,ph]=photoSize,top=profile[0][0],bottom=profile.at(-1)[0],height=.40,scale=height/(bottom-top);
+ const centre=(Math.min(...profile.map(r=>r[1]))+Math.max(...profile.map(r=>r[2])))/2;
+ const divisions=8,palette=colors.map(c=>new THREE.Color(c));
+ const rgb=t=>{const q=t*(palette.length-1),i=Math.min(palette.length-2,Math.floor(q));return palette[i].clone().lerp(palette[i+1],q-i)};
+ function vertex(row,i,rear){
+  const [py,l,r]=profile[row],t=(py-top)/(bottom-top),u=i/divisions,q=u*2-1;
+  const px=l+(r-l)*u,xx=(px-centre)*scale,yy=(bottom-py)*scale;
+  const width=(r-l)*scale,thickness=Math.min(depth,width*.75)*(.94+.05*Math.sin(t*21)+.035*Math.cos(t*37));
+  const bow=thickness*(.12*Math.sin(Math.PI*u)),twist=.0018*Math.sin(t*16)*q;
+  return {p:[rear?xx*.965:xx,yy,rear?-thickness*.49+bow*.34+twist:thickness*.49+bow+twist],uv:[(px+(u<.5?1:-1)*Math.abs(q))/pw,1-py/ph],color:rgb(t)};
+ }
+ const fronts=profile.map((_,j)=>Array.from({length:divisions+1},(_,i)=>vertex(j,i,false)));
+ const backs=profile.map((_,j)=>Array.from({length:divisions+1},(_,i)=>vertex(j,i,true)));
+ const frontMat=material(0xffffff,.82,0,{map:texture,emissive:0xffffff,emissiveMap:texture,emissiveIntensity:.13,side:THREE.DoubleSide});
+ const rearMat=material(0xffffff,.88,0,{vertexColors:true,side:THREE.DoubleSide});
+ function surface(rows,mat,reverse=false){
+  const v=[],uv=[],col=[],idx=[],cols=rows[0].length;
+  for(const row of rows)for(const pt of row){v.push(...pt.p);uv.push(...pt.uv);col.push(pt.color.r,pt.color.g,pt.color.b)}
+  for(let j=0;j<rows.length-1;j++)for(let i=0;i<cols-1;i++){
+   const a=j*cols+i,b=a+1,c=a+cols,d=c+1;
+   if(reverse)idx.push(a,b,c,b,d,c);else idx.push(a,c,b,b,c,d);
+  }
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.setIndex(idx);geo.computeVertexNormals();
+  const mesh=new THREE.Mesh(geo,mat);mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.item=item;g.add(mesh);targets.push(mesh);
+ }
+ surface(fronts,frontMat);surface(backs,rearMat,true);
+ surface(profile.map((_,j)=>[backs[j][0],fronts[j][0]]),rearMat);
+ surface(profile.map((_,j)=>[fronts[j][divisions],backs[j][divisions]]),rearMat);
+ surface([backs[0],fronts[0]],rearMat);
+ surface([backs.at(-1),fronts.at(-1)],rearMat,true);
+ return g;
+}
+function buildWilfDriftwood(){
+ const z=-18,x=0,baseY=1.22;
+ // Shared central museum plinth: collision boundary matches its full footprint.
+ const baseMat=material(0xece7df,.66),recessMat=material(0x736d65,.86);
+ floorShadow(x,z,2.4,1.9);
+ box(1.48,1.17,.82,x,.615,z,baseMat,{collide:true});
+ box(1.38,.06,.72,x,.03,z,recessMat);
+ box(1.48,.02,.82,x,1.21,z,baseMat); // actual top at 1.22 m
+ const photo=driftwoodExhibits.map(item=>{
+  const t=textureLoader.load(item.src,()=>{renderer.shadowMap.needsUpdate=true});
+  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
+ });
+ // The first photograph contains two pieces. Preserve both individually.
+ const left=[[92,120,138],[97,109,144],[107,104,149],[122,102,154],[126,97,170],[132,88,184],[142,82,193],[161,81,204],[181,82,211],[205,84,214],[226,86,216],[245,90,216],[266,92,216],[289,93,216],[319,94,215],[346,96,214],[373,98,214],[397,99,214],[415,99,213],[432,99,210],[452,98,207],[473,98,204],[496,97,204],[521,98,204],[540,98,202],[562,100,199],[580,100,195],[594,103,190],[598,116,184]];
+ const right=[[114,350,374],[119,329,386],[128,315,391],[143,308,394],[162,305,397],[177,305,404],[191,306,410],[212,308,414],[237,310,415],[263,309,414],[288,307,417],[315,308,418],[340,308,418],[365,308,419],[390,308,421],[417,308,421],[442,309,422],[470,308,422],[500,308,423],[529,308,423],[551,309,423],[575,312,423],[588,319,420],[597,339,418]];
+ const number5=[[23,253,261],[28,244,270],[36,232,278],[50,218,281],[71,212,287],[91,212,291],[112,214,293],[136,214,295],[152,211,301],[163,210,312],[174,209,324],[190,208,327],[211,209,327],[245,210,327],[277,210,329],[307,210,331],[335,211,331],[365,212,332],[395,212,330],[425,212,329],[454,213,328],[485,213,330],[515,213,329],[545,213,329],[575,214,331],[605,216,332],[635,219,332],[660,220,331],[679,224,332],[694,238,331],[701,262,330],[707,310,325]];
+ driftwoodModel(driftwoodExhibits[0],[478,618],left,.060,[0xb791a5,0x92768c,0x50687c],-.44,z,.055,baseY,photo[0]);
+ driftwoodModel(driftwoodExhibits[0],[478,618],right,.052,[0xd2a18c,0x658e7e,0x615d7d],-.19,z-.022,-.08,baseY,photo[0]);
+ driftwoodModel(driftwoodExhibits[1],[542,718],number5,.048,[0xc5a0a5,0xb96c87,0x4f8198],.37,z,-.04,baseY,photo[1]);
+ // Quiet, eye-level labels and a focused pool of light, front and reverse.
+ for(const [item,cx] of [[driftwoodExhibits[0],-.315],[driftwoodExhibits[1],.37]]){
+  const label=makePlane(.48,.16,new THREE.MeshBasicMaterial({map:textTexture([item.title,'Wilf Frost · driftwood'],768,256),transparent:true,depthWrite:false}),cx,.98,z+.412,0);
+  label.userData.item=item;targets.push(label);
+ }
+ for(const [dz,power] of [[1.45,31],[-1.40,19]]){
+  const light=new THREE.SpotLight(0xfff0dc,power,6,Math.PI/7,.65,2);light.position.set(x,3.8,z+dz);light.target.position.set(x,1.42,z);scene.add(light,light.target);
+ }
+}
+
 function shopDisplay(x,z,rot,title,subtitle,filter){
  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);floorShadow(x,z,4.2,2.7);
  box(3.5,.9,1.15,0,.45,0,wood,{parent:g});box(3.5,.08,1.2,0,.94,0,plinth,{parent:g});
@@ -1234,6 +1310,7 @@ function build(){
  doorwayPlaque(['ATRIUM'],10.21,2.08,-4.25,Math.PI/2);
 
  doorwayPlaque(['THE GARDENS'],0,5.87,-26.92,0,3.0);artFrame(art[0],-5,-26.91,0);artFrame(art[1],5,-26.91,0);artFrame(art[2],-9.91,-18,Math.PI/2);artFrame(art[3],9.91,-18,-Math.PI/2);
+ buildWilfDriftwood();
  artFrame(art[4],-29.91,-4,Math.PI/2);artFrame(art[5],-29.91,4,Math.PI/2);artFrame(art[6],-20,-8.91,0);artFrame(art[7],-20,8.91,Math.PI);
 
 
