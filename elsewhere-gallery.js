@@ -1840,7 +1840,7 @@ function updateLightVisibility(){const now=performance.now();if(started&&now-las
   l.visible=floor===activeFloor&&reach&&lightInView(l,pos)&&(l.userData.sculptureAccent||buildingLightLevel>.001)&&(l.userData.libraryOverhead||!l.userData.libraryDaylight||daylight>.015);
   if(l.visible)candidates.push([l,camera.position.distanceToSquared(pos)]);
  }
- if(mobileRecovery){for(const [l] of interiorLights)if(l.parent!==liftCabin)l.visible=false;}
+ if(mobileRecovery){candidates.sort((a,b)=>a[1]-b[1]);for(let i=0;i<candidates.length;i++)candidates[i][0].visible=i<6;}
  const outsideCandidates=[];
  for(const [l] of exteriorLights){let pos=lightPositions.get(l);if(!pos){pos=l.getWorldPosition(new THREE.Vector3());lightPositions.set(l,pos)}
   const distance=camera.position.distanceToSquared(pos);l.visible=false;
@@ -1848,8 +1848,8 @@ function updateLightVisibility(){const now=performance.now();if(started&&now-las
  }
  // Keep the existing six-light exterior budget, but choose the nearest
  // potentially contributing lights rather than the first six in the list.
- outsideCandidates.sort((a,b)=>a[1]-b[1]);for(let i=0;i<Math.min(mobileRecovery?0:6,outsideCandidates.length);i++)outsideCandidates[i][0].visible=true;
- if(activeLightLevel!==key){activeLightLevel=key;updateLibraryLighting()}if(mobileRecovery&&ambientLight)ambientLight.intensity=Math.max(ambientLight.intensity,1.35);
+ outsideCandidates.sort((a,b)=>a[1]-b[1]);for(let i=0;i<Math.min(mobileRecovery?3:6,outsideCandidates.length);i++)outsideCandidates[i][0].visible=true;
+ if(activeLightLevel!==key){activeLightLevel=key;updateLibraryLighting()}if(mobileRecovery&&ambientLight)ambientLight.intensity=Math.max(ambientLight.intensity,.65);
 }
 function setTimeOfDay(hour){
  dayHour=((Number(hour)%24)+24)%24;const theta=(dayHour-6)/24*Math.PI*2,alt=Math.sin(theta);
@@ -1939,7 +1939,7 @@ function updatePondAudio(){
 
 function build(){
  const detail=pbrSet('wall'),marble=pbrSet('marble'),timber=pbrSet('wood');detail.map.userData.wallFinish=true;
- stone=concreteMaterial(0xffffff,.55,marble);stone.normalScale.set(.21,.21);stone.envMapIntensity=.32;stone.roughness=.64;
+ stone=concreteMaterial(0xffffff,.55,marble);stone.normalScale.set(.21,.21);stone.envMapIntensity=.48;stone.roughness=.58;
  wall=concreteMaterial(0xe5e2dc,.90,detail);ceiling=concreteMaterial(0xece7df,.91,detail,THREE.DoubleSide);archStone=concreteMaterial(0xd0cdc6,.85,detail);
  glass=new THREE.MeshPhysicalMaterial({color:0xc9d2d0,roughness:.08,metalness:.08,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide,envMapIntensity:.7});
  wood=material(0xdfc9af,.70,.0,{...timber,normalScale:new THREE.Vector2(.25,.25),envMapIntensity:.45});wood.userData.wood=true;
@@ -1974,7 +1974,7 @@ function build(){
  renderer.shadowMap.needsUpdate=true
  });buildWorld();scopeBuild('garden',buildGarden);closeAtriumRoofCorners();buildUpperGallery();buildLibrary();carveLiftShaft();buildLift();const beforeDome=new Set(scene.children);buildDome();for(const obj of scene.children)if(!beforeDome.has(obj))obj.traverse(o=>o.layers.enable(2));buildSlidingDoors();exteriorShell();
  // Architectural sky: a single soft directional source and diffuse environmental fill.
- for(const [x,z] of [[-5,-4],[5,-4],[-5,4],[5,4]]){const lamp=new THREE.PointLight(0xffe9cf,39,12,2);lamp.position.set(x,5.75,z);scene.add(lamp)}const hemi=new THREE.HemisphereLight(0xeaf4ff,0xb6aea1,1.7);ambientLight=hemi;hemi.layers.enable(2);scene.add(hemi);const sun=new THREE.DirectionalLight(0xfff4df,2.1);sunLight=sun;sun.position.set(-25,40,5);sun.target.position.set(0,0,-23);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.camera,{left:-59,right:59,top:59,bottom:-59,near:1,far:145});sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;sun.shadow.radius=3;scene.add(sun,sun.target);addNightLighting();updateLocalClock(performance.now(),true);updateLightVisibility()
+ for(const [x,z] of [[-5,-4],[5,-4],[-5,4],[5,4]]){const lamp=new THREE.PointLight(0xffe9cf,39,12,2);lamp.position.set(x,5.75,z);scene.add(lamp)}const hemi=new THREE.HemisphereLight(0xeaf4ff,0xb6aea1,1.7);ambientLight=hemi;hemi.layers.enable(2);scene.add(hemi);const sun=new THREE.DirectionalLight(0xfff4df,2.1);sunLight=sun;sun.position.set(-25,40,5);sun.target.position.set(0,0,-23);sun.castShadow=true;sun.shadow.mapSize.set(mobileRecovery?1024:1536,mobileRecovery?1024:1536);Object.assign(sun.shadow.camera,{left:-59,right:59,top:59,bottom:-59,near:1,far:145});sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;sun.shadow.radius=3;scene.add(sun,sun.target);addNightLighting();updateLocalClock(performance.now(),true);updateLightVisibility()
 }
 function groundBuilding(x,z){return (Math.abs(x)<10.3&&z>-27.35&&z<9.3)||(Math.abs(x)<30.3&&Math.abs(z)<9.3)||(Math.abs(x)<2.85&&z>8.6&&z<13.1)||Math.hypot(x,z-DOME.z)<DOME.r+.25}
 function walkable(x,z){
@@ -2114,7 +2114,7 @@ function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){l
 async function start(){
  try{
   try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js')}catch{THREE=await import('https://unpkg.com/three@0.160.1/build/three.module.js')}
-  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=!mobileRecovery;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
+  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
   scene=new THREE.Scene();scene.background=new THREE.Color(0xc9dce7);scene.fog=new THREE.Fog(0x65746a,38,112);camera=new THREE.PerspectiveCamera(Number($('fov-slider').value)||90,innerWidth/innerHeight,.10,310);THREE.Cache.enabled=true;
   const loading=$('loading'),status=$('load-status'),bar=document.createElement('progress');bar.max=100;bar.value=0;bar.setAttribute('aria-label','Gallery asset loading');bar.style.cssText='display:block;width:min(260px,65vw);height:6px;margin:18px auto;accent-color:#c5b99c';status.after(bar);status.textContent='Preparing Elsewhere…';
   const manager=new THREE.LoadingManager();let failures=0,settled=false,resolveAssets;const assets=new Promise(resolve=>{resolveAssets=resolve});manager.onProgress=(url,loaded,total)=>{bar.value=Math.min(95,Math.floor(loaded/Math.max(1,total)*95));status.textContent='Loading gallery · '+Math.floor(bar.value)+'%'};manager.onError=()=>{failures++};manager.onLoad=()=>{settled=true;resolveAssets()};
