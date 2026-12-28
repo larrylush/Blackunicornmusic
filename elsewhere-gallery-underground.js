@@ -486,16 +486,47 @@ function outlook(x,z,rot){
 }
 function updateOutlooks(){for(const {group,shift} of outlooks){const pos=group.worldToLocal(camera.position.clone());if(pos.z<.4)continue;const d=Math.max(2.5,pos.z);shift.value.set(THREE.MathUtils.clamp(pos.x/d,-1.2,1.2)*.045,THREE.MathUtils.clamp((pos.y-.3)/d,-1.2,1.2)*.035)}}
 
+
+const TERRAIN_HILLS=[[26.3,-44.5,9.0,10.5,3.2],[-22.5,-48.5,10,8.5,1.9],[40,18,8.5,12,1.4],[-42,14,7.5,10,1.4],[5,41,12,8,1.1]];
+function terrainRaw(x,z){
+ let h=0;for(const [cx,cz,rx,rz,y] of TERRAIN_HILLS){const t=1-((x-cx)/rx)**2-((z-cz)/rz)**2;if(t>0)h+=y*t*t}
+ // Keep the sauna courtyard, foundations, water and escape landing flat.
+ const sx=Math.max(35.3-x,0,x-45.8),sz=Math.max(-57-z,0,z+43.5),d=Math.hypot(sx,sz),q=Math.min(1,d/2.5);
+ return h*q*q*(3-2*q)
+}
+// Piecewise-linear height matches the actual ground triangles. This same
+// function is used for the camera and path mesh, avoiding floating or clipping.
+function terrainHeight(x,z){
+ const step=1,x0=Math.floor(x/step)*step,z0=Math.floor(z/step)*step,u=(x-x0)/step,v=(z-z0)/step;
+ const a=terrainRaw(x0,z0),b=terrainRaw(x0+step,z0),c=terrainRaw(x0,z0+step),d=terrainRaw(x0+step,z0+step);
+ return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v)
+}
 function gardenGroundTexture(kind){
  const c=document.createElement('canvas');c.width=c.height=512;const ctx=c.getContext('2d');let seed=731;const rand=()=>{seed=seed*16807%2147483647;return seed/2147483647};
- ctx.fillStyle=kind==='grass'?'#374a32':'#827665';ctx.fillRect(0,0,512,512);
- for(let i=0;i<47000;i++){const x=rand()*512,y=rand()*512,L=rand();ctx.fillStyle=kind==='grass'?(L<.33?'#2b3826':L<.67?'#546b43':'#66694a'):(L<.34?'#5f5646':L<.68?'#a6987e':'#84765f');ctx.globalAlpha=.32+rand()*.45;ctx.fillRect(x,y,kind==='grass'?1+rand()*1.8:1+rand()*3,kind==='grass'?2+rand()*5:1+rand()*2.5)}
+ const grids=[5,17,59].map(n=>({n,a:Array.from({length:n*n},rand)}));
+ const noise=(g,x,y)=>{const xx=x/512*g.n,yy=y/512*g.n,i=Math.floor(xx),j=Math.floor(yy),fx=xx-i,fy=yy-j,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy),get=(a,b)=>g.a[(b%g.n)*g.n+a%g.n];return (get(i,j)*(1-u)+get(i+1,j)*u)*(1-v)+(get(i,j+1)*(1-u)+get(i+1,j+1)*u)*v};
+ const img=ctx.createImageData(512,512),p=img.data,grass=kind==='grass';
+ for(let y=0;y<512;y++)for(let x=0;x<512;x++){const broad=noise(grids[0],x,y)-.5,med=noise(grids[1],x,y)-.5,fine=noise(grids[2],x,y)-.5,grain=rand()-.5,j=(y*512+x)*4;
+  const shade=broad*25+med*19+fine*12+grain*6;
+  p[j]=(grass?79:151)+shade+(grass?9*broad:0);p[j+1]=(grass?90:143)+shade+(grass?3*med:0);p[j+2]=(grass?60:126)+shade;p[j+3]=255
+ }ctx.putImageData(img,0,0);
+ // Small, subdued features rather than high-contrast digital stippling.
+ if(grass){for(let i=0;i<5000;i++){const x=rand()*512,y=rand()*512;ctx.strokeStyle=rand()<.48?'rgba(152,158,103,.13)':'rgba(42,59,31,.14)';ctx.lineWidth=.55+rand()*.65;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(rand()-.5)*2,y-1-rand()*3);ctx.stroke()}}
+ else{for(let i=0;i<5900;i++){const x=rand()*512,y=rand()*512,r=.35+rand()*1.25,gray=113+rand()*73;ctx.fillStyle='rgba('+Math.round(gray+9)+','+Math.round(gray+4)+','+Math.round(gray-6)+',.44)';ctx.beginPath();ctx.ellipse(x,y,r,r*(.5+rand()*.5),rand()*Math.PI,0,Math.PI*2);ctx.fill()}}
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t
 }
 function gardenPath(points,width,mat,closed=false){
- const curve=new THREE.CatmullRomCurve3(points.map(([x,z])=>new THREE.Vector3(x,.025,z)),closed);const n=closed?160:60,vs=[],uv=[],idx=[];
- for(let i=0;i<=n;i++){const u=i/n,p=curve.getPointAt(u),t=curve.getTangentAt(u);for(const d of [-1,1]){const x=p.x+t.z*width*.5*d,z=p.z-t.x*width*.5*d;vs.push(x,.025,z);uv.push(x/2,z/2)}if(i<n){const j=i*2;idx.push(j,j+2,j+1,j+1,j+2,j+3)}}
- const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vs,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,mat);mesh.receiveShadow=true;scene.add(mesh)
+ const curve=new THREE.CatmullRomCurve3(points.map(([x,z])=>new THREE.Vector3(x,0,z)),closed);const n=Math.max(32,Math.ceil(curve.getLength()/.48)),columns=6,vs=[],uv=[],edge=[],idx=[];
+ for(let i=0;i<=n;i++){const u=i/n,p=curve.getPointAt(u),t=curve.getTangentAt(u),w=width*(.96+.04*Math.sin(u*Math.PI*12)+.02*Math.sin(u*Math.PI*23));
+  for(let j=0;j<=columns;j++){const d=j/columns*2-1,x=p.x+t.z*w*.5*d,z=p.z-t.x*w*.5*d;vs.push(x,terrainHeight(x,z)+.028,z);uv.push(x/2.4,z/2.4);edge.push(d);
+   if(i<n&&j<columns){const k=i*(columns+1)+j,l=k+columns+1;idx.push(k,l,k+1,k+1,l,l+1)}
+  }
+ }
+ if(!mat.userData.softPath){mat.userData.softPath=true;mat.transparent=true;mat.depthWrite=true;mat.alphaTest=.035;
+  mat.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float aPathEdge; varying float vPathEdge;').replace('#include <begin_vertex>','#include <begin_vertex>\nvPathEdge=aPathEdge;');shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vPathEdge;').replace('#include <alphatest_fragment>','float margin=.78+.055*sin(vMapUv.x*51.)*sin(vMapUv.y*38.);diffuseColor.a*=1.-smoothstep(margin,1.,abs(vPathEdge));\n#include <alphatest_fragment>')};
+  mat.customProgramCacheKey=()=> 'soft-gravel-path-v1';mat.needsUpdate=true
+ }
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vs,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setAttribute('aPathEdge',new THREE.Float32BufferAttribute(edge,1));geo.setIndex(idx);geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,mat);mesh.receiveShadow=true;mesh.renderOrder=1;scene.add(mesh)
 }
 const SAUNA={x:40.5,z:-51.5,half:2.08,y0:.10,y1:2.86,depth:3.85,doorX:-.94,doorW:1.08};
 let saunaRoot=null,saunaDoor=null,saunaDoorOpen=0,saunaMood='blue',saunaCeilingLed=null,saunaLights=[],saunaLeds=[],saunaSeats=[],saunaBenchPolygons=[];
@@ -723,7 +754,7 @@ function buildSunleaf(){
  // stay separate. No extra reflection, shadow or volumetric render pass.
  batchFurniture(root);
  const gravel=material(0xffffff,.94,0,{map:gardenGroundTexture('gravel'),side:THREE.DoubleSide});
- gardenPath([[15,-34],[23,-36.5],[31,-41],[36.5,-44.45],[a.x,a.z+7.05]],2.25,gravel);
+ gardenPath([[15,-34],[23,-34],[33,-35],[38.8,-39],[a.x,a.z+7.05]],1.85,gravel);
 }
 let saunaBounds=null,saunaFrustum=null,saunaProjection=null;
 function updateSunleaf(dt){
@@ -743,49 +774,10 @@ function updateSunleaf(dt){
 
 let gardenNature=null;
 function buildGardenNature(){
- // Static, curved foliage in geographically bounded batches. No billboard trees,
- // individual leaf objects, alpha textures, dynamic lamps or extra shadow passes.
- const beds=[[-20,-41,1.1],[-20,-55,1.25],[-31,-29,1.2],[-39,-24,.95],[-12,-34,.80],[-14,-54,.85],[-24,-16,.9],[20,-52,1.25],[28,-54,.95],[33,-48,1.05],[44,-33,.95],[12,-34,.75],[18,-46,.85],[32,13,.85],[-31,18,.95],[19,31,1.0],[-19,31,1.0]];
- const palms=[[-23,-51,3.8],[-32,-32,4.2],[-16,-37,3.3],[23,-55,4.0],[34,-49,3.4],[44,-30,3.7],[-34,22,3.8],[29,27,3.5]];
+ // The garden is intentionally minimalist for now. Sparse atmosphere sources
+ // are only coordinates, not modelled trees, planters or collision obstacles.
+ const beds=[[-20,-41],[-20,-55],[-31,-29],[-39,-24],[-12,-34],[-14,-54],[-24,-16],[20,-52],[28,-54],[33,-48],[44,-33],[12,-34],[18,-46],[32,13],[-31,18],[19,31],[-19,31]];
  let seed=846129;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
- const plantMat=material(0xffffff,.82,0,{vertexColors:true,side:THREE.DoubleSide,envMapIntensity:.12});
- const batches=Array.from({length:6},()=>({v:[],c:[],i:[]}));
- const bucket=(x,z)=>batches[(z<-35?0:z<0?2:4)+(x>=0?1:0)];
- function leaf(batch,origin,angle,len,width,rise,droop,tint,segments=7){
-  const base=batch.v.length/3,dx=Math.cos(angle),dz=Math.sin(angle),sx=-dz,sz=dx;
-  for(let k=0;k<=segments;k++){
-   const t=k/segments,outline=Math.pow(Math.max(.001,Math.sin(Math.PI*t)),.72),w=width*outline*(1-.18*t),r=len*t,y=rise*Math.sin(t*Math.PI*.72)-droop*t*t;
-   for(const side of [-1,0,1]){const edge=Math.abs(side),rib=(side===0?.025:0)*outline,twist=.12*Math.sin(t*Math.PI*1.6)*side;
-    batch.v.push(origin[0]+dx*r+sx*w*side,origin[1]+y+rib+twist-edge*w*.20,origin[2]+dz*r+sz*w*side);
-    const shade=(side===0?1.18:.82+.15*side)*(.72+.28*t);batch.c.push(tint[0]*shade,tint[1]*shade,tint[2]*shade);
-   }
-   if(k<segments)for(let j=0;j<2;j++){const a=base+3*k+j,b=a+3;batch.i.push(a,b,a+1,a+1,b,b+1)}
-  }
- }
- function trunk(batch,x,z,height,r){
-  const base=batch.v.length/3,n=9,segments=6;
-  for(let j=0;j<=segments;j++){const t=j/segments,rr=r*(1-.38*t),xx=x+.22*t*t,zz=z+.15*t;
-   for(let k=0;k<n;k++){const a=k/n*2*Math.PI,c=.70+.21*Math.sin(k*2.7+j*.9);batch.v.push(xx+rr*Math.cos(a),height*t,zz+rr*Math.sin(a));batch.c.push(.25*c,.16*c,.085*c);if(j<segments){const i=base+j*n+k,q=base+j*n+(k+1)%n;batch.i.push(i,q,i+n,q,q+n,i+n)}}}
- }
- for(const [x,z,scale] of beds){const batch=bucket(x,z);
-  for(let cl=0;cl<3;cl++){const cx=x+(rand()-.5)*1.5*scale,cz=z+(rand()-.5)*1.5*scale;
-   // Broad glossy subtropical leaves with a raised midrib and folded margins.
-   const tint=[.072+rand()*.04,.27+rand()*.10,.075+rand()*.055];
-   for(let k=0;k<6;k++){const a=k*Math.PI/3+rand()*.48,L=scale*(.78+rand()*.75);leaf(batch,[cx,.08,cz],a,L,L*.225,L*.75,L*.35,tint,7)}
-   for(let k=0;k<4;k++){const a=k*Math.PI/2+rand()*.7,L=scale*(.65+rand()*.62);leaf(batch,[cx,.1,cz],a,L,L*.085,L*.45,L*.28,[.12,.33,.09],5)}
-  }
- }
- for(const [x,z,height] of palms){const batch=bucket(x,z);trunk(batch,x,z,height,.16);
-  // Arching palm rachises and tapered leaflets, all in the same foliage mesh.
-  const crown=[x+.22,height,z+.15],spin=rand()*Math.PI;
-  for(let j=0;j<7;j++){const angle=spin+j*2*Math.PI/7,dx=Math.cos(angle),dz=Math.sin(angle),L=2.1+rand()*.70,tint=[.073+rand()*.035,.25+rand()*.09,.065+rand()*.035];
-   leaf(batch,crown,angle,L,.032,.58,.76,[.18,.27,.075],8);
-   for(let k=1;k<=7;k++){const t=k/8,center=[crown[0]+dx*L*t,crown[1]+.58*Math.sin(t*Math.PI*.72)-.76*t*t,crown[2]+dz*L*t],span=(.39+.32*Math.sin(t*Math.PI))*(1-.40*t);
-    for(const side of [-1,1])leaf(batch,center,angle+side*1.02,span,span*.13,.09,.19,tint,4);
-   }
-  }walls.push({mesh:null,cx:x,cz:z,radius:.23});
- }
- for(const b of batches){if(!b.v.length)continue;const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(b.v,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(b.c,3));geo.setIndex(b.i);geo.computeVertexNormals();geo.computeBoundingSphere();const mesh=new THREE.Mesh(geo,plantMat);mesh.name='Subtropical garden foliage';mesh.receiveShadow=true;scene.add(mesh)}
  // Low drifting ground mist: one small batched mesh, no ray-marching.
  const mv=[],mu=[],mi=[];
  for(const [x,z,w,d,y] of [[-12,-48,15,12,.34],[11,-49,14,12,.42],[-21,-42,15,10,.63],[21,-43,16,11,.70],[-30,-20,15,8,.35],[34,-25,15,10,.43],[-8,-55,12,8,.78],[10,-56,13,9,.50]]){
@@ -797,7 +789,7 @@ function buildGardenNature(){
  fragmentShader:'varying vec2 vUV;varying vec3 vWorld;uniform float uTime;uniform float uNight;void main(){vec2 p=vWorld.xz*.19;float a=sin(p.x+uTime*.08)*sin(p.y*.82-uTime*.055);float b=sin(p.x*.55+p.y*.63+uTime*.045);float edge=pow(max(0.,sin(vUV.x*3.14159)*sin(vUV.y*3.14159)),1.6);float nearFade=smoothstep(.35,2.1,distance(cameraPosition,vWorld));gl_FragColor=vec4(.54,.65,.76,edge*nearFade*(.075+.065*(a*.5+b*.5+.5))*uNight);}'});
  const mist=new THREE.Mesh(mg,mistMat);mist.name='Low nocturnal garden mist';mist.visible=false;mist.renderOrder=2;scene.add(mist);
  // Fireflies are soft GPU point sprites, not individual lights.
- const fv=[],fp=[];for(let i=0;i<56;i++){const bed=beds[i%beds.length];fv.push(bed[0]+(rand()-.5)*4, .45+rand()*1.9,bed[1]+(rand()-.5)*4);fp.push(rand()*Math.PI*2)}
+ const fv=[],fp=[];for(let i=0;i<56;i++){const bed=beds[i%beds.length];{const x=bed[0]+(rand()-.5)*4,z=bed[1]+(rand()-.5)*4;fv.push(x,terrainHeight(x,z)+.45+rand()*1.9,z)}fp.push(rand()*Math.PI*2)}
  const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.Float32BufferAttribute(fv,3));fg.setAttribute('aPhase',new THREE.Float32BufferAttribute(fp,1));fg.computeBoundingSphere();fg.boundingSphere.radius+=2;
  const fireMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,uniforms:{uTime:{value:0},uNight:{value:0}},
  vertexShader:'attribute float aPhase;uniform float uTime;varying float vGlow;void main(){vec3 p=position+vec3(sin(uTime*.58+aPhase)*.75,sin(uTime*.71+aPhase*2.)*.38,cos(uTime*.42+aPhase)*.65);vec4 mv=modelViewMatrix*vec4(p,1.);float d=-mv.z;vGlow=pow(max(0.,sin(uTime*(.48+.12*sin(aPhase))+aPhase*2.)),4.)*smoothstep(.2,2.,d)*(1.-smoothstep(27.,48.,d));gl_Position=projectionMatrix*mv;gl_PointSize=clamp(125./max(d,1.),2.,11.);}',
@@ -834,7 +826,7 @@ function updateGardenNature(now){
 function buildGarden(){
  const gravel=material(0xffffff,.94,0,{map:gardenGroundTexture('gravel'),side:THREE.DoubleSide});
  const loop=Array.from({length:16},(_,i)=>{const a=i/16*Math.PI*2;return [8.8*Math.sin(a),-44+10.3*Math.cos(a)]});
- gardenPath(loop,2.7,gravel,true);gardenPath([[0,-27.08],[0,-30.8],[0,-33.95]],3.35,gravel);
+ gardenPath(loop,2.25,gravel,true);gardenPath([[0,-27.08],[0,-30.8],[0,-33.95]],2.8,gravel);
  gardenPath([[-8.75,-44],[-11.8,-44.5],[-14,-48],[-15,-52.7]],2.1,gravel);
  gardenPath([[8.75,-44],[12,-44.4],[14.5,-39],[15,-34]],2.1,gravel);
  gardenPath([[0,-54.1],[0,-55.65]],2.2,gravel);
@@ -844,28 +836,6 @@ function buildGarden(){
  // The continuous world panorama is built by buildWorld().
  // Quiet forest clearing: no billboard vegetation or ornamental planters.
  bench(-12.4,-39,true);bench(12.1,-49,true);bench(-4.2,-55.2);bench(4.2,-32.1);
- // Quiet little groups of real, curved ornamental grasses. One mesh for all
- // blades, no spheres, billboard trees, alpha sorting, or animated foliage.
- const blades=[],indices=[],colors=[];let seed=918273;
- const rand=()=>{seed=seed*16807%2147483647;return seed/2147483647};
- function tuft(x,z,size){
-  const count=21;
-  for(let j=0;j<count;j++){
-   const a=rand()*Math.PI*2,dx=Math.cos(a),dz=Math.sin(a),l=size*(.55+rand()*.65),bend=l*(.34+rand()*.60),width=size*(.042+rand()*.036),off=rand()*size*.15;
-   const shade=new THREE.Color().setRGB(.12+rand()*.075,.19+rand()*.085,.075+rand()*.07);
-   const base=blades.length/3;
-   for(let k=0;k<=4;k++){
-    const t=k/4,h=l*(t-.20*t*t),r=off+bend*t*t,w=width*(1-t)*.5+.001;
-    for(const side of [-1,1]){blades.push(x+dx*r+dz*w*side,.012+h,z+dz*r-dx*w*side);colors.push(shade.r*(.62+.52*t),shade.g*(.68+.46*t),shade.b*(.66+.48*t))}
-    if(k<4){const i=base+2*k;indices.push(i,i+2,i+1,i+1,i+2,i+3)}
-   }
-  }
- }
- for(const side of [-1,1])for(const [x,z,count] of [[15.8,-39,4],[17.8,-47,5],[11.3,-56.4,4]]){
-  for(let i=0;i<count;i++)tuft(side*(x+(rand()-.5)*.8),z+(i-(count-1)/2)*.75,.48+rand()*.28);
- }
- const planting=new THREE.BufferGeometry();planting.setAttribute('position',new THREE.Float32BufferAttribute(blades,3));planting.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));planting.setIndex(indices);planting.computeVertexNormals();
- const grasses=new THREE.Mesh(planting,material(0xffffff,.96,0,{vertexColors:true,side:THREE.DoubleSide,envMapIntensity:.12}));grasses.name='small-ornamental-grass-beds';grasses.receiveShadow=true;scene.add(grasses);
  buildEntranceSign();buildSunleaf();buildGardenNature();
 }
 let entranceSignMaterial=null;
@@ -970,7 +940,7 @@ function sector(rx,rz,r0,r1,a0,a1,top,depth,mat,segments=12){
  const v=[],idx=[],uv=[];for(let i=0;i<=segments;i++){const a=a0+(a1-a0)*i/segments;for(const [r,y] of [[r0,top],[r1,top],[r1,top-depth],[r0,top-depth]]){const x=rx*r*Math.cos(a),z=rz*r*Math.sin(a);v.push(x,y,z);uv.push(x*.21,z*.21)}if(i<segments){const k=i*4;for(let j=0;j<4;j++){const h=(j+1)%4;idx.push(k+j,k+4+j,k+h,k+h,k+4+j,k+4+h)}}}
  idx.push(0,1,2,0,2,3);const k=segments*4;idx.push(k,k+2,k+1,k,k+3,k+2);return surface(v,idx,mat,uv)
 }
-function tryWalk(x,z){if(!walkable(x,z))return false;camera.position.x=x;camera.position.z=z;updateEscapeElevation(x,z);return true}
+function tryWalk(x,z){if(!walkable(x,z))return false;camera.position.x=x;camera.position.z=z;updateEscapeElevation(x,z);if(level===0&&!escapeActive)camera.position.y=1.68+terrainHeight(x,z);return true}
 // A full third floor, enclosed by panoramic glazing with a shallow glass dome.
 const libraryBooks=[
  {id:'alice',title:"Alice's Adventures in Wonderland",author:'Lewis Carroll',pg:11},
@@ -1636,13 +1606,19 @@ function updateDome(dt,now){
  if(domeMaterial)domeMaterial.uniforms.uClock.value=now*.001;if(inside)updateDomeUI();else if(!$('dome-hud').hidden)$('dome-hud').hidden=true
 }
 function buildWorld(){
- const lawnTex=gardenGroundTexture('grass');lawnTex.repeat.set(70,70);
- const lawn=material(0xffffff,.93,0,{map:lawnTex,transparent:true,depthWrite:false,fog:false});
- lawn.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGardenWorld;').replace('#include <begin_vertex>','#include <begin_vertex>\nvGardenWorld=(modelMatrix*vec4(position,1.)).xyz;');shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vGardenWorld;').replace('#include <opaque_fragment>','float edge=length(vGardenWorld.xz-vec2(0.,-7.));float verge=smoothstep(46.,76.,edge+2.7*sin(vGardenWorld.x*.17)+2.4*sin(vGardenWorld.z*.15));diffuseColor.rgb*=mix(vec3(1.),vec3(.55,.64,.50),verge);diffuseColor.a*=1.-smoothstep(54.,104.,edge);\n#include <opaque_fragment>')};
- lawn.customProgramCacheKey=()=> 'garden-fade-v11';floorPlane(218,218,0,-.055,-7,lawn);
+ const lawnTex=gardenGroundTexture('grass');lawnTex.repeat.set(78,78);
+ const lawn=material(0xffffff,.93,0,{map:lawnTex,transparent:true,depthWrite:true,alphaTest:.02,fog:false});
+ lawn.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGardenWorld;').replace('#include <begin_vertex>','#include <begin_vertex>\nvGardenWorld=(modelMatrix*vec4(position,1.)).xyz;');shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vGardenWorld;').replace('#include <alphatest_fragment>','float edge=length(vGardenWorld.xz-vec2(0.,-7.));float verge=smoothstep(46.,76.,edge+2.7*sin(vGardenWorld.x*.17)+2.4*sin(vGardenWorld.z*.15));float field=.96+.07*sin(vGardenWorld.x*.18+sin(vGardenWorld.z*.12))+.04*sin(vGardenWorld.z*.31-vGardenWorld.x*.09);diffuseColor.rgb*=field*mix(vec3(1.),vec3(.64,.71,.58),verge);diffuseColor.a*=1.-smoothstep(54.,104.,edge);\n#include <alphatest_fragment>')};
+ lawn.customProgramCacheKey=()=> 'garden-fade-v12';
+ // A single terrain mesh uses 1m resolution around walkable grounds, and
+ // broad outer skirts beyond the walkable boundary where the lawn fades out.
+ const xs=[-109,-80,...Array.from({length:109},(_,i)=>i-54),80,109],zs=[-116,-85,...Array.from({length:119},(_,i)=>i-64),80,102],verts=[],uv=[],indices=[];
+ for(const z of zs)for(const x of xs){verts.push(x,terrainHeight(x,z)-.055,z);uv.push((x+109)/218,(z+116)/218)}
+ for(let j=0;j<zs.length-1;j++)for(let i=0;i<xs.length-1;i++){const a=j*xs.length+i,b=a+1,c=a+xs.length,d=c+1;indices.push(a,c,b,b,c,d)}
+ const groundGeo=new THREE.BufferGeometry();groundGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));groundGeo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));groundGeo.setIndex(indices);groundGeo.computeVertexNormals();groundGeo.computeBoundingSphere();const ground=new THREE.Mesh(groundGeo,lawn);ground.name='Gently contoured garden landscape';ground.receiveShadow=true;scene.add(ground);
  const pathMat=material(0xffffff,.86,0,{map:gardenGroundTexture('gravel'),side:THREE.DoubleSide});
  // A continuous, walkable courtyard circuit surrounds the actual museum footprint.
- gardenPath([[-35,-2],[-38,-15],[-21,-30],[0,-32],[22,-30],[39,-15],[39,9],[24,22],[16,34],[0,38],[-17,34],[-29,19],[-37,9]],3.5,pathMat,true);
+ gardenPath([[-35,-2],[-38,-15],[-21,-30],[0,-32],[22,-30],[39,-15],[39,9],[24,22],[16,34],[0,38],[-17,34],[-29,19],[-37,9]],2.7,pathMat,true);
  setupSky();
  // The distant forest is the photograph. Leave the lawn open and let
  // the slightly darker woodland verge merge smoothly with that horizon.
