@@ -4,7 +4,7 @@ const visitKey='elsewhere-gallery-walk-dev-visit-v1';
 let lowRes=matchMedia('(pointer:coarse)').matches;
 try{const saved=localStorage.getItem('elsewhere-low-res');if(saved!==null)lowRes=saved==='1'}catch{}
 function syncLowRes(){const b=$('low-res');if(b){b.textContent='Mobile / Low Res: '+(lowRes?'On':'Off');b.setAttribute('aria-pressed',String(lowRes))}}
-function toggleLowRes(){lowRes=!lowRes;try{localStorage.setItem('elsewhere-low-res',lowRes?'1':'0')}catch{}syncLowRes();if(renderer)resize();for(const reflection of [pondReflection,meditationReflection])if(reflection){reflection.uniforms.uLiveReflection.value=lowRes?0:1;reflection.invalidate()}}
+function toggleLowRes(){lowRes=!lowRes;try{localStorage.setItem('elsewhere-low-res',lowRes?'1':'0')}catch{}syncLowRes();if(renderer)resize();if(pondReflection){pondReflection.uniforms.uLiveReflection.value=lowRes?0:1;pondReflection.invalidate()}}
 $('low-res').addEventListener('click',toggleLowRes);syncLowRes();
 const artworkLabels=[
  {title:'Happy in Their Skins',verified:true,source:'https://www.wilfisms.com/buy-art#comp-mj92wifb'},
@@ -656,6 +656,7 @@ function meadowTexture(){
  ctx.putImageData(img,0,0);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
 }
 let gardenPathOrder=0;
+const gardenPhotoReady={value:0};
 function gardenPath(points,width,mat,closed=false){
  const pathOrder=gardenPathOrder++,pathLift=.028+pathOrder*.006;
  const curve=new THREE.CatmullRomCurve3(points.map(([x,z])=>new THREE.Vector3(x,0,z)),closed);const n=Math.max(32,Math.ceil(curve.getLength()/.48)),columns=6,vs=[],uv=[],edge=[],idx=[];
@@ -963,8 +964,8 @@ function buildGarden(){
  // Quiet forest clearing: no billboard vegetation or ornamental planters.
  bench(-12.4,-39,true);bench(12.1,-49,true);bench(-4.2,-55.2);bench(4.2,-32.1);
  buildEntranceSign();buildSunleaf();buildGardenNature();
- // The old painted portal is replaced by a physical garden destination.
- buildMeditationPond();
+ // The meditation garden is part of the photographic world backdrop.
+ // Keep only the real approach path; the pond and vegetation are not geometry.
 
 }
 let entranceSignMaterial=null;
@@ -975,27 +976,7 @@ function buildEntranceSign(){
  const plate=makePlane(w,h,entranceSignMaterial,0,6.25,-27.43,Math.PI);plate.name='Elsewhere brushed steel entrance sign';plate.receiveShadow=true;plate.castShadow=true;plate.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:tex,alphaTest:.12});
 }
 
-const MEDITATION={x:0,z:-91.8,rx:7.7,rz:8.6,seatZ:-82};
-function meditationRadius(a){return 1+.08*Math.sin(3*a+.4)+.045*Math.sin(5*a-1.6)+.025*Math.cos(8*a);}
-function meditationPondDistance(x,z){const dx=(x-MEDITATION.x)/MEDITATION.rx,dz=(z-MEDITATION.z)/MEDITATION.rz;return Math.hypot(dx,dz)/meditationRadius(Math.atan2(dz,dx));}
-function buildMeditationPond(){
- const m=MEDITATION,shape=new THREE.Shape();
- for(let i=0;i<=128;i++){const a=i/128*Math.PI*2,r=meditationRadius(a),x=Math.cos(a)*r,y=-Math.sin(a)*r;if(!i)shape.moveTo(x,y);else shape.lineTo(x,y)}
- makeReflectingWater(new THREE.ShapeGeometry(shape,128),m.x,m.z,m.rx,m.rz,true);
- // Natural rock edge, lightweight instanced smooth shapes with actual stone material.
- const rockGeo=new THREE.IcosahedronGeometry(1,2),p=rockGeo.attributes.position;
- for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),k=1+.09*Math.sin(x*5+z*2)*Math.cos(y*5-z*3);p.setXYZ(i,x*k,y*k,z*k)}rockGeo.computeVertexNormals();
- const rockMat=material(0x847f6a,.92);const count=55,rocks=new THREE.InstancedMesh(rockGeo,rockMat,count),dummy=new THREE.Object3D();let seed=917;const rand=()=>{seed=seed*16807%2147483647;return seed/2147483647};
- for(let i=0;i<count;i++){const a=i/count*Math.PI*2,r=meditationRadius(a),x=m.x+m.rx*r*Math.cos(a),z=m.z+m.rz*r*Math.sin(a),w=.33+rand()*.45;dummy.position.set(x,.16+rand()*.11,z);dummy.rotation.set(rand()*.42,rand()*6.28,rand()*.32);dummy.scale.set(w,.26+rand()*.28,w*(.72+rand()*.65));dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);rocks.setColorAt(i,new THREE.Color().setRGB(.83+rand()*.14,.83+rand()*.11,.77+rand()*.14))}rocks.castShadow=true;rocks.receiveShadow=true;scene.add(rocks);
- // Low cost, grouped marginal reeds; the seated panoramic view supplies fine detail.
- const reedGeo=new THREE.PlaneGeometry(.09,.8),reedMat=new THREE.MeshStandardMaterial({color:0x52713a,side:THREE.DoubleSide,roughness:.95,alphaTest:.03});const reeds=new THREE.InstancedMesh(reedGeo,reedMat,144);
- for(let i=0;i<144;i++){const a= i/144*Math.PI*2+(rand()-.5)*.09,r=meditationRadius(a)+.045+rand()*.055,x=m.x+m.rx*r*Math.cos(a),z=m.z+m.rz*r*Math.sin(a),h=.32+rand()*.6;dummy.position.set(x,h*.38,z);dummy.rotation.set((rand()-.5)*.65,rand()*6.28,(rand()-.5)*.58);dummy.scale.set(.6+rand(),h,.9);dummy.updateMatrix();reeds.setMatrixAt(i,dummy.matrix)}scene.add(reeds);
- // Seat is on the south bank, pointing toward the pond and away from the gallery.
- const timber=material(0x795335,.9),dark=material(0x4c4941,.88);const z=m.seatZ;
- box(1.9,.12,.48,0,.49,z,timber);box(.10,.43,.38,-.72,.23,z,dark);box(.10,.43,.38,.72,.23,z,dark);box(1.9,.33,.09,0,.75,z+.19,timber);
-}
-
-function updateGarden(now){if(gardenWater)gardenWater.value=now*.001;if(meditationReflection)meditationReflection.uniforms.uTime.value=now*.001;updateGardenNature(now);const b=$('meditation-seat');if(b)b.hidden=!(level===0&&camera&&Math.hypot(camera.position.x,camera.position.z+81.4)<2.1&&!liftTravel)}
+function updateGarden(now){if(gardenWater)gardenWater.value=now*.001;updateGardenNature(now);const b=$('meditation-seat');if(b)b.hidden=!(level===0&&camera&&Math.hypot(camera.position.x,camera.position.z+81.4)<2.1&&!liftTravel)}
 
 function marbleTexture(){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=1024;const c=canvas.getContext('2d'),im=c.createImageData(1024,1024),a=im.data;
@@ -1811,11 +1792,11 @@ function buildWorld(){
  const lawnTex=meadowTexture(),meadowDetail=gardenGroundTexture('grass');
  const lawn=material(0xffffff,.93,0,{map:lawnTex,transparent:true,depthWrite:true,alphaTest:.02,fog:false});
  lawn.onBeforeCompile=shader=>{
-  shader.uniforms.uMeadowDetail={value:meadowDetail};
+  shader.uniforms.uMeadowDetail={value:meadowDetail};shader.uniforms.uGardenPhotoReady=gardenPhotoReady;
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGardenWorld;').replace('#include <begin_vertex>','#include <begin_vertex>\nvGardenWorld=(modelMatrix*vec4(position,1.)).xyz;');
-  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vGardenWorld;\nuniform sampler2D uMeadowDetail;').replace('#include <map_fragment>','#include <map_fragment>\nvec2 meadowP=vGardenWorld.xz;vec3 detailA=texture2D(uMeadowDetail,meadowP*.72).rgb;vec3 detailB=texture2D(uMeadowDetail,vec2(meadowP.x*.31+meadowP.y*.41,meadowP.y*.31-meadowP.x*.41)+vec2(.31,.67)).rgb;float meadowGrain=dot(mix(detailA,detailB,.35),vec3(.299,.587,.114));diffuseColor.rgb*=clamp(.88+1.45*meadowGrain,.88,1.14);').replace('#include <alphatest_fragment>','float edge=length(vGardenWorld.xz-vec2(0.,-7.));float verge=smoothstep(46.,76.,edge);diffuseColor.rgb*=mix(vec3(1.),vec3(.64,.71,.58),verge);diffuseColor.a*=1.-smoothstep(54.,104.,edge);\n#include <alphatest_fragment>');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vGardenWorld;\nuniform sampler2D uMeadowDetail;\nuniform float uGardenPhotoReady;').replace('#include <map_fragment>','#include <map_fragment>\nvec2 meadowP=vGardenWorld.xz;vec3 detailA=texture2D(uMeadowDetail,meadowP*.72).rgb;vec3 detailB=texture2D(uMeadowDetail,vec2(meadowP.x*.31+meadowP.y*.41,meadowP.y*.31-meadowP.x*.41)+vec2(.31,.67)).rgb;float meadowGrain=dot(mix(detailA,detailB,.35),vec3(.299,.587,.114));diffuseColor.rgb*=clamp(.88+1.45*meadowGrain,.88,1.14);').replace('#include <alphatest_fragment>','float edge=length(vGardenWorld.xz-vec2(0.,-7.));float verge=smoothstep(46.,76.,edge);diffuseColor.rgb*=mix(vec3(1.),vec3(.64,.71,.58),verge);float approach=(1.-smoothstep(9.,22.,abs(vGardenWorld.x)))*smoothstep(49.,57.,-vGardenWorld.z);float bank=1.-smoothstep(82.5,91.,-vGardenWorld.z);float alpha=max(1.-smoothstep(54.,104.,edge),approach*bank);float photoEdge=approach*smoothstep(82.5,91.,-vGardenWorld.z)*uGardenPhotoReady;diffuseColor.a*=alpha*(1.-photoEdge);\n#include <alphatest_fragment>');
  };
- lawn.customProgramCacheKey=()=> 'meadow-unique-v28';
+ lawn.customProgramCacheKey=()=> 'meadow-photographic-garden-v3';
  // A single terrain mesh uses 1m resolution around walkable grounds, and
  // broad outer skirts beyond the walkable boundary where the lawn fades out.
  const xs=[-109,-80,...Array.from({length:109},(_,i)=>i-54),80,109],zs=[-116,...Array.from({length:169},(_,i)=>i-114),80,102],verts=[],uv=[],indices=[];
@@ -2028,7 +2009,7 @@ function saveGalleryClock(){try{localStorage.setItem(gardenClockKey,JSON.stringi
 window.ElsewhereGalleryClock={getState:()=>({hour:dayHour,mode:galleryClockMode}),setState(c){if(!c||!Number.isFinite(c.hour))return;galleryClockMode=c.mode==='manual'?'manual':'auto';setTimeOfDay(galleryClockMode==='manual'?c.hour:localGalleryTime());saveGalleryClock()}};
 window.addEventListener('storage',e=>{if(e.key!==gardenClockKey)return;const c=readGalleryClock();if(!c)return;galleryClockMode=c.mode==='manual'?'manual':'auto';setTimeOfDay(galleryClockMode==='manual'?c.hour:localGalleryTime())});
 let interiorLights=[],exteriorLights=[],gardenTint=null;
-let pondAudio=null,pondCtx=null,pondGain=null,pondPan=null,soundEnabled=true,pondReflection=null,meditationReflection=null;
+let pondAudio=null,pondCtx=null,pondGain=null,pondPan=null,soundEnabled=true,pondReflection=null;
 const skyGLSL=`
 uniform float uDay;uniform float uTwilight;uniform vec3 uSunDir;uniform vec3 uMoonDir;
 float hash21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -2082,10 +2063,10 @@ function woodlandSkyline(){
  const tex=new THREE.DataTexture(bytes,size,1,THREE.RedFormat);tex.wrapS=THREE.RepeatWrapping;tex.minFilter=tex.magFilter=THREE.LinearFilter;tex.needsUpdate=true;return tex;
 }
 function setupSky(){
- skyUniforms={uDay:{value:1},uTwilight:{value:0},uSunDir:{value:new THREE.Vector3(-.6,.7,.25).normalize()},uPhoto:{value:null},uCanopy:{value:woodlandSkyline()},uLoaded:{value:0}};
+ skyUniforms={uDay:{value:1},uTwilight:{value:0},uSunDir:{value:new THREE.Vector3(-.6,.7,.25).normalize()},uMoonDir:{value:new THREE.Vector3(.6,.7,-.42).normalize()},uPhoto:{value:null},uGardenPhoto:{value:null},uGardenPhotoReady:gardenPhotoReady,uCanopy:{value:woodlandSkyline()},uLoaded:{value:0}};
  const mat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:skyUniforms,toneMapped:false,
  vertexShader:'varying vec3 vWorld; varying vec2 vUV;void main(){vUV=uv;vWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);}',
- fragmentShader:`varying vec3 vWorld;varying vec2 vUV;uniform sampler2D uPhoto;uniform sampler2D uCanopy;uniform float uLoaded;${skyGLSL}
+ fragmentShader:`varying vec3 vWorld;varying vec2 vUV;uniform sampler2D uPhoto;uniform sampler2D uGardenPhoto;uniform float uGardenPhotoReady;uniform sampler2D uCanopy;uniform float uLoaded;${skyGLSL}
  void main(){vec3 dir=normalize(vWorld-vec3(0.,0.,-7.));vec3 sky=skyColor(dir);
  // The sky (including stars and clouds) is completely occluded below the
  // irregular canopy. Only the tiny antialiased edge can blend with the sky.
@@ -2109,11 +2090,33 @@ function setupSky(){
   vec3 forest=mix(forestNight,forestDay,uDay);forest=mix(forest,forest*vec3(1.13,.85,.67),uTwilight*.35);
   col=mix(sky,forest,mask);
  }
+ // A photographic sector in the same world backdrop. Its projection is
+ // registered to the path endpoint (0,-81.4), not glued to the camera.
+ // It naturally occupies more of the view as visitors approach.
+ vec3 ray=normalize(vWorld-cameraPosition);
+ if(uGardenPhotoReady>.5 && ray.z<-.001 && cameraPosition.z>-99.){
+  float t=(-99.-cameraPosition.z)/ray.z;
+  vec2 hit=cameraPosition.xy+ray.xy*t;
+  vec2 q=(hit-vec2(0.,1.68))/17.6;
+  vec2 uv=.5+.5*q;
+  float edgeX=1.-smoothstep(.76,1.,abs(q.x));
+  float edgeY=smoothstep(0.,.07,uv.y)*(1.-smoothstep(.70,.98,uv.y));
+  float photoMask=edgeX*edgeY;
+  if(photoMask>0.){
+   vec3 photo=texture2D(uGardenPhoto,clamp(uv,vec2(.002),vec2(.998))).rgb;
+   vec3 photoDay=photo*vec3(.86,.91,.83);
+   vec3 photoNight=photo*vec3(.018,.035,.065)+vec3(.002,.003,.006);
+   vec3 garden=mix(photoNight,photoDay,uDay);
+   garden=mix(garden,garden*vec3(1.13,.85,.67),uTwilight*.35);
+   col=mix(col,garden,photoMask);
+  }
+ }
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
  }`});
  const sky=new THREE.Mesh(new THREE.SphereGeometry(235,64,32),mat);sky.position.set(0,0,-7);sky.renderOrder=-100;scene.add(sky);
- textureLoader.load('assets/images/elsewhere-forest.webp',t=>{t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.MirroredRepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;skyUniforms.uPhoto.value=t;skyUniforms.uLoaded.value=1;pondReflection?.invalidate();meditationReflection?.invalidate()});
+ textureLoader.load('assets/images/elsewhere-forest.webp',t=>{t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.MirroredRepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;skyUniforms.uPhoto.value=t;skyUniforms.uLoaded.value=1;pondReflection?.invalidate()});
+ textureLoader.load('assets/images/elsewhere-walk-dev/face-4.jpg',t=>{t.colorSpace=THREE.SRGBColorSpace;t.minFilter=THREE.LinearMipmapLinearFilter;skyUniforms.uGardenPhoto.value=t;gardenPhotoReady.value=1;pondReflection?.invalidate()},undefined,()=>console.warn('Meditation garden photographic sector unavailable; retaining forest backdrop'));
 }
 function addNightLighting(){
  // Retain original exhibit/architectural lights and use them more strongly after sunset.
@@ -2214,12 +2217,12 @@ function setTimeOfDay(hour){
  if(amber)amber.color.setRGB(1,.65+.16*daylight,.31+.24*daylight).multiplyScalar(buildingLightLevel);
  if(!gardenTint)gardenTint=new THREE.Color();gardenTint.setRGB(.055+.745*daylight,.075+.805*daylight,.12+.68*daylight);
  if(scene.fog)scene.fog.color.setRGB(.009+.11*daylight,.014+.17*daylight,.025+.13*daylight);
- for(const reflection of [pondReflection,meditationReflection])if(reflection){reflection.uniforms.uDay.value=daylight;reflection.invalidate()}
+ if(pondReflection){pondReflection.uniforms.uDay.value=daylight;pondReflection.invalidate()}
  if(renderer)renderer.shadowMap.needsUpdate=true;
  $('time-slider').value=String(dayHour);
  const mins=Math.round(dayHour*60)%1440;const text=String(Math.floor(mins/60)).padStart(2,'0')+':'+String(mins%60).padStart(2,'0');$('time-display').textContent=text;
 }
-function makeReflectingWater(geo,x,z,rx,rz,meditation=false){
+function makeReflectingWater(geo,x,z,rx,rz){
  const waterY=.055;
  const rt=new THREE.WebGLRenderTarget(384,240,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true});
  const matrix=new THREE.Matrix4(),mirror=new THREE.PerspectiveCamera();
@@ -2237,7 +2240,7 @@ function makeReflectingWater(geo,x,z,rx,rz,meditation=false){
  gl_FragColor=vec4(color,1.);
  #include <colorspace_fragment>
  }`});
- const pond=new THREE.Mesh(geo,mat);pond.rotation.x=-Math.PI/2;pond.scale.set(rx,rz,1);pond.position.set(x,waterY,z);scene.add(pond);if(!meditation)gardenWater=uniforms.uTime;
+ const pond=new THREE.Mesh(geo,mat);pond.rotation.x=-Math.PI/2;pond.scale.set(rx,rz,1);pond.position.set(x,waterY,z);scene.add(pond);gardenWater=uniforms.uTime;
  const normal=new THREE.Vector3(0,1,0),plane=new THREE.Plane(),clip=new THREE.Vector4(),q=new THREE.Vector4(),direction=new THREE.Vector3(),up=new THREE.Vector3(),target=new THREE.Vector3();
  const frustum=new THREE.Frustum(),viewProj=new THREE.Matrix4();let lastReflection=-1,previousPos=new THREE.Vector3(1e6,0,0),previousQuat=new THREE.Quaternion(),dirty=true,reflectionPrimed=false;
  const refresh=(viewCamera,force=false)=>{
@@ -2267,7 +2270,7 @@ function makeReflectingWater(geo,x,z,rx,rz,meditation=false){
   try{renderer.setRenderTarget(rt);renderer.state.buffers.depth.setMask(true);renderer.clear();renderer.render(scene,mirror)}
   finally{renderer.setRenderTarget(prior);renderer.xr.enabled=xr;renderer.shadowMap.autoUpdate=shadow;renderer.shadowMap.needsUpdate=shadowDirty;pond.visible=true;atmosphericObjects.forEach((o,i)=>o.visible=atmosphericVisibility[i]);if(!force&&performance.now()-reflectionStart>125)markRenderBusy(300)}
  };
- const info={pond,uniforms,target:rt,refresh,invalidate:()=>{dirty=true}};if(meditation)meditationReflection=info;else pondReflection=info;return pond;
+ pondReflection={pond,uniforms,target:rt,refresh,invalidate:()=>{dirty=true}};return pond;
 }
 // Warm the persistent render target before opening the gallery, not at the doorway.
 function warmPondReflection(){if(lowRes||!pondReflection)return;try{const view=camera.clone();view.position.set(0,1.68,-30.5);view.rotation.set(0,0,0);view.updateMatrixWorld(true);scene.updateMatrixWorld(true);pondReflection.refresh(view,true)}catch(e){console.warn('Pond reflection warm-up:',e)}}
@@ -2340,7 +2343,7 @@ function walkable(x,z,planning=false){
  if(level===0&&escapeGroundZone(x,z)){if(planning&&z>UG.stair.z0)return false;if(!escapeGroundWalkable(x,z,r))return false;return true}
  if(level===2)return libraryWalkable(x,z);
  if(level){const d=ellipse(x,z,9.8,8.75),annex=x>6.70&&x<10.1&&z>3.43&&z<5.96;return annex||(d>.48+r/8.75&&d<1-r/8.75&&!(x>7.23&&z>3.0&&z<3.43)&&!(x>7.23&&z>5.96&&z<6.45))}
- if(x<-47||x>47||z<-106||z>47)return false; if(meditationPondDistance(x,z)<1.055)return false;
+ if(x<-47||x>47||z<-83.1||z>47)return false; // stop on the photographic bank, never walk into a flat image
  
  const d=Math.hypot(x,z-DOME.z),inDoor=Math.abs(x)<2.26&&z<DOME.z&&z>8.6;
  if(!inDoor&&Math.abs(d-DOME.r)<.43)return false;
@@ -2520,7 +2523,7 @@ function restoreRoomLink(){
  level=0;escapeActive=false;camera.position.set(0,1.68,0);return false;
 }
 function restoreGalleryVisit(){
- const v=savedVisit;if(!v||![-1,0,1,2].includes(v.floor)||![v.x,v.y,v.z,v.yaw,v.pitch,v.fov].every(Number.isFinite)||Math.abs(v.x)>60||Math.abs(v.z)>106)return false;
+ const v=savedVisit;if(!v||![-1,0,1,2].includes(v.floor)||![v.x,v.y,v.z,v.yaw,v.pitch,v.fov].every(Number.isFinite)||Math.abs(v.x)>60||Math.abs(v.z)>83.1)return false;
  level=v.floor;escapeActive=!!v.escape&&level===-1;seated=null;
  if(v.seat){const pool=level===0?saunaSeats:level===2?librarySeats:[];seated=pool.find(s=>Math.hypot(s.x-v.x,s.z-v.z)<.06)||null}
  if(v.lift&&[-1,0,1,2].includes(v.lift.from)&&[-1,0,1,2].includes(v.lift.to)&&v.lift.from!==v.lift.to&&Number.isFinite(v.lift.elapsed)){
@@ -2551,7 +2554,7 @@ function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){l
  if(guidedWalk)advanceGuidedWalk(dt);else if(artworkOrbit)advanceArtworkOrbit(dt);
  if(!guidedWalk&&!artworkOrbit&&!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
- updateLift(now,dt);updateUgDoors(dt);const p=camera.position;setRoom(currentGalleryRoom());updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();saveGalleryVisit();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='meditation'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const inLift=!!liftTravel,wasLift=lastRenderLift;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;lastRenderLift=inLift;if(transition&&!inLift&&!wasLift){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly){const reflect=p.z < -67?meditationReflection:pondReflection;if(reflect?.refresh(camera)==='deferred')return;}scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);renderer.render(scene,camera);if(!projectionOnly&&!ug.below&&!inLift)updateProjected();else if(ug.below||inLift)for(const a of projected)if(a.img.style.display!=='none')a.img.style.display='none'}
+ updateLift(now,dt);updateUgDoors(dt);const p=camera.position;setRoom(currentGalleryRoom());updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();saveGalleryVisit();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='meditation'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const inLift=!!liftTravel,wasLift=lastRenderLift;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;lastRenderLift=inLift;if(transition&&!inLift&&!wasLift){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly&&pondReflection?.refresh(camera)==='deferred')return;scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);renderer.render(scene,camera);if(!projectionOnly&&!ug.below&&!inLift)updateProjected();else if(ug.below||inLift)for(const a of projected)if(a.img.style.display!=='none')a.img.style.display='none'}
 }
 // Loading progress is driven by actual preparation phases and tracked assets.
 let galleryLoadingManager=null,loadingPercent=0,returningGallery=false;
