@@ -153,7 +153,7 @@ let gardenFrame=null,gardenActive=false,gardenRequested=false,gardenReady=false;
 function warmMeditationGarden(){
  if(gardenFrame)return gardenFrame;
  const u=new URL('elsewhere-meditation-garden-walk-dev.html',location.href);
- u.searchParams.set('build','6');u.searchParams.set('embedded','1');
+ u.searchParams.set('build','8');u.searchParams.set('embedded','1');
  if(gallerySession)u.searchParams.set('gallerySession',gallerySession);
  gardenFrame=document.createElement('iframe');gardenFrame.id='meditation-viewer';gardenFrame.title='Elsewhere meditation garden';
  gardenFrame.allow='autoplay; fullscreen';gardenFrame.allowFullscreen=true;gardenFrame.tabIndex=-1;
@@ -185,7 +185,7 @@ window.__gardenHost={
  }
 };
 window.__galleryMusic={
- bridge:()=>getAudioBridge(),token:()=>gallerySession,
+ bridge:()=>getAudioBridge(),token:()=>gallerySession,prepare:()=>warmMeditationGarden(),
  toggle(){const b=getAudioBridge();if(b)b.togglePlayback(gallerySession);else {warmMeditationGarden();gardenFrame.addEventListener('load',()=>gardenFrame.contentWindow.__gardenPlayer?.togglePlayback(),{once:true})}}
 };
 function goRoom(n){if(n==='meditation'&&MEDITATION_GARDEN_CUT){enterMeditationGarden();return}if(!camera||liftTravel)return;closeMobileMenus();clearMovement();standUp();const d=guideDestination(n);if(!d)return;
@@ -2076,12 +2076,12 @@ vec3 skyColor(vec3 d){
  noon=mix(noon,mix(vec3(.84,.34,.105),vec3(.23,.24,.46),fade),uTwilight*(.28+.57*facing));
  vec3 night=mix(vec3(.030,.055,.10),vec3(.002,.006,.023),fade);
  vec3 col=mix(night,noon,uDay);col+=uTwilight*vec3(.10,.024,.004)*pow(1.-h,6.);
- float sd=max(0.,dot(d,uSunDir));col+=uDay*vec3(1.,.75,.39)*(pow(sd,1900.)*4.5+pow(sd,24.)*.20);
+ float sd=max(0.,dot(d,uSunDir));col+=uDay*smoothstep(-.02,.06,uSunDir.y)*vec3(1.,.75,.39)*(pow(sd,1900.)*4.5+pow(sd,24.)*.20);
  vec3 moonDir=uMoonDir;float md=max(0.,dot(d,moonDir));
  col+=(1.-uDay)*smoothstep(0.,.18,uMoonDir.y)*vec3(.54,.65,.90)*(4.*pow(md,2600.)+.075*pow(md,60.));
  // Sparse, stable stars on the celestial sphere.
- vec2 st=vec2(atan(d.z,d.x)/6.2831853+.5,asin(clamp(d.y,-1.,1.))/3.14159265+.5)*vec2(840.,420.);
- float k=hash21(floor(st)),spot=1.-smoothstep(.06,.19,length(fract(st)-.5));
+ vec2 st=d.xz/(1.+max(0.,d.y))*440.;
+ float k=hash21(floor(st)),spot=1.-smoothstep(.06,.23+min(.18,length(fwidth(st))*.2),length(fract(st)-.5));
  col+=(1.-uDay)*(1.-uTwilight)*smoothstep(.08,.30,h)*step(.994,k)*spot*vec3(.65,.78,1.)*(.65+k);
  // Soft multilayer clouds are generated over the entire sky; no horizon ring.
  vec2 q=d.xz/(max(.10,h)+.10)*1.45+vec2(1.7,-.9);
@@ -2117,18 +2117,28 @@ function woodlandSkyline(){
  const tex=new THREE.DataTexture(bytes,size,1,THREE.RedFormat);tex.wrapS=THREE.RepeatWrapping;tex.minFilter=tex.magFilter=THREE.LinearFilter;tex.needsUpdate=true;return tex;
 }
 function setupSky(){
- skyUniforms={uDay:{value:1},uTwilight:{value:0},uSunDir:{value:new THREE.Vector3(-.6,.7,.25).normalize()},uMoonDir:{value:new THREE.Vector3(.6,.7,-.42).normalize()},uPhoto:{value:null},uWoodlandPanorama:{value:null},uWoodlandReady:gardenPhotoReady,uCanopy:{value:woodlandSkyline()},uLoaded:{value:0}};
+ skyUniforms={uDay:{value:1},uTwilight:{value:0},uSunDir:{value:new THREE.Vector3(-.6,.7,.25).normalize()},uMoonDir:{value:new THREE.Vector3(.6,.7,-.42).normalize()},uPhoto:{value:null},uWoodFront:{value:null},uWoodRight:{value:null},uWoodBack:{value:null},uWoodLeft:{value:null},uWoodlandReady:gardenPhotoReady,uCanopy:{value:woodlandSkyline()},uLoaded:{value:0}};
  const mat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:skyUniforms,toneMapped:false,
  vertexShader:'varying vec3 vWorld; varying vec2 vUV;void main(){vUV=uv;vWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);}',
- fragmentShader:`varying vec3 vWorld;varying vec2 vUV;uniform sampler2D uPhoto;uniform sampler2D uWoodlandPanorama;uniform float uWoodlandReady;uniform sampler2D uCanopy;uniform float uLoaded;${skyGLSL}
- void main(){vec3 dir=normalize(vWorld-vec3(0.,0.,-7.));vec3 sky=skyColor(dir);
+ fragmentShader:`varying vec3 vWorld;varying vec2 vUV;uniform sampler2D uPhoto;uniform sampler2D uWoodFront;uniform sampler2D uWoodRight;uniform sampler2D uWoodBack;uniform sampler2D uWoodLeft;uniform float uWoodlandReady;uniform sampler2D uCanopy;uniform float uLoaded;${skyGLSL}
+ // Each native image covers one quadrant with a small forest-only overlap.
+ // Its alpha is true sky coverage, not a color-key approximation.
+ vec4 woodlandSample(float i,float u,float elev){
+  vec4 p;
+  if(i<.5)p=texture2D(uWoodFront,vec2(u,clamp(.34+elev/1.30,.001,.999)));
+  else if(i<1.5)p=texture2D(uWoodRight,vec2(u,clamp(.34+elev/1.30,.001,.999)));
+  else if(i<2.5)p=texture2D(uWoodBack,vec2(u,clamp(.39+elev/1.30,.001,.999)));
+  else p=texture2D(uWoodLeft,vec2(u,clamp(.32+elev/1.30,.001,.999)));
+  return p;
+ }
+ void main(){vec3 dir=normalize(vWorld-vec3(0.,0.,-7.));vec3 ray=normalize(vWorld-cameraPosition);vec3 sky=skyColor(ray);
  // The sky (including stars and clouds) is completely occluded below the
  // irregular canopy. Only the tiny antialiased edge can blend with the sky.
  float top=.27+.32*texture2D(uCanopy,vec2(vUV.x,.5)).r;
  float edge=clamp(fwidth(dir.y)*.65,.0008,.0028);
  float mask=(1.-smoothstep(top-edge,top+edge,dir.y))*uLoaded;
  vec3 col=sky;
- if(mask>0.){
+ if(uWoodlandReady<.5&&mask>0.){
   float h=asin(clamp(dir.y,-1.,1.));
   vec2 coord=vec2(vUV.x*4.+.50,clamp((h+.16)/.68,.015,.985));
   vec3 photo=texture2D(uPhoto,coord).rgb;
@@ -2144,28 +2154,51 @@ function setupSky(){
   vec3 forest=mix(forestNight,forestDay,uDay);forest=mix(forest,forest*vec3(1.13,.85,.67),uTwilight*.35);
   col=mix(sky,forest,mask);
  }
- // The entire woodland and oasis now come from a single photograph.
- // Fixed spherical coordinates, no dual-image fade or separate billboards.
+ // No panoramic coordinates are evaluated near either pole. The sky is
+ // a genuinely separate celestial layer and trees block it through alpha.
  if(uWoodlandReady>.5){
-  float az=atan(dir.x,-dir.z), elev=asin(clamp(dir.y,-1.,1.));
-  vec2 panoUV=vec2(az/6.2831853+.5,clamp(.425+elev/2.35,.001,.999));
-  vec3 photo=texture2D(uWoodlandPanorama,panoUV).rgb;
-  vec3 day=photo*vec3(.91,.95,.89);
-  vec3 night=photo*vec3(.018,.035,.065)+vec3(.002,.003,.006);
-  // Celestial light only touches blue sky pixels, never fades trees into sky.
-  float skyMask=smoothstep(.018,.105,photo.b-photo.r)*smoothstep(.005,.07,photo.b-photo.g)*smoothstep(.04,.20,dir.y);
-  vec3 garden=mix(night,day,uDay);
-  garden=mix(garden,garden*vec3(1.13,.85,.67),uTwilight*.35);
-  float sd=max(0.,dot(dir,uSunDir)),md=max(0.,dot(dir,uMoonDir));
-  garden+=skyMask*(uDay*vec3(1.,.75,.39)*pow(sd,1900.)*4.5+(1.-uDay)*smoothstep(0.,.18,uMoonDir.y)*vec3(.54,.65,.90)*pow(md,2600.)*4.);
-  col=garden;
+  float elev=asin(clamp(dir.y,-1.,1.));
+  col=sky;
+  if(elev<.92){
+   float az=atan(dir.x,-dir.z);
+   float sector=mod(az+6.2831853,6.2831853)/1.57079633;
+   float n=floor(sector),t=fract(sector),next=mod(n+1.,4.);
+   float u0=.5+t*1.57079633/1.91986218;
+   float u1=.5+(t-1.)*1.57079633/1.91986218;
+   // Narrow irregular foliage overlap at the side joins, never across the pond.
+   float shift=(noise2(vec2(elev*26.,n*9.17))-.5)*.045;
+   float w=smoothstep(.45,.55,t+shift);
+   vec4 layer;
+   if(w<=.001)layer=woodlandSample(n,u0,elev);
+   else if(w>=.999)layer=woodlandSample(next,u1,elev);
+   else {
+    vec4 a=woodlandSample(n,u0,elev),b=woodlandSample(next,u1,elev);
+    float wa=(1.-w)*a.a,wb=w*b.a;
+    vec3 rgb=(a.rgb*wa+b.rgb*wb)/max(.0001,wa+wb);
+    // Keep tree silhouettes opaque where either actual photo covers sky.
+    float coverage=max(a.a*smoothstep(0.,.20,1.-w),b.a*smoothstep(0.,.20,w));
+    layer=vec4(rgb,coverage);
+   }
+   vec3 day=layer.rgb*vec3(.91,.95,.89);
+   vec3 night=layer.rgb*vec3(.018,.035,.065)+vec3(.002,.003,.006);
+   vec3 wood=mix(night,day,uDay);
+   wood=mix(wood,wood*vec3(1.13,.85,.67),uTwilight*.35);
+   // Below the horizon the photograph gives way to the lawn; no nadir pinch.
+   wood=mix(wood,mix(vec3(.006,.011,.008),vec3(.07,.105,.047),uDay),1.-smoothstep(-.40,-.26,elev));
+   float coverage=layer.a*(1.-smoothstep(.76,.92,elev));
+   col=mix(sky,wood,coverage);
+  }
  }
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
  }`});
  const sky=new THREE.Mesh(new THREE.SphereGeometry(235,64,32),mat);sky.position.set(0,0,-7);sky.renderOrder=-100;scene.add(sky);
  textureLoader.load('assets/images/elsewhere-forest.webp',t=>{t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.MirroredRepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;skyUniforms.uPhoto.value=t;skyUniforms.uLoaded.value=1;pondReflection?.invalidate()});
- textureLoader.load('assets/images/elsewhere-walk-dev/woodland-oasis-v6.webp',t=>{t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.RepeatWrapping;t.wrapT=THREE.ClampToEdgeWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;skyUniforms.uWoodlandPanorama.value=t;gardenPhotoReady.value=1;pondReflection?.invalidate()},undefined,()=>console.warn('Woodland oasis panorama unavailable; retaining forest backdrop'));
+ const plates=[['Front','front'],['Right','right'],['Back','back'],['Left','left']];let loaded=0;
+ for(const [name,file] of plates)textureLoader.load('assets/images/elsewhere-walk-dev/woodland-'+file+'-v8.webp',t=>{
+  t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());skyUniforms['uWood'+name].value=t;
+  if(++loaded===plates.length){gardenPhotoReady.value=1;pondReflection?.invalidate()}
+ },undefined,()=>console.warn('Woodland alpha plate unavailable; retaining original forest backdrop'));
 }
 function addNightLighting(){
  // Retain original exhibit/architectural lights and use them more strongly after sunset.
@@ -2524,7 +2557,7 @@ function updateCameraFov(dt){
  if(inside!==fovDomeZone){fovDomeZone=inside;fovTransition={from:camera.fov,to:inside?90:60,elapsed:0}}
  if(fovTransition){const t=fovTransition;t.elapsed+=dt;const u=Math.min(1,t.elapsed/.8);setCameraFov(t.from+(t.to-t.from)*u*u*(3-2*u));if(u===1)fovTransition=null}
 }
-function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;renderer.setPixelRatio(lowRes?Math.min(window.devicePixelRatio||1,.75,Math.sqrt(620000/(w*h))):Math.min(window.devicePixelRatio||1,1.15,Math.sqrt(2100000/(w*h))));renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
+function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;renderer.setPixelRatio(lowRes?Math.min(window.devicePixelRatio||1,.75,Math.sqrt(620000/(w*h))):Math.min(window.devicePixelRatio||1,1.5,Math.sqrt(3600000/(w*h))));renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
 let last=0,renderBusyUntil=0,lastRenderMask=null,lastRenderZone=null,lastRenderLift=false;
 // Store a lightweight checkpoint, not textures or GPU state. Keeping the page
 // resident preserves the live scene; an OS-evicted tab can reconstruct its view.
