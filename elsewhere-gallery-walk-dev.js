@@ -2154,23 +2154,51 @@ function woodlandSkyline(){
    let x=0;for(let q=1;q<W;q++)if(prev[q]<prev[x])x=q;
    for(let y=H-1;y>=0;y--){data[y*4+n]=Math.round(255*x/(W-1));x=back[y*W+x]}
   }
-  const tex=new THREE.DataTexture(data,4,H,THREE.RedFormat);tex.minFilter=tex.magFilter=THREE.LinearFilter;tex.wrapS=tex.wrapT=THREE.ClampToEdgeWrapping;tex.needsUpdate=true;return tex;
+  return {data,height:H};
+ }
+ // Bake a single wrapped alpha panorama at native-scale resolution.
+ // The live sky shader never selects between panel samplers, even at a join.
+ function buildWoodlandAtlas(textures){
+  const seams=buildWoodlandSeams(textures),offsets=[.34,.34,.39,.32],ratio=1.57079633/1.91986218;
+  const max=renderer.capabilities.maxTextureSize,W=Math.min(max,mobileVisitor?4096:6144),H=Math.min(max,mobileVisitor?768:1024),SW=Math.ceil(W/(4*ratio));
+  const sources=textures.map((t,n)=>{
+   const cv=document.createElement('canvas');cv.width=SW;cv.height=H;
+   const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.imageSmoothingQuality='high';
+   const image=t.image,y0=(.92-(1-offsets[n])*1.30)/1.42*H,dy=1.30/1.42*H;
+   ctx.drawImage(image,0,y0,SW,dy);
+   if(y0+dy<H)ctx.drawImage(image,0,image.height-1,image.width,1,0,y0+dy,SW,H-y0-dy);
+   return ctx.getImageData(0,0,SW,H).data;
+  });
+  const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const ctx=canvas.getContext('2d'),im=ctx.createImageData(W,H),out=im.data;
+  const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
+  const xmap=Array.from({length:W},(_,x)=>{const s=4*(x+.5)/W,n=Math.floor(s),t=s-n;return [n,t,Math.min(SW-1,Math.max(0,Math.round((.5+t*ratio)*(SW-1)))),Math.min(SW-1,Math.max(0,Math.round((.5+(t-1)*ratio)*(SW-1))))]});
+  for(let y=0;y<H;y++){
+   const sy=(1-(y+.5)/H)*(seams.height-1),lo=Math.floor(sy),hi=Math.min(seams.height-1,lo+1),f=sy-lo;
+   const cuts=Array.from({length:4},(_,n)=>.405+.19*((1-f)*seams.data[4*lo+n]+f*seams.data[4*hi+n])/255);
+   for(let x=0;x<W;x++){
+    const [n,t,xa,xb]=xmap[x],A=sources[n],B=sources[(n+1)%4],ia=4*(y*SW+xa),ib=4*(y*SW+xb),j=4*(y*W+x);
+    // Keep the feather inside the real overlap; soften only opaque colour
+    // transitions and do not expose hidden RGB in fully transparent sky.
+    const aa=A[ia+3]/255,ab=B[ib+3]/255,band=(aa>.97&&ab>.97)?.017:.004;
+    const w=smooth((t-cuts[n]+band)/(2*band)),wa=(1-w)*aa,wb=w*ab,coverage=wa+wb;
+    if(coverage<.012)continue;
+    for(let k=0;k<3;k++)out[j+k]=Math.round((A[ia+k]*wa+B[ib+k]*wb)/coverage);
+    out[j+3]=Math.round(255*coverage);
+   }
+  }
+  ctx.putImageData(im,0,0);
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+  texture.wrapS=THREE.RepeatWrapping;texture.wrapT=THREE.ClampToEdgeWrapping;
+  // No derivative-dependent mip selection at the angular wrap. This removes
+  // the thin vertical alpha bleed caused by discontinuous skybox coordinates.
+  texture.generateMipmaps=false;texture.minFilter=texture.magFilter=THREE.LinearFilter;texture.needsUpdate=true;
+  return texture;
  }
  function setupSky(){
- skyUniforms={uDay:{value:1},uTwilight:{value:0},uSunDir:{value:new THREE.Vector3(-.6,.7,.25).normalize()},uMoonDir:{value:new THREE.Vector3(.6,.7,-.42).normalize()},uPhoto:{value:null},uWoodFront:{value:null},uWoodRight:{value:null},uWoodBack:{value:null},uWoodLeft:{value:null},uWoodlandReady:gardenPhotoReady,uSeams:{value:null},uSeamReady:{value:0},uCanopy:{value:woodlandSkyline()},uLoaded:{value:0}};
+ skyUniforms={uDay:{value:1},uTwilight:{value:0},uSunDir:{value:new THREE.Vector3(-.6,.7,.25).normalize()},uMoonDir:{value:new THREE.Vector3(.6,.7,-.42).normalize()},uPhoto:{value:null},uWoodAtlas:{value:null},uWoodlandReady:gardenPhotoReady,uCanopy:{value:woodlandSkyline()},uLoaded:{value:0}};
  const mat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:skyUniforms,toneMapped:false,
  vertexShader:'varying vec3 vWorld; varying vec2 vUV;void main(){vUV=uv;vWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);}',
- fragmentShader:`varying vec3 vWorld;varying vec2 vUV;uniform sampler2D uPhoto;uniform sampler2D uWoodFront;uniform sampler2D uWoodRight;uniform sampler2D uWoodBack;uniform sampler2D uWoodLeft;uniform float uWoodlandReady;uniform sampler2D uSeams;uniform float uSeamReady;uniform sampler2D uCanopy;uniform float uLoaded;${skyGLSL}
- // Each native image covers one quadrant with a small forest-only overlap.
- // Its alpha is true sky coverage, not a color-key approximation.
- vec4 woodlandSample(float i,float u,float elev){
-  vec4 p;
-  if(i<.5)p=texture2D(uWoodFront,vec2(u,clamp(.34+elev/1.30,.001,.999)));
-  else if(i<1.5)p=texture2D(uWoodRight,vec2(u,clamp(.34+elev/1.30,.001,.999)));
-  else if(i<2.5)p=texture2D(uWoodBack,vec2(u,clamp(.39+elev/1.30,.001,.999)));
-  else p=texture2D(uWoodLeft,vec2(u,clamp(.32+elev/1.30,.001,.999)));
-  return p;
- }
+ fragmentShader:`varying vec3 vWorld;varying vec2 vUV;uniform sampler2D uPhoto;uniform sampler2D uWoodAtlas;uniform float uWoodlandReady;uniform sampler2D uCanopy;uniform float uLoaded;${skyGLSL}
  void main(){vec3 dir=normalize(vWorld-vec3(0.,0.,-7.));vec3 ray=normalize(vWorld-cameraPosition);vec3 sky=skyColor(ray);
  // The sky (including stars and clouds) is completely occluded below the
  // irregular canopy. Only the tiny antialiased edge can blend with the sky.
@@ -2201,24 +2229,7 @@ function woodlandSkyline(){
   col=sky;
   if(elev<.92){
    float az=atan(dir.x,-dir.z);
-   float sector=mod(az+6.2831853,6.2831853)/1.57079633;
-   float n=floor(sector),t=fract(sector),next=mod(n+1.,4.);
-   float u0=.5+t*1.57079633/1.91986218;
-   float u1=.5+(t-1.)*1.57079633/1.91986218;
-   // Pick a content-aware join instead of crossfading two unrelated trees.
-   // The seam map stays within the valid overlap and wraps through all four sectors.
-   float seamV=clamp((elev+.50)/1.42,0.,1.);
-   float seam=mix(.5,.405+.19*texture2D(uSeams,vec2((n+.5)/4.,seamV)).r,uSeamReady);
-   float w=smoothstep(seam-.004,seam+.004,t);
-   vec4 layer;
-   if(w<=.0001)layer=woodlandSample(n,u0,elev);
-   else if(w>=.9999)layer=woodlandSample(next,u1,elev);
-   else {
-    vec4 a=woodlandSample(n,u0,elev),b=woodlandSample(next,u1,elev);
-    float wa=(1.-w)*a.a,wb=w*b.a;
-    layer=vec4((a.rgb*wa+b.rgb*wb)/max(.0001,wa+wb),wa+wb);
-   }
-   // Remove low-opacity matte residue, preserve the actual canopy silhouette.
+   vec4 layer=texture2D(uWoodAtlas,vec2(az/6.2831853,clamp((elev+.50)/1.42,0.,1.)));
    layer.a=smoothstep(.035,.965,layer.a);
    vec3 day=layer.rgb*vec3(.91,.95,.89);
    vec3 night=layer.rgb*vec3(.018,.035,.065)+vec3(.002,.003,.006);
@@ -2235,10 +2246,14 @@ function woodlandSkyline(){
  }`});
  const sky=new THREE.Mesh(new THREE.SphereGeometry(235,64,32),mat);sky.position.set(0,0,-7);sky.renderOrder=-100;scene.add(sky);
  textureLoader.load('assets/images/elsewhere-forest.webp',t=>{t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.MirroredRepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;skyUniforms.uPhoto.value=t;skyUniforms.uLoaded.value=1;pondReflection?.invalidate()});
- const plates=[['Front','front'],['Right','right'],['Back','back'],['Left','left']];let loaded=0;
- for(const [name,file] of plates)textureLoader.load('assets/images/elsewhere-walk-dev/woodland-'+file+'-v8.webp',t=>{
-  t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());skyUniforms['uWood'+name].value=t;
-  if(++loaded===plates.length){try{skyUniforms.uSeams.value=buildWoodlandSeams(plates.map(([name])=>skyUniforms['uWood'+name].value));skyUniforms.uSeamReady.value=1}catch(e){console.warn('Woodland seam map unavailable:',e.message)}gardenPhotoReady.value=1;pondReflection?.invalidate()}
+ const plates=['front','right','back','left'],sources=new Array(4);let loaded=0;
+ for(const [i,file] of plates.entries())textureLoader.load('assets/images/elsewhere-walk-dev/woodland-'+file+'-v8.webp',t=>{
+  sources[i]=t;
+  if(++loaded===plates.length){
+   try{skyUniforms.uWoodAtlas.value=buildWoodlandAtlas(sources);gardenPhotoReady.value=1;pondReflection?.invalidate()}
+   catch(e){console.warn('Continuous woodland atlas unavailable; retaining original forest backdrop',e.message)}
+   finally{for(const source of sources)source.dispose()}
+  }
  },undefined,()=>console.warn('Woodland alpha plate unavailable; retaining original forest backdrop'));
 }
 function addNightLighting(){
