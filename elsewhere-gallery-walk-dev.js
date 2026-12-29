@@ -714,7 +714,7 @@ function gardenPath(points,width,mat,closed=false){
  }
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vs,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setAttribute('aPathEdge',new THREE.Float32BufferAttribute(edge,1));geo.setIndex(idx);geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,mat);mesh.receiveShadow=true;mesh.renderOrder=1+pathOrder*.01;scene.add(mesh)
 }
-let saunaRoot=null,saunaDoor=null,saunaDoorOpen=0,saunaMood='blue',saunaCeilingLed=null,saunaLights=[],saunaLeds=[],saunaCandles=[],saunaSeats=[],saunaBenchPolygons=[];
+let saunaRoot=null,saunaDoor=null,saunaDoorOpen=0,saunaMood='blue',saunaCeilingLed=null,saunaLights=[],saunaLeds=[],saunaCandles=[],saunaLanternGlow=null,saunaSeats=[],saunaBenchPolygons=[];
 const SAUNA_DETAIL={claddingY:1.28,artY0:1.30,artY1:1.925,artZ0:-2.85,artZ1:-2.23};
 const saunaEnabled=true;
 function isSaunaArea(x,z){const p=saunaLocal(x,z);return saunaEnabled&&Math.abs(p.x)<4.9&&p.z>-5.05&&p.z<7.7}
@@ -828,7 +828,7 @@ function buildSunleaf(){
  for(const sign of [-1,1]){const x=sign*2.15;add(2.72,2.85,.19,x,1.52,5.08,screen);add(2.83,.08,.29,x,2.99,5.08,black);block(x,5.08,2.72,.23);for(let i=0;i<19;i++){const px=x-1.30+i*.144;add(.014,2.77,.018,px,1.51,5.185,dark,root,false);add(.014,2.77,.018,px,1.51,4.975,dark,root,false)}}
  const logoMat=new THREE.MeshBasicMaterial({map:saunaLogo(),transparent:true,depthWrite:false,toneMapped:false});
  makePlane(2.48,2.48,logoMat,-2.15,1.65,5.197,0,root);
- const lanternGlow=new THREE.MeshBasicMaterial({color:0xffb86f,toneMapped:false});
+ const lanternGlow=new THREE.MeshBasicMaterial({color:0xffb86f,toneMapped:false});saunaLanternGlow=lanternGlow;
  function light(color,power,distance,x,y,z,kind,aim=null){const l=aim?new THREE.SpotLight(color,0,distance,Math.PI*.32,.8,2):new THREE.PointLight(color,0,distance,2);l.position.set(x,y,z);l.userData.saunaLight=true;l.visible=false;root.add(l);if(aim){l.target.position.set(...aim);root.add(l.target)}saunaLights.push({light:l,power,kind});return l}
  for(const side of [-1,1]){add(.16,.27,.12,side*1.05,2.35,5.20,black);add(.11,.12,.025,side*1.05,2.29,5.27,lanternGlow,root,false);light(0xffb36e,24,4.2,side*1.05,2.29,5.30,'exterior',[side*1.05,.35,6.12])}
  // Open courtyard furniture, usable by visitors. Every seat has a clear stand point.
@@ -841,7 +841,15 @@ function buildSunleaf(){
   slab.userData.seat=seat;targets.push(slab);saunaSeats.push(seat);block(x,z,w,d);batchFurniture(g);return g
  }
  for(const side of [-1,1]){benchSeat(side*3.12,2.28,.68,2.55,.61,-side,0,false);benchSeat(side*2.15,6.08,2.32,.62,.56,0,1,false);add(.72,.12,.72,side*3.05,.68,4.02,deck);add(.47,.52,.47,side*3.05,.37,4.02,trim);block(side*3.05,4.02,.72,.72);
-  for(const z of [4.02,6.1]){const x=side*3.05,y=z===4.02?.84:.66;add(.14,.20,.14,x,y,z,black);add(.09,.13,.09,x,y+.02,z,lanternGlow,root,false);light(0xffb36e,2.5,1.45,x,y+.02,z,'lantern')}}
+  for(const z of [4.02,6.1]){
+   const x=side*3.05,y=z===4.02?.84:.66;
+   // An open lantern frame, not an opaque block enclosing the luminous panel.
+   add(.15,.024,.15,x,y-.088,z,black,root,false);
+   add(.16,.026,.16,x,y+.088,z,black,root,false);
+   for(const dx of [-.065,.065])for(const dz of [-.065,.065])add(.014,.16,.014,x+dx,y,z+dz,black,root,false);
+   add(.116,.145,.116,x,y,z,lanternGlow,root,false);
+   light(0xffbd81,2.0,1.6,x,y,z,'lantern')
+  }}
  // Real rounded pod shell with cut-out entry and round glass window.
  const edge=outer.map(([x,y])=>[x*.966,mid+(y-mid)*.936]);shell(outer,.16,-a.depth,cedar,false,true);shell(inner,.04,-a.depth+.06,innerMat,false,true);
  const roofPts=outer.map(([x,y])=>[x*1.021,mid+(y-mid)*1.025]);shell(roofPts,.29,-a.depth-.10,roof,true,true);
@@ -974,6 +982,7 @@ function updateSunleaf(dt){
  // Exterior fittings wash down from their actual emitters. Interior sources
  // are short-range, and the candles remain lit at night even with LED mood off.
  const candleNight=THREE.MathUtils.smoothstep(nightAmount,.30,.85),t=performance.now()*.001;
+ if(saunaLanternGlow)saunaLanternGlow.color.set(0xffc58a).multiplyScalar(.035+.965*nightAmount*Math.sqrt(buildingLightLevel));
  for(const l of saunaLights){
   const outside=l.kind==='exterior'||l.kind==='lantern',candle=l.kind==='candle';
   const power=l.power*(candle?candleNight:buildingLightLevel*(outside?nightAmount:saunaMood==='off'?0:1));
