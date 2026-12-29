@@ -894,7 +894,7 @@ function buildSunleaf(){
  // stay separate. No extra reflection, shadow or volumetric render pass.
  batchFurniture(root);
  const gravel=material(0xffffff,.94,0,{map:gardenGroundTexture('gravel'),side:THREE.DoubleSide});
- gardenPath([[15,-34],[23,-34],[33,-35],[38.8,-39],[a.x,a.z+7.05]],1.85,gravel);
+
 }
 let saunaBounds=null,saunaFrustum=null,saunaProjection=null;
 function updateSunleaf(dt){
@@ -954,12 +954,6 @@ function updateGardenNature(now){
 }
 
 function buildGarden(){
- const gravel=material(0xffffff,.94,0,{map:gardenGroundTexture('gravel'),side:THREE.DoubleSide});
- const loop=Array.from({length:16},(_,i)=>{const a=i/16*Math.PI*2;return [8.8*Math.sin(a),-44+10.3*Math.cos(a)]});
- gardenPath(loop,2.25,gravel,true);gardenPath([[0,-27.08],[0,-30.8],[0,-33.95]],2.8,gravel);
- gardenPath([[-8.75,-44],[-11.8,-44.5],[-14,-48],[-15,-52.7]],2.1,gravel);
- gardenPath([[8.75,-44],[12,-44.4],[14.5,-39],[15,-34]],2.1,gravel);
- gardenPath([[0,-54.1],[0,-55.65]],2.2,gravel);
  const coping=material(0xc4bda9,.82);const rim=Array.from({length:97},(_,i)=>{const a=i/96*2*Math.PI;return new THREE.Vector3(5.43*Math.sin(a),.12,-44+7.43*Math.cos(a))});tube(rim,.15,coping);
  const pondGeo=new THREE.CircleGeometry(1,128);makeReflectingWater(pondGeo,0,-44,5.34,7.34);
  // The distant photograph is set on a large curved horizon, not attached to the camera.
@@ -1810,7 +1804,7 @@ function buildWorld(){
  const groundGeo=new THREE.BufferGeometry();groundGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));groundGeo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));groundGeo.setIndex(indices);groundGeo.computeVertexNormals();groundGeo.computeBoundingSphere();const ground=new THREE.Mesh(groundGeo,lawn);ground.name='Gently contoured garden landscape';ground.receiveShadow=true;scene.add(ground);
  const pathMat=material(0xffffff,.86,0,{map:gardenGroundTexture('gravel'),side:THREE.DoubleSide});
  // A continuous, walkable courtyard circuit surrounds the actual museum footprint.
- gardenPath([[-35,-2],[-38,-15],[-21,-30],[0,-32],[22,-30],[39,-15],[39,9],[24,22],[16,34],[0,38],[-17,34],[-29,19],[-37,9]],2.7,pathMat,true);
+ gardenPath([[0,-32],[-21,-30],[-38,-15],[-35,-2],[-37,9],[-29,19],[-17,34],[0,38],[16,34],[24,22],[39,9],[39,-15],[22,-30],[0,-32],[-6.2,-35],[-8.8,-44],[-6.2,-51.3],[0,-54.3],[6.2,-51.3],[8.8,-44],[6.2,-35]],2.7,pathMat,true);
  setupSky();
  // The distant forest is the photograph. Leave the lawn open and let
  // the slightly darker woodland verge merge smoothly with that horizon.
