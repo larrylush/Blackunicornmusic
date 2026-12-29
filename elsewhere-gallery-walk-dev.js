@@ -1939,9 +1939,20 @@ function unlockAmbience(){
  if(!doorSample){doorSample=new Audio('assets/audio/elsewhere-sliding-door.mp3');doorSample.preload='auto';doorSample.volume=0;doorSample.play().then(()=>{doorSample.pause();doorSample.currentTime=0;doorSample.volume=.38}).catch(()=>{doorSample.volume=.38})}
 }
 function playDoorSound(){if(!doorSample||!soundEnabled||document.hidden)return;try{doorSample.currentTime=0;doorSample.play().catch(()=>{})}catch{}}
+function outsideAcousticGain(){
+ if(!camera||liftTravel||stairProgress!==null)return 0;
+ const p=camera.position;
+ if(room==='terrace')return 1;
+ if(level!==0)return 0;
+ if(room==='garden'||room==='meditation'||room==='sauna'&&!isSaunaInterior(p.x,p.z))return 1;
+ if(room==='north'&&grandDoor){
+  const distance=Math.hypot(p.x,p.z-grandDoor.g.position.z);
+  return THREE.MathUtils.smoothstep(grandDoor.open,.02,1)*(1-THREE.MathUtils.smoothstep(distance,1,7));
+ }
+ return 0;
+}
 function updateAmbience(dt){
- if(!pondCtx||!ambienceAudio.length)return;const exterior=room==='garden'||room==='terrace'||room==='sauna'&&!isSaunaInterior(camera.position.x,camera.position.z);
- const target=soundEnabled&&!dialog.open&&!document.hidden&&exterior?.58:0;
+ if(!pondCtx||!ambienceAudio.length)return;const target=soundEnabled&&!dialog.open&&!document.hidden?.58*outsideAcousticGain():0;
  const weights=[daylight,1-daylight];for(let i=0;i<ambienceAudio.length;i++){const a=ambienceAudio[i],v=target*weights[i];if(Math.abs(v-a.last)>.002){a.gain.gain.setTargetAtTime(v,pondCtx.currentTime,.45);a.last=v}}
 }
 const gallerySession=new URL(location.href).searchParams.get('gallerySession');
@@ -2287,7 +2298,7 @@ function updatePondAudio(){
  if(!pondCtx||!pondGain||!pondPan||!camera)return;
  const p=camera.position,dx=p.x,dz=p.z+44,d=Math.hypot(dx/5.34,dz/7.34);
  const reach=Math.max(0,(d-1)*Math.min(5.34,7.34));
- const volume=(!level&&!liftTravel&&stairProgress===null&&soundEnabled&&!dialog.open&&!document.hidden&&reach<22)? .42*Math.pow(1-THREE.MathUtils.clamp(reach/22,0,1),2.3):0;
+ const volume=(!level&&!liftTravel&&stairProgress===null&&soundEnabled&&!dialog.open&&!document.hidden&&reach<22)? outsideAcousticGain()*.42*Math.pow(1-THREE.MathUtils.clamp(reach/22,0,1),2.3):0;
  const t=pondCtx.currentTime;pondGain.gain.setTargetAtTime(volume,t,.35);
  const scale=1/Math.max(1,d);const sx=dx*scale,sz=-44+dz*scale;
  if(pondPan.positionX){pondPan.positionX.value=sx;pondPan.positionY.value=.16;pondPan.positionZ.value=sz}
