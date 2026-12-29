@@ -961,6 +961,22 @@ function buildGarden(){
  // Quiet forest clearing: no billboard vegetation or ornamental planters.
  bench(-12.4,-39,true);bench(12.1,-49,true);bench(-4.2,-55.2);bench(4.2,-32.1);
  buildEntranceSign();buildSunleaf();buildGardenNature();
+ // Meditation portal: a lightweight curved painted preview, not a second scene.
+ const gx=-29,gz=22, timber=material(0x795335,.9), gy=terrainHeight(gx,gz);
+ for(const x of [gx-2,gx+2])for(const z of [gz-1.6,gz+1.6])box(.23,3,.23,x,terrainHeight(x,z)+1.5,z,timber,{collide:true});
+ for(const x of [gx-2,gx+2])box(.23,.24,3.8,x,gy+3,gz,timber);
+ for(let z=gz-1.8;z<=gz+1.8;z+=.4)box(4.6,.18,.16,gx,gy+3.16,z,timber);
+ const c=document.createElement('canvas');c.width=1024;c.height=512;const p=c.getContext('2d');
+ const sky=p.createLinearGradient(0,0,0,512);sky.addColorStop(0,'#a8c8c3');sky.addColorStop(.55,'#789b70');sky.addColorStop(1,'#456b39');p.fillStyle=sky;p.fillRect(0,0,1024,512);
+ let seed=15;const random=()=>{seed=seed*16807%2147483647;return seed/2147483647};
+ for(let i=0;i<180;i++){const x=random()*1024,y=80+random()*190,r=12+random()*65;p.fillStyle=['#345d38','#527a43','#719451','#264b35'][i%4];p.beginPath();p.ellipse(x,y,r*.7,r,0,0,Math.PI*2);p.fill()}
+ p.fillStyle='#779d9c';p.beginPath();p.moveTo(0,300);p.bezierCurveTo(340,260,650,350,1024,280);p.lineTo(1024,330);p.bezierCurveTo(650,410,340,310,0,355);p.fill();
+ p.fillStyle='#b9b19a';p.beginPath();p.moveTo(465,512);p.lineTo(530,512);p.lineTo(514,350);p.lineTo(490,350);p.fill();
+ const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
+ const geo=new THREE.PlaneGeometry(4,2.7,24,1),pos=geo.attributes.position;for(let i=0;i<pos.count;i++)pos.setZ(i,-.18*(1-(pos.getX(i)/2)**2));geo.computeVertexNormals();
+ const preview=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));preview.position.set(gx,gy+1.45,gz+1.72);scene.add(preview);
+ const label=document.createElement('canvas');label.width=512;label.height=96;const lc=label.getContext('2d');lc.fillStyle='#453424';lc.fillRect(0,0,512,96);lc.fillStyle='#fff4d9';lc.font='34px Georgia';lc.textAlign='center';lc.fillText('Meditation Garden',256,60);const lt=new THREE.CanvasTexture(label);lt.colorSpace=THREE.SRGBColorSpace;const sign=new THREE.Mesh(new THREE.PlaneGeometry(3.2,.6),new THREE.MeshBasicMaterial({map:lt,side:THREE.DoubleSide}));sign.position.set(gx,gy+2.7,gz-1.75);scene.add(sign);
+
 }
 let entranceSignMaterial=null;
 function buildEntranceSign(){
@@ -1064,7 +1080,7 @@ function sector(rx,rz,r0,r1,a0,a1,top,depth,mat,segments=12){
  const v=[],idx=[],uv=[];for(let i=0;i<=segments;i++){const a=a0+(a1-a0)*i/segments;for(const [r,y] of [[r0,top],[r1,top],[r1,top-depth],[r0,top-depth]]){const x=rx*r*Math.cos(a),z=rz*r*Math.sin(a);v.push(x,y,z);uv.push(x*.21,z*.21)}if(i<segments){const k=i*4;for(let j=0;j<4;j++){const h=(j+1)%4;idx.push(k+j,k+4+j,k+h,k+h,k+4+j,k+4+h)}}}
  idx.push(0,1,2,0,2,3);const k=segments*4;idx.push(k,k+2,k+1,k,k+3,k+2);return surface(v,idx,mat,uv)
 }
-function tryWalk(x,z){if(!walkable(x,z))return false;camera.position.x=x;camera.position.z=z;updateEscapeElevation(x,z);if(level===0&&!escapeActive)camera.position.y=1.68+terrainHeight(x,z);return true}
+function tryWalk(x,z){if(!walkable(x,z))return false;camera.position.x=x;camera.position.z=z;updateEscapeElevation(x,z);if(level===0&&!escapeActive)camera.position.y=1.68+terrainHeight(x,z);if(level===0&&Math.abs(x+29)<1.65&&z>22.8&&z<23.6){location.href='elsewhere-meditation.html';}return true}
 // A full third floor, enclosed by panoramic glazing with a shallow glass dome.
 const libraryBooks=[
  {id:'alice',title:"Alice's Adventures in Wonderland",author:'Lewis Carroll',pg:11},
