@@ -655,14 +655,14 @@ function meadowTexture(){
 }
 let gardenPathOrder=0;
 function gardenPath(points,width,mat,closed=false){
- const pathOrder=gardenPathOrder++,pathLift=.028+pathOrder*.006;
- const curve=new THREE.CatmullRomCurve3(points.map(([x,z])=>new THREE.Vector3(x,0,z)),closed);const n=Math.max(32,Math.ceil(curve.getLength()/.48)),columns=6,vs=[],uv=[],edge=[],idx=[];
+ const pathOrder=gardenPathOrder++,pathLift=.065+pathOrder*.006;
+ const curve=new THREE.CatmullRomCurve3(points.map(([x,z])=>new THREE.Vector3(x,0,z)),closed);const n=Math.max(32,Math.ceil(curve.getLength()/.16)),columns=18,vs=[],uv=[],edge=[],idx=[];
  for(let i=0;i<=n;i++){const u=i/n,p=curve.getPointAt(u),t=curve.getTangentAt(u),w=width*(.96+.04*Math.sin(u*Math.PI*12)+.02*Math.sin(u*Math.PI*23));
   for(let j=0;j<=columns;j++){const d=j/columns*2-1,x=p.x+t.z*w*.5*d,z=p.z-t.x*w*.5*d;vs.push(x,terrainHeight(x,z)+pathLift,z);uv.push(x/2.4,z/2.4);edge.push(d);
    if(i<n&&j<columns){const k=i*(columns+1)+j,l=k+columns+1;idx.push(k,l,k+1,k+1,l,l+1)}
   }
  }
- if(!mat.userData.softPath){mat.userData.softPath=true;mat.transparent=true;mat.depthWrite=true;mat.alphaTest=.035;
+ if(!mat.userData.softPath){mat.userData.softPath=true;mat.transparent=true;mat.depthWrite=true;mat.alphaTest=.035;mat.polygonOffset=true;mat.polygonOffsetFactor=-2;mat.polygonOffsetUnits=-4;
   mat.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float aPathEdge; varying float vPathEdge;').replace('#include <begin_vertex>','#include <begin_vertex>\nvPathEdge=aPathEdge;');shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vPathEdge;').replace('#include <alphatest_fragment>','float margin=.78+.055*sin(vMapUv.x*51.)*sin(vMapUv.y*38.);diffuseColor.a*=1.-smoothstep(margin,1.,abs(vPathEdge));\n#include <alphatest_fragment>')};
   mat.customProgramCacheKey=()=> 'soft-gravel-path-v1';mat.needsUpdate=true
  }
