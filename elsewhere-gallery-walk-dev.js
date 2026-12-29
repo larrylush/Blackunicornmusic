@@ -132,7 +132,7 @@ const guideLanding=()=>({x:6.48,z:LIFT.z});
 const guideCabin=()=>({x:LIFT.x,z:LIFT.z});
 const guideInsideLift=()=>Math.abs(camera.position.x-LIFT.x)<1.17&&Math.abs(camera.position.z-LIFT.z)<1.19;
 function setGuidePath(g,phase,target,label){
- const p=camera.position;g.phase=phase;g.legFloor=level;g.path=guidePath({x:p.x,z:p.z},target);if(g.name==='meditation'&&phase==='walk'&&p.z>-54.3){const entry={x:0,z:-54.3},leg=guidePath({x:p.x,z:p.z},entry),tail=[{x:-2.8,z:-60},{x:-6.2,z:-67},{x:-5.7,z:-74},{x:-2.8,z:-78.7},target];if(leg&&tail.every((v,i)=>guideLine(i?tail[i-1]:entry,v)))g.path=roundGuidePath({x:p.x,z:p.z},[...leg,...tail])}g.index=0;g.blocked=0;
+ const p=camera.position;g.phase=phase;g.legFloor=level;g.path=guidePath({x:p.x,z:p.z},target);g.index=0;g.blocked=0;
  if(!g.path){stopGuidedWalk('No clear walking route — use manual controls');return false}
  showGuideStatus(label,true);return true;
 }
@@ -149,7 +149,7 @@ let gardenFrame=null,gardenActive=false,gardenRequested=false,gardenReady=false;
 function warmMeditationGarden(){
  if(gardenFrame)return gardenFrame;
  const u=new URL('elsewhere-meditation-garden-walk-dev.html',location.href);
- u.searchParams.set('build','5');u.searchParams.set('embedded','1');
+ u.searchParams.set('build','6');u.searchParams.set('embedded','1');
  if(gallerySession)u.searchParams.set('gallerySession',gallerySession);
  gardenFrame=document.createElement('iframe');gardenFrame.id='meditation-viewer';gardenFrame.title='Elsewhere meditation garden';
  gardenFrame.allow='autoplay; fullscreen';gardenFrame.allowFullscreen=true;gardenFrame.tabIndex=-1;
@@ -175,7 +175,7 @@ window.__gardenHost={
  returnToGallery(){
   gardenRequested=false;gardenActive=false;clearMovement();guidedWalk=null;artworkOrbit=null;seated=null;
   if(document.fullscreenElement===gardenFrame)document.exitFullscreen?.().catch(()=>{});gardenFrame.style.opacity='0';gardenFrame.style.pointerEvents='none';gardenFrame.setAttribute('aria-hidden','true');gardenFrame.tabIndex=-1;
-  const [x,z]=places.garden;level=0;escapeActive=false;camera.position.set(x,1.68+terrainHeight(x,z),z);
+  // Keep the exact approach position; stand up facing the gallery.
   yaw=Math.PI;pitch=0;camera.rotation.set(pitch,yaw,0,'YXZ');lastGalleryGain=-1;
   prepareGalleryView(performance.now());pondReflection?.invalidate();saveGalleryVisit(true);window.focus();
  }
@@ -1003,7 +1003,7 @@ function buildGarden(){
  bench(-12.4,-39,true);bench(12.1,-49,true);bench(-4.2,-55.2);bench(4.2,-32.1);
  buildEntranceSign();buildSunleaf();buildGardenNature();
  // The meditation garden is part of the photographic world backdrop.
- // Keep only the real approach path; the pond and vegetation are not geometry.
+ // The lawn stays open; the pond and vegetation are photographic.
 
 }
 let entranceSignMaterial=null;
@@ -1861,8 +1861,7 @@ function buildWorld(){
  const pathMat=material(0xffffff,.86,0,{map:gardenGroundTexture('gravel'),side:THREE.DoubleSide});
  // A continuous, walkable courtyard circuit surrounds the actual museum footprint.
  gardenPath([[0,-32],[-21,-30],[-38,-15],[-35,-2],[-37,9],[-29,19],[-17,34],[0,38],[16,34],[24,22],[39,9],[39,-15],[22,-30],[0,-32],[-6.2,-35],[-8.8,-44],[-6.2,-51.3],[0,-54.3],[6.2,-51.3],[8.8,-44],[6.2,-35]],2.7,pathMat,true);
- // Follow the existing figure-eight path beyond the north end of the architectural pool.
- gardenPath([[0,-54.3],[-2.8,-60],[-6.2,-67],[-5.7,-74],[-2.8,-78.7],[0,-81.4]],1.65,pathMat,false);
+ // No path to the meditation area: walk naturally across the lawn.
  setupSky();
  // The distant forest is the photograph. Leave the lawn open and let
  // the slightly darker woodland verge merge smoothly with that horizon.
@@ -2115,10 +2114,10 @@ function woodlandSkyline(){
  const tex=new THREE.DataTexture(bytes,size,1,THREE.RedFormat);tex.wrapS=THREE.RepeatWrapping;tex.minFilter=tex.magFilter=THREE.LinearFilter;tex.needsUpdate=true;return tex;
 }
 function setupSky(){
- skyUniforms={uDay:{value:1},uTwilight:{value:0},uSunDir:{value:new THREE.Vector3(-.6,.7,.25).normalize()},uMoonDir:{value:new THREE.Vector3(.6,.7,-.42).normalize()},uPhoto:{value:null},uMeadowPanorama:{value:null},uMeadowLoaded:{value:0},uGardenPhoto:{value:null},uGardenPhotoReady:gardenPhotoReady,uCanopy:{value:woodlandSkyline()},uLoaded:{value:0}};
+ skyUniforms={uDay:{value:1},uTwilight:{value:0},uSunDir:{value:new THREE.Vector3(-.6,.7,.25).normalize()},uMoonDir:{value:new THREE.Vector3(.6,.7,-.42).normalize()},uPhoto:{value:null},uWoodlandPanorama:{value:null},uWoodlandReady:gardenPhotoReady,uCanopy:{value:woodlandSkyline()},uLoaded:{value:0}};
  const mat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:skyUniforms,toneMapped:false,
  vertexShader:'varying vec3 vWorld; varying vec2 vUV;void main(){vUV=uv;vWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);}',
- fragmentShader:`varying vec3 vWorld;varying vec2 vUV;uniform sampler2D uPhoto;uniform sampler2D uMeadowPanorama;uniform float uMeadowLoaded;uniform sampler2D uGardenPhoto;uniform float uGardenPhotoReady;uniform sampler2D uCanopy;uniform float uLoaded;${skyGLSL}
+ fragmentShader:`varying vec3 vWorld;varying vec2 vUV;uniform sampler2D uPhoto;uniform sampler2D uWoodlandPanorama;uniform float uWoodlandReady;uniform sampler2D uCanopy;uniform float uLoaded;${skyGLSL}
  void main(){vec3 dir=normalize(vWorld-vec3(0.,0.,-7.));vec3 sky=skyColor(dir);
  // The sky (including stars and clouds) is completely occluded below the
  // irregular canopy. Only the tiny antialiased edge can blend with the sky.
@@ -2142,30 +2141,28 @@ function setupSky(){
   vec3 forest=mix(forestNight,forestDay,uDay);forest=mix(forest,forest*vec3(1.13,.85,.67),uTwilight*.35);
   col=mix(sky,forest,mask);
  }
- // One continuous curved panorama; no camera/plane intersection. The
- // northern sector replaces the meadow with the wider pond photograph.
- if(uGardenPhotoReady>.5 && uMeadowLoaded>.5){
+ // The entire woodland and oasis now come from a single photograph.
+ // Fixed spherical coordinates, no dual-image fade or separate billboards.
+ if(uWoodlandReady>.5){
   float az=atan(dir.x,-dir.z), elev=asin(clamp(dir.y,-1.,1.));
-  vec2 meadowUV=vec2(az/3.14159265+.5,clamp(.50+elev/1.12,.004,.996));
-  vec3 meadow=texture2D(uMeadowPanorama,meadowUV).rgb;
-  vec2 pondUV=vec2(.5+az/2.35,.50+elev/1.30);
-  float sector=1.-smoothstep(.72,1.16,abs(az));
-  float vertical=smoothstep(-.64,-.47,elev)*(1.-smoothstep(.48,.64,elev));
-  vec3 pond=texture2D(uGardenPhoto,clamp(pondUV,vec2(.003),vec2(.997))).rgb;
-  vec3 photo=mix(meadow,pond,sector*vertical);
-  vec3 photoDay=photo*vec3(.86,.91,.83);
-  vec3 photoNight=photo*vec3(.018,.035,.065)+vec3(.002,.003,.006);
-  vec3 garden=mix(photoNight,photoDay,uDay);
+  vec2 panoUV=vec2(az/6.2831853+.5,clamp(.425+elev/2.35,.001,.999));
+  vec3 photo=texture2D(uWoodlandPanorama,panoUV).rgb;
+  vec3 day=photo*vec3(.91,.95,.89);
+  vec3 night=photo*vec3(.018,.035,.065)+vec3(.002,.003,.006);
+  // Celestial light only touches blue sky pixels, never fades trees into sky.
+  float skyMask=smoothstep(.018,.105,photo.b-photo.r)*smoothstep(.005,.07,photo.b-photo.g)*smoothstep(.04,.20,dir.y);
+  vec3 garden=mix(night,day,uDay);
   garden=mix(garden,garden*vec3(1.13,.85,.67),uTwilight*.35);
-  col=mix(sky,garden,1.-smoothstep(.32,.54,elev));
+  float sd=max(0.,dot(dir,uSunDir)),md=max(0.,dot(dir,uMoonDir));
+  garden+=skyMask*(uDay*vec3(1.,.75,.39)*pow(sd,1900.)*4.5+(1.-uDay)*smoothstep(0.,.18,uMoonDir.y)*vec3(.54,.65,.90)*pow(md,2600.)*4.);
+  col=garden;
  }
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
  }`});
  const sky=new THREE.Mesh(new THREE.SphereGeometry(235,64,32),mat);sky.position.set(0,0,-7);sky.renderOrder=-100;scene.add(sky);
  textureLoader.load('assets/images/elsewhere-forest.webp',t=>{t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.MirroredRepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;skyUniforms.uPhoto.value=t;skyUniforms.uLoaded.value=1;pondReflection?.invalidate()});
- textureLoader.load('assets/images/elsewhere-walk-dev/horizon.webp',t=>{t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.MirroredRepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;skyUniforms.uMeadowPanorama.value=t;skyUniforms.uMeadowLoaded.value=1;pondReflection?.invalidate()});
- textureLoader.load('assets/images/elsewhere-walk-dev/face-4.jpg',t=>{t.colorSpace=THREE.SRGBColorSpace;t.minFilter=THREE.LinearMipmapLinearFilter;skyUniforms.uGardenPhoto.value=t;gardenPhotoReady.value=1;pondReflection?.invalidate()},undefined,()=>console.warn('Meditation garden photographic sector unavailable; retaining forest backdrop'));
+ textureLoader.load('assets/images/elsewhere-walk-dev/woodland-oasis-v6.webp',t=>{t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.RepeatWrapping;t.wrapT=THREE.ClampToEdgeWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;skyUniforms.uWoodlandPanorama.value=t;gardenPhotoReady.value=1;pondReflection?.invalidate()},undefined,()=>console.warn('Woodland oasis panorama unavailable; retaining forest backdrop'));
 }
 function addNightLighting(){
  // Retain original exhibit/architectural lights and use them more strongly after sunset.
@@ -2553,6 +2550,7 @@ function syncRoomURL(n){
 }
 function restoreRoomLink(){
  const slug=new URL(location.href).searchParams.get('room');
+ if(slug==='meditation-return'){const [x,z]=places.meditation;level=0;escapeActive=false;camera.position.set(x,1.68+terrainHeight(x,z),z);yaw=Math.PI;pitch=0;camera.rotation.set(pitch,yaw,0,'YXZ');return true;}
  if(slug==='entrance'){level=0;escapeActive=false;const [x,z]=places.garden;camera.position.set(x,1.68+terrainHeight(x,z),z);yaw=Math.PI;pitch=0;camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);return true;}
  const n=Object.keys(roomSlugs).find(k=>roomSlugs[k]===slug);if(!n)return false;
  const d=n==='terrace'?{floor:2,point:[9.8*1.1*Math.cos(TERRACE_A),8.75*1.1*Math.sin(TERRACE_A),-TERRACE_A]}:n==='escape'?{floor:-1,point:[(UG.stair.x0+UG.stair.x1)/2,UG.stair.z1-2,0]}:guideDestination(n);
