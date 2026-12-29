@@ -153,7 +153,7 @@ let gardenFrame=null,gardenActive=false,gardenRequested=false,gardenReady=false;
 function warmMeditationGarden(){
  if(gardenFrame)return gardenFrame;
  const u=new URL('elsewhere-meditation-garden-walk-dev.html',location.href);
- u.searchParams.set('build','8');u.searchParams.set('embedded','1');
+ u.searchParams.set('build','9');u.searchParams.set('embedded','1');
  if(gallerySession)u.searchParams.set('gallerySession',gallerySession);
  gardenFrame=document.createElement('iframe');gardenFrame.id='meditation-viewer';gardenFrame.title='Elsewhere meditation garden';
  gardenFrame.allow='autoplay; fullscreen';gardenFrame.allowFullscreen=true;gardenFrame.tabIndex=-1;
@@ -655,7 +655,7 @@ function outlook(x,z,rot){
 function updateOutlooks(){for(const {group,shift} of outlooks){const pos=group.worldToLocal(camera.position.clone());if(pos.z<.4)continue;const d=Math.max(2.5,pos.z);shift.value.set(THREE.MathUtils.clamp(pos.x/d,-1.2,1.2)*.045,THREE.MathUtils.clamp((pos.y-.3)/d,-1.2,1.2)*.035)}}
 
 
-const TERRAIN_HILLS=[[26.3,-44.5,9.0,10.5,3.2],[-22.5,-48.5,10,8.5,1.9],[40,18,8.5,12,1.4],[-42,14,7.5,10,1.4],[5,41,12,8,1.1]];
+const TERRAIN_HILLS=[[-22.5,-48.5,10,8.5,1.9],[40,18,8.5,12,1.4],[-42,14,7.5,10,1.4],[5,41,12,8,1.1]];
 function terrainRaw(x,z){
  let h=0;for(const [cx,cz,rx,rz,y] of TERRAIN_HILLS){const t=1-((x-cx)/rx)**2-((z-cz)/rz)**2;if(t>0)h+=y*t*t}
  // Keep the sauna courtyard, foundations, water and escape landing flat.
@@ -1946,6 +1946,12 @@ function updateSlidingDoors(dt){
  }
 }
 let ambienceAudio=[],doorSample=null;
+// Shared independent FX master: 0.5 means half the original source gain.
+const fxKey='elsewhere-fx-level-v1';
+function readFxLevel(){try{const v=localStorage.getItem(fxKey);if(v!==null&&Number.isFinite(Number(v)))return Math.max(0,Math.min(1,Number(v)))}catch{}return .5}
+let fxLevel=readFxLevel();
+function setFxLevel(v){if(!Number.isFinite(Number(v)))return;fxLevel=Math.max(0,Math.min(1,Number(v)));try{localStorage.setItem(fxKey,String(fxLevel))}catch{}if(doorSample)doorSample.volume=.38*fxLevel;updateAmbience(0);updatePondAudio()}
+window.ElsewhereFX={get:()=>fxLevel,set:setFxLevel};window.addEventListener('storage',e=>{if(e.key===fxKey)setFxLevel(readFxLevel())});
 function environmentAudio(){
  if(pondCtx)return pondCtx;
  const Context=window.AudioContext||window.webkitAudioContext;if(!Context)return null;
@@ -1976,7 +1982,7 @@ function unlockAmbience(){
   if(!ambienceAudio.length){for(const name of ['day','night']){const gain=ctx.createGain();gain.gain.value=0;gain.connect(ctx.destination);ambienceAudio.push({url:'assets/audio/elsewhere-garden-'+name+'.mp3',gain,source:null,pending:null,last:-1})}}
   for(const a of ambienceAudio)startSeamlessLoop(a,1.5);
  }
- if(!doorSample){doorSample=new Audio('assets/audio/elsewhere-sliding-door.mp3');doorSample.preload='auto';doorSample.volume=0;doorSample.play().then(()=>{doorSample.pause();doorSample.currentTime=0;doorSample.volume=.38}).catch(()=>{doorSample.volume=.38})}
+ if(!doorSample){doorSample=new Audio('assets/audio/elsewhere-sliding-door.mp3');doorSample.preload='auto';doorSample.volume=0;doorSample.play().then(()=>{doorSample.pause();doorSample.currentTime=0;doorSample.volume=.38*fxLevel}).catch(()=>{doorSample.volume=.38*fxLevel})}
 }
 function playDoorSound(){if(!doorSample||!soundEnabled||document.hidden)return;try{doorSample.currentTime=0;doorSample.play().catch(()=>{})}catch{}}
 function outsideAcousticGain(){
@@ -1992,7 +1998,7 @@ function outsideAcousticGain(){
  return 0;
 }
 function updateAmbience(dt){
- if(!pondCtx||!ambienceAudio.length)return;const target=soundEnabled&&!dialog.open&&!document.hidden&&!gardenActive?.58*outsideAcousticGain():0;
+ if(!pondCtx||!ambienceAudio.length)return;const target=soundEnabled&&!dialog.open&&!document.hidden&&!gardenActive?.58*outsideAcousticGain()*fxLevel:0;
  const weights=[daylight,1-daylight];for(let i=0;i<ambienceAudio.length;i++){const a=ambienceAudio[i],v=target*weights[i];if(Math.abs(v-a.last)>.002){a.gain.gain.setTargetAtTime(v,pondCtx.currentTime,.45);a.last=v}}
 }
 const gallerySession=new URL(location.href).searchParams.get('gallerySession');
@@ -2369,7 +2375,7 @@ function updatePondAudio(){
  if(!pondCtx||!pondGain||!pondPan||!camera)return;
  const p=camera.position,dx=p.x,dz=p.z+44,d=Math.hypot(dx/5.34,dz/7.34);
  const reach=Math.max(0,(d-1)*Math.min(5.34,7.34));
- const volume=(!level&&!liftTravel&&stairProgress===null&&soundEnabled&&!dialog.open&&!document.hidden&&!gardenActive&&reach<22)? outsideAcousticGain()*.42*Math.pow(1-THREE.MathUtils.clamp(reach/22,0,1),2.3):0;
+ const volume=(!level&&!liftTravel&&stairProgress===null&&soundEnabled&&!dialog.open&&!document.hidden&&!gardenActive&&reach<22)? outsideAcousticGain()*.42*fxLevel*Math.pow(1-THREE.MathUtils.clamp(reach/22,0,1),2.3):0;
  const t=pondCtx.currentTime;pondGain.gain.setTargetAtTime(volume,t,.35);
  const scale=1/Math.max(1,d);const sx=dx*scale,sz=-44+dz*scale;
  if(pondPan.positionX){pondPan.positionX.value=sx;pondPan.positionY.value=.16;pondPan.positionZ.value=sz}
