@@ -153,7 +153,7 @@ let gardenFrame=null,gardenActive=false,gardenRequested=false,gardenReady=false;
 function warmMeditationGarden(){
  if(gardenFrame)return gardenFrame;
  const u=new URL('elsewhere-meditation-garden-walk-dev.html',location.href);
- u.searchParams.set('build','9');u.searchParams.set('embedded','1');
+ u.searchParams.set('build','16');u.searchParams.set('embedded','1');
  if(gallerySession)u.searchParams.set('gallerySession',gallerySession);
  gardenFrame=document.createElement('iframe');gardenFrame.id='meditation-viewer';gardenFrame.title='Elsewhere meditation garden';
  gardenFrame.allow='autoplay; fullscreen';gardenFrame.allowFullscreen=true;gardenFrame.tabIndex=-1;
@@ -170,12 +170,13 @@ function revealMeditationGarden(){
  gardenFrame.focus();$('meditation-seat').textContent='Sit by the pond';
 }
 function enterMeditationGarden(){
- if(gardenActive)return;saveGalleryClock();gardenRequested=true;warmMeditationGarden();
+ if(gardenActive)return;saveGalleryClock();gardenRequested=true;warmMeditationGarden();if(!gardenReady)gardenFrame?.contentWindow?.__garden?.retry?.();
  if(gardenReady)revealMeditationGarden();else $('meditation-seat').textContent='Preparing pond…';
 }
 window.__gardenHost={
  isActive:()=>gardenActive,
  ready(){gardenReady=true;revealMeditationGarden()},
+ failed(){gardenReady=false;if(gardenRequested){gardenRequested=false;$('meditation-seat').textContent='Retry pond'}},
  returnToGallery(){
   gardenRequested=false;gardenActive=false;clearMovement();guidedWalk=null;artworkOrbit=null;seated=null;
   if(document.fullscreenElement===gardenFrame)document.exitFullscreen?.().catch(()=>{});gardenFrame.style.opacity='0';gardenFrame.style.pointerEvents='none';gardenFrame.setAttribute('aria-hidden','true');gardenFrame.tabIndex=-1;
@@ -1993,13 +1994,13 @@ function updateSlidingDoors(dt){
   for(let i=0;i<2;i++){const sign=i?1:-1;d.leaves[i].position.x=sign*(d.width/4+(d.width/2+.045)*d.open)}
  }
 }
-let ambienceAudio=[],doorSample=null;
+let ambienceAudio=[],doorSample=null,doorGain=null;
 // Shared independent FX master: 0.5 means half the original source gain.
 const fxKey='elsewhere-fx-level-v1';
 function readFxLevel(){try{const v=localStorage.getItem(fxKey);if(v!==null&&Number.isFinite(Number(v)))return Math.max(0,Math.min(1,Number(v)))}catch{}return .5}
 let fxLevel=readFxLevel();
-function setFxLevel(v){if(!Number.isFinite(Number(v)))return;fxLevel=Math.max(0,Math.min(1,Number(v)));try{localStorage.setItem(fxKey,String(fxLevel))}catch{}if(doorSample)doorSample.volume=.38*fxLevel;updateAmbience(0);updatePondAudio()}
-window.ElsewhereFX={get:()=>fxLevel,set:setFxLevel};window.addEventListener('storage',e=>{if(e.key===fxKey)setFxLevel(readFxLevel())});
+function setFxLevel(v){if(!Number.isFinite(Number(v)))return;fxLevel=Math.max(0,Math.min(1,Number(v)));try{localStorage.setItem(fxKey,String(fxLevel))}catch{}if(doorGain&&pondCtx)doorGain.gain.setTargetAtTime(.38*fxLevel,pondCtx.currentTime,.03);else if(doorSample){doorSample.volume=.38*fxLevel;doorSample.muted=fxLevel===0}updateAmbience(0);updatePondAudio()}
+window.ElsewhereFX={get:()=>fxLevel,set:setFxLevel,unlock(){initPondAudio();unlockAmbience();updateAmbience(0);updatePondAudio()},enabled:()=>soundEnabled};window.addEventListener('storage',e=>{if(e.key===fxKey)setFxLevel(readFxLevel())});
 function environmentAudio(){
  if(pondCtx)return pondCtx;
  const Context=window.AudioContext||window.webkitAudioContext;if(!Context)return null;
@@ -2030,9 +2031,9 @@ function unlockAmbience(){
   if(!ambienceAudio.length){for(const name of ['day','night']){const gain=ctx.createGain();gain.gain.value=0;gain.connect(ctx.destination);ambienceAudio.push({url:'assets/audio/elsewhere-garden-'+name+'.mp3',gain,source:null,pending:null,last:-1})}}
   for(const a of ambienceAudio)startSeamlessLoop(a,1.5);
  }
- if(!doorSample){doorSample=new Audio('assets/audio/elsewhere-sliding-door.mp3');doorSample.preload='auto';doorSample.volume=0;doorSample.play().then(()=>{doorSample.pause();doorSample.currentTime=0;doorSample.volume=.38*fxLevel}).catch(()=>{doorSample.volume=.38*fxLevel})}
+ if(!doorSample){doorSample=new Audio('assets/audio/elsewhere-sliding-door.mp3');doorSample.preload='auto';if(ctx)try{const source=ctx.createMediaElementSource(doorSample);doorGain=ctx.createGain();doorGain.gain.value=.38*fxLevel;source.connect(doorGain).connect(ctx.destination)}catch(e){console.warn('Door FX gain unavailable',e)}if(!doorGain){doorSample.volume=.38*fxLevel;doorSample.muted=fxLevel===0}}
 }
-function playDoorSound(){if(!doorSample||!soundEnabled||document.hidden)return;try{doorSample.currentTime=0;doorSample.play().catch(()=>{})}catch{}}
+function playDoorSound(){if(!doorSample||!soundEnabled||document.hidden||fxLevel===0||gardenActive)return;try{doorSample.currentTime=0;doorSample.play().catch(()=>{})}catch{}}
 function outsideAcousticGain(){
  if(!camera||liftTravel||stairProgress!==null)return 0;
  const p=camera.position;
@@ -2046,7 +2047,7 @@ function outsideAcousticGain(){
  return 0;
 }
 function updateAmbience(dt){
- if(!pondCtx||!ambienceAudio.length)return;const target=soundEnabled&&!dialog.open&&!document.hidden&&!gardenActive?.58*outsideAcousticGain()*fxLevel:0;
+ if(!pondCtx||!ambienceAudio.length)return;const target=soundEnabled&&!dialog.open&&!document.hidden?.58*(gardenActive?1:outsideAcousticGain())*fxLevel:0;
  const weights=[daylight,1-daylight];for(let i=0;i<ambienceAudio.length;i++){const a=ambienceAudio[i],v=target*weights[i];if(Math.abs(v-a.last)>.002){a.gain.gain.setTargetAtTime(v,pondCtx.currentTime,.45);a.last=v}}
 }
 const gallerySession=new URL(location.href).searchParams.get('gallerySession');
@@ -2370,7 +2371,8 @@ function updateLightVisibility(){
  }
  // Fixed exterior bank, never room/proximity triggered. At daytime its power is zero.
  // Select the four main facade washes and two garden entrance washes.
- for(let i=0;i<exteriorLights.length;i++)exteriorLights[i][0].visible=floorVisible(0)&&nightAmount>.015&&i<6;
+ // The front entrance pair (indices 6 and 7) must not disappear behind the side-bank cap.
+ for(let i=0;i<exteriorLights.length;i++)exteriorLights[i][0].visible=activeFloor>=0&&nightAmount>.015&&(i<8);
  updateLibraryLighting();
 }
 function applyBuildingLights(){
@@ -2472,9 +2474,9 @@ function updatePondAudio(){
  if(!pondCtx||!pondGain||!pondPan||!camera)return;
  const p=camera.position,dx=p.x,dz=p.z+44,d=Math.hypot(dx/5.34,dz/7.34);
  const reach=Math.max(0,(d-1)*Math.min(5.34,7.34));
- const volume=(!level&&!liftTravel&&stairProgress===null&&soundEnabled&&!dialog.open&&!document.hidden&&!gardenActive&&reach<22)? outsideAcousticGain()*.42*fxLevel*Math.pow(1-THREE.MathUtils.clamp(reach/22,0,1),2.3):0;
+ const volume=soundEnabled&&!dialog.open&&!document.hidden?(gardenActive?.42*fxLevel:(!level&&!liftTravel&&stairProgress===null&&reach<22?outsideAcousticGain()*.42*fxLevel*Math.pow(1-THREE.MathUtils.clamp(reach/22,0,1),2.3):0)):0;
  const t=pondCtx.currentTime;pondGain.gain.setTargetAtTime(volume,t,.35);
- const scale=1/Math.max(1,d);const sx=dx*scale,sz=-44+dz*scale;
+ const scale=1/Math.max(1,d);const sx=gardenActive?p.x:dx*scale,sz=gardenActive?p.z-1:-44+dz*scale;
  if(pondPan.positionX){pondPan.positionX.value=sx;pondPan.positionY.value=.16;pondPan.positionZ.value=sz}
  else pondPan.setPosition(sx,.16,sz);
  const l=pondCtx.listener;const f=new THREE.Vector3();camera.getWorldDirection(f);
@@ -2783,9 +2785,10 @@ async function start(){
   if(typeof renderer.compileAsync==='function')await renderer.compileAsync(scene,camera);else renderer.compile(scene,camera);
   warmPondReflection();renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);
   galleryProgress(100,'Gallery ready');await paintLoading();
-  started=true;$('loading').hidden=true;try{sessionStorage.setItem('elsewhere-gallery-walk-dev-ready','1')}catch{}saveGalleryVisit(true);requestAnimationFrame(frame);setTimeout(warmMeditationGarden,1200);
+  started=true;$('loading').hidden=true;try{sessionStorage.setItem('elsewhere-gallery-walk-dev-ready','1')}catch{}saveGalleryVisit(true);requestAnimationFrame(frame);setTimeout(warmMeditationGarden,mobileVisitor?2600:1200);
   renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};$('load-status').textContent='Restoring the gallery graphics…';$('gallery-load-meter').hidden=true;$('loading').hidden=false});
-  renderer.domElement.addEventListener('webglcontextrestored',()=>{resize();renderer.shadowMap.needsUpdate=true;pondReflection?.invalidate();started=true;$('loading').hidden=true});
+  renderer.domElement.addEventListener('webglcontextrestored',()=>{resize();activeLightLevel='';lastLibraryLighting=-1;setTimeOfDay(galleryClockMode==='auto'?localGalleryTime():dayHour);prepareGalleryView(performance.now());renderer.shadowMap.needsUpdate=true;pondReflection?.invalidate();started=true;$('loading').hidden=true});
+  const refreshAfterResume=()=>{if(document.hidden||!started)return;activeLightLevel='';lastLibraryLighting=-1;setTimeOfDay(galleryClockMode==='auto'?localGalleryTime():dayHour);prepareGalleryView(performance.now());renderer.shadowMap.needsUpdate=true;pondReflection?.invalidate()};document.addEventListener('visibilitychange',refreshAfterResume);window.addEventListener('pageshow',refreshAfterResume);
  }catch(e){console.warn('Elsewhere gallery:',e);$('load-status').textContent='3D graphics could not start. You can still browse the exhibition and shop.';$('gallery-load-meter').hidden=true}
 }
 start();
