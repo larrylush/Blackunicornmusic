@@ -1350,7 +1350,7 @@ $('library-books').onclick=showBooks;
 
 // Cut the real shaft from existing static architecture before adding the cabin.
 // Triangle clipping preserves texture coordinates/normals, including the curved slabs.
-// The ground floor remains intact and no per-frame clipping is needed.
+// The shaft opening includes the ground-floor finishes; no per-frame clipping is needed.
 const liftShaft={x0:7.38,x1:10.22,z0:3.21,z1:6.19,y0:-.24,y1:LEVEL*2+3.95};
 function carveLiftShaft(b=liftShaft,groundCut=false){
  scene.updateMatrixWorld(true);
@@ -1789,7 +1789,23 @@ function buildWorld(){
  // broad outer skirts beyond the walkable boundary where the lawn fades out.
  const xs=[-109,-80,...Array.from({length:109},(_,i)=>i-54),80,109],zs=[-116,-85,...Array.from({length:119},(_,i)=>i-64),80,102],verts=[],uv=[],indices=[];
  for(const z of zs)for(const x of xs){verts.push(x,terrainHeight(x,z)-.055,z);uv.push((x+109)/218,(z+116)/218)}
- for(let j=0;j<zs.length-1;j++)for(let i=0;i<xs.length-1;i++){const a=j*xs.length+i,b=a+1,c=a+xs.length,d=c+1;indices.push(a,c,b,b,c,d)}
+ // The buried lift shaft must also pass through this terrain underlay.
+ // Subdivide only overlapping cells at the precise shaft edges; preserve the
+ // original terrain vertices and triangulation everywhere else.
+ const shaft=liftShaft;
+ const terrainVertex=(x,z)=>{const k=verts.length/3;verts.push(x,terrainHeight(x,z)-.055,z);uv.push((x+109)/218,(z+116)/218);return k};
+ for(let j=0;j<zs.length-1;j++)for(let i=0;i<xs.length-1;i++){
+  const x0=xs[i],x1=xs[i+1],z0=zs[j],z1=zs[j+1];
+  if(x1<=shaft.x0||x0>=shaft.x1||z1<=shaft.z0||z0>=shaft.z1){
+   const a=j*xs.length+i,b=a+1,c=a+xs.length,d=c+1;indices.push(a,c,b,b,c,d);continue;
+  }
+  const xc=[x0,...[shaft.x0,shaft.x1].filter(x=>x>x0&&x<x1),x1],zc=[z0,...[shaft.z0,shaft.z1].filter(z=>z>z0&&z<z1),z1];
+  for(let m=0;m<zc.length-1;m++)for(let n=0;n<xc.length-1;n++){
+   const l=xc[n],r=xc[n+1],f=zc[m],b=zc[m+1],x=(l+r)/2,z=(f+b)/2;
+   if(x>shaft.x0&&x<shaft.x1&&z>shaft.z0&&z<shaft.z1)continue;
+   const a=terrainVertex(l,f),c=terrainVertex(l,b),d=terrainVertex(r,b),q=terrainVertex(r,f);indices.push(a,c,q,q,c,d);
+  }
+ }
  const groundGeo=new THREE.BufferGeometry();groundGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));groundGeo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));groundGeo.setIndex(indices);groundGeo.computeVertexNormals();groundGeo.computeBoundingSphere();const ground=new THREE.Mesh(groundGeo,lawn);ground.name='Gently contoured garden landscape';ground.receiveShadow=true;scene.add(ground);
  const pathMat=material(0xffffff,.86,0,{map:gardenGroundTexture('gravel'),side:THREE.DoubleSide});
  // A continuous, walkable courtyard circuit surrounds the actual museum footprint.
