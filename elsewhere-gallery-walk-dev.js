@@ -145,7 +145,45 @@ function planGuidedLeg(){const g=guidedWalk;if(!g||liftTravel)return;
  setGuidePath(g,'walk',{x:g.point[0],z:g.point[1]},'Walking to '+names[g.name]);
 }
 const MEDITATION_GARDEN_CUT=false;
-function enterMeditationGarden(){saveGalleryClock();const u=new URL('elsewhere-meditation-garden-walk-dev.html',location.href);u.searchParams.set('hour',dayHour.toFixed(5));u.searchParams.set('clock',galleryClockMode);if(gallerySession)u.searchParams.set('gallerySession',gallerySession);location.href=u.href}
+let gardenFrame=null,gardenActive=false,gardenRequested=false,gardenReady=false;
+function warmMeditationGarden(){
+ if(gardenFrame)return gardenFrame;
+ const u=new URL('elsewhere-meditation-garden-walk-dev.html',location.href);
+ u.searchParams.set('build','5');u.searchParams.set('embedded','1');
+ if(gallerySession)u.searchParams.set('gallerySession',gallerySession);
+ gardenFrame=document.createElement('iframe');gardenFrame.id='meditation-viewer';gardenFrame.title='Elsewhere meditation garden';
+ gardenFrame.allow='autoplay; fullscreen';gardenFrame.allowFullscreen=true;gardenFrame.tabIndex=-1;
+ gardenFrame.setAttribute('aria-hidden','true');
+ gardenFrame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:10000;opacity:0;pointer-events:none;background:#101914;';
+ gardenFrame.src=u.href;document.body.append(gardenFrame);return gardenFrame;
+}
+function revealMeditationGarden(){
+ if(!gardenRequested||!gardenReady)return;
+ gardenRequested=false;gardenActive=true;clearMovement();guidedWalk=null;artworkOrbit=null;
+ saveGalleryClock();updateAmbience(0);updatePondAudio();
+ gardenFrame.style.opacity='1';gardenFrame.style.pointerEvents='auto';gardenFrame.removeAttribute('aria-hidden');gardenFrame.tabIndex=0;
+ gardenFrame.contentWindow.__gardenPlayer?.activate();if(!upstreamAudio)gardenFrame.contentWindow.__gardenPlayer?.setGain(null,1);gardenFrame.contentWindow.__garden?.setView(0,-10);
+ gardenFrame.focus();$('meditation-seat').textContent='Sit by the pond';
+}
+function enterMeditationGarden(){
+ if(gardenActive)return;saveGalleryClock();gardenRequested=true;warmMeditationGarden();
+ if(gardenReady)revealMeditationGarden();else $('meditation-seat').textContent='Preparing pond…';
+}
+window.__gardenHost={
+ isActive:()=>gardenActive,
+ ready(){gardenReady=true;revealMeditationGarden()},
+ returnToGallery(){
+  gardenRequested=false;gardenActive=false;clearMovement();guidedWalk=null;artworkOrbit=null;seated=null;
+  if(document.fullscreenElement===gardenFrame)document.exitFullscreen?.().catch(()=>{});gardenFrame.style.opacity='0';gardenFrame.style.pointerEvents='none';gardenFrame.setAttribute('aria-hidden','true');gardenFrame.tabIndex=-1;
+  const [x,z]=places.garden;level=0;escapeActive=false;camera.position.set(x,1.68+terrainHeight(x,z),z);
+  yaw=Math.PI;pitch=0;camera.rotation.set(pitch,yaw,0,'YXZ');lastGalleryGain=-1;
+  prepareGalleryView(performance.now());pondReflection?.invalidate();saveGalleryVisit(true);window.focus();
+ }
+};
+window.__galleryMusic={
+ bridge:()=>getAudioBridge(),token:()=>gallerySession,
+ toggle(){const b=getAudioBridge();if(b)b.togglePlayback(gallerySession);else {warmMeditationGarden();gardenFrame.addEventListener('load',()=>gardenFrame.contentWindow.__gardenPlayer?.togglePlayback(),{once:true})}}
+};
 function goRoom(n){if(n==='meditation'&&MEDITATION_GARDEN_CUT){enterMeditationGarden();return}if(!camera||liftTravel)return;closeMobileMenus();clearMovement();standUp();const d=guideDestination(n);if(!d)return;
  if(stairProgress!==null){showGuideStatus('Finish the stairs before selecting a room');return}
  guidedWalk={name:n,floor:d.floor,point:d.point,phase:'plan',path:null,index:0,blocked:0};planGuidedLeg();
@@ -1952,21 +1990,24 @@ function outsideAcousticGain(){
  return 0;
 }
 function updateAmbience(dt){
- if(!pondCtx||!ambienceAudio.length)return;const target=soundEnabled&&!dialog.open&&!document.hidden?.58*outsideAcousticGain():0;
+ if(!pondCtx||!ambienceAudio.length)return;const target=soundEnabled&&!dialog.open&&!document.hidden&&!gardenActive?.58*outsideAcousticGain():0;
  const weights=[daylight,1-daylight];for(let i=0;i<ambienceAudio.length;i++){const a=ambienceAudio[i],v=target*weights[i];if(Math.abs(v-a.last)>.002){a.gain.gain.setTargetAtTime(v,pondCtx.currentTime,.45);a.last=v}}
 }
 const gallerySession=new URL(location.href).searchParams.get('gallerySession');
-function getAudioBridge(){try{const p=window.opener&&!window.opener.closed?window.opener:window.parent!==window?window.parent:null;return p?.ElsewhereGalleryAudio||null}catch{return null}}
+function getUpstreamAudioBridge(){try{const p=window.opener&&!window.opener.closed?window.opener:window.parent!==window?window.parent:null;return p?.ElsewhereGalleryAudio||null}catch{return null}}
+const upstreamAudio=getUpstreamAudioBridge();
+if(upstreamAudio&&gallerySession)window.ElsewhereGalleryAudio=upstreamAudio;
+function getAudioBridge(){try{return upstreamAudio&&gallerySession?upstreamAudio:gardenFrame?.contentWindow?.__gardenPlayer||null}catch{return null}}
 let galleryGain=1,lastGalleryGain=-1,bridge=getAudioBridge();
 function updateGalleryMusic(dt){
- bridge=bridge||getAudioBridge();if(!bridge||!gallerySession)return;
+ const currentBridge=getAudioBridge();if(bridge!==currentBridge){bridge=currentBridge;lastGalleryGain=-1}if(!bridge)return;
  const filmPlaying=(domeInside&&domeVideo&&!domeVideo.paused&&!domeVideo.ended)||(dialog.open&&dialog.classList.contains('film-view'));
- const target=filmPlaying?0:room==='cinema'?.22:room==='garden'||room==='terrace'||room==='sauna'?.42:1;
+ const target=filmPlaying?0:room==='cinema'?.22:room==='garden'||room==='meditation'||room==='terrace'||room==='sauna'?.42:1;
  galleryGain+=(target-galleryGain)*Math.min(1,dt*3);if(Math.abs(galleryGain-target)<.006)galleryGain=target;
  if(Math.abs(galleryGain-lastGalleryGain)>.006||galleryGain===target&&lastGalleryGain!==target){try{bridge.setGain(gallerySession,galleryGain);lastGalleryGain=galleryGain}catch{}}
 }
 function leaveGallery(e){
- const b=getAudioBridge();if(b&&gallerySession){e.preventDefault();try{b.close(gallerySession);if(window.opener&&!window.opener.closed){window.opener.focus();window.close()}}catch{}}
+ const b=getUpstreamAudioBridge();if(b&&gallerySession){e.preventDefault();try{b.close(gallerySession);if(window.opener&&!window.opener.closed){window.opener.focus();window.close()}}catch{}}
 }
 document.querySelectorAll('a[href="elsewhere.html#gallery"]').forEach(a=>a.addEventListener('click',leaveGallery));
 window.addEventListener('pagehide',()=>{try{getAudioBridge()?.setGain(gallerySession,1)}catch{}});
@@ -2074,10 +2115,10 @@ function woodlandSkyline(){
  const tex=new THREE.DataTexture(bytes,size,1,THREE.RedFormat);tex.wrapS=THREE.RepeatWrapping;tex.minFilter=tex.magFilter=THREE.LinearFilter;tex.needsUpdate=true;return tex;
 }
 function setupSky(){
- skyUniforms={uDay:{value:1},uTwilight:{value:0},uSunDir:{value:new THREE.Vector3(-.6,.7,.25).normalize()},uMoonDir:{value:new THREE.Vector3(.6,.7,-.42).normalize()},uPhoto:{value:null},uGardenPhoto:{value:null},uGardenPhotoReady:gardenPhotoReady,uCanopy:{value:woodlandSkyline()},uLoaded:{value:0}};
+ skyUniforms={uDay:{value:1},uTwilight:{value:0},uSunDir:{value:new THREE.Vector3(-.6,.7,.25).normalize()},uMoonDir:{value:new THREE.Vector3(.6,.7,-.42).normalize()},uPhoto:{value:null},uMeadowPanorama:{value:null},uMeadowLoaded:{value:0},uGardenPhoto:{value:null},uGardenPhotoReady:gardenPhotoReady,uCanopy:{value:woodlandSkyline()},uLoaded:{value:0}};
  const mat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:skyUniforms,toneMapped:false,
  vertexShader:'varying vec3 vWorld; varying vec2 vUV;void main(){vUV=uv;vWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);}',
- fragmentShader:`varying vec3 vWorld;varying vec2 vUV;uniform sampler2D uPhoto;uniform sampler2D uGardenPhoto;uniform float uGardenPhotoReady;uniform sampler2D uCanopy;uniform float uLoaded;${skyGLSL}
+ fragmentShader:`varying vec3 vWorld;varying vec2 vUV;uniform sampler2D uPhoto;uniform sampler2D uMeadowPanorama;uniform float uMeadowLoaded;uniform sampler2D uGardenPhoto;uniform float uGardenPhotoReady;uniform sampler2D uCanopy;uniform float uLoaded;${skyGLSL}
  void main(){vec3 dir=normalize(vWorld-vec3(0.,0.,-7.));vec3 sky=skyColor(dir);
  // The sky (including stars and clouds) is completely occluded below the
  // irregular canopy. Only the tiny antialiased edge can blend with the sky.
@@ -2101,32 +2142,29 @@ function setupSky(){
   vec3 forest=mix(forestNight,forestDay,uDay);forest=mix(forest,forest*vec3(1.13,.85,.67),uTwilight*.35);
   col=mix(sky,forest,mask);
  }
- // A photographic sector in the same world backdrop. Its projection is
- // registered to the path endpoint (0,-81.4), not glued to the camera.
- // It naturally occupies more of the view as visitors approach.
- vec3 ray=normalize(vWorld-cameraPosition);
- if(uGardenPhotoReady>.5 && ray.z<-.001 && cameraPosition.z>-99.){
-  float t=(-99.-cameraPosition.z)/ray.z;
-  vec2 hit=cameraPosition.xy+ray.xy*t;
-  vec2 q=(hit-vec2(0.,1.68))/17.6;
-  vec2 uv=.5+.5*q;
-  float edgeX=1.-smoothstep(.76,1.,abs(q.x));
-  float edgeY=smoothstep(0.,.07,uv.y)*(1.-smoothstep(.70,.98,uv.y));
-  float photoMask=edgeX*edgeY;
-  if(photoMask>0.){
-   vec3 photo=texture2D(uGardenPhoto,clamp(uv,vec2(.002),vec2(.998))).rgb;
-   vec3 photoDay=photo*vec3(.86,.91,.83);
-   vec3 photoNight=photo*vec3(.018,.035,.065)+vec3(.002,.003,.006);
-   vec3 garden=mix(photoNight,photoDay,uDay);
-   garden=mix(garden,garden*vec3(1.13,.85,.67),uTwilight*.35);
-   col=mix(col,garden,photoMask);
-  }
+ // One continuous curved panorama; no camera/plane intersection. The
+ // northern sector replaces the meadow with the wider pond photograph.
+ if(uGardenPhotoReady>.5 && uMeadowLoaded>.5){
+  float az=atan(dir.x,-dir.z), elev=asin(clamp(dir.y,-1.,1.));
+  vec2 meadowUV=vec2(az/3.14159265+.5,clamp(.50+elev/1.12,.004,.996));
+  vec3 meadow=texture2D(uMeadowPanorama,meadowUV).rgb;
+  vec2 pondUV=vec2(.5+az/2.35,.50+elev/1.30);
+  float sector=1.-smoothstep(.72,1.16,abs(az));
+  float vertical=smoothstep(-.64,-.47,elev)*(1.-smoothstep(.48,.64,elev));
+  vec3 pond=texture2D(uGardenPhoto,clamp(pondUV,vec2(.003),vec2(.997))).rgb;
+  vec3 photo=mix(meadow,pond,sector*vertical);
+  vec3 photoDay=photo*vec3(.86,.91,.83);
+  vec3 photoNight=photo*vec3(.018,.035,.065)+vec3(.002,.003,.006);
+  vec3 garden=mix(photoNight,photoDay,uDay);
+  garden=mix(garden,garden*vec3(1.13,.85,.67),uTwilight*.35);
+  col=mix(sky,garden,1.-smoothstep(.32,.54,elev));
  }
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
  }`});
  const sky=new THREE.Mesh(new THREE.SphereGeometry(235,64,32),mat);sky.position.set(0,0,-7);sky.renderOrder=-100;scene.add(sky);
  textureLoader.load('assets/images/elsewhere-forest.webp',t=>{t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.MirroredRepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;skyUniforms.uPhoto.value=t;skyUniforms.uLoaded.value=1;pondReflection?.invalidate()});
+ textureLoader.load('assets/images/elsewhere-walk-dev/horizon.webp',t=>{t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.MirroredRepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;skyUniforms.uMeadowPanorama.value=t;skyUniforms.uMeadowLoaded.value=1;pondReflection?.invalidate()});
  textureLoader.load('assets/images/elsewhere-walk-dev/face-4.jpg',t=>{t.colorSpace=THREE.SRGBColorSpace;t.minFilter=THREE.LinearMipmapLinearFilter;skyUniforms.uGardenPhoto.value=t;gardenPhotoReady.value=1;pondReflection?.invalidate()},undefined,()=>console.warn('Meditation garden photographic sector unavailable; retaining forest backdrop'));
 }
 function addNightLighting(){
@@ -2298,7 +2336,7 @@ function updatePondAudio(){
  if(!pondCtx||!pondGain||!pondPan||!camera)return;
  const p=camera.position,dx=p.x,dz=p.z+44,d=Math.hypot(dx/5.34,dz/7.34);
  const reach=Math.max(0,(d-1)*Math.min(5.34,7.34));
- const volume=(!level&&!liftTravel&&stairProgress===null&&soundEnabled&&!dialog.open&&!document.hidden&&reach<22)? outsideAcousticGain()*.42*Math.pow(1-THREE.MathUtils.clamp(reach/22,0,1),2.3):0;
+ const volume=(!level&&!liftTravel&&stairProgress===null&&soundEnabled&&!dialog.open&&!document.hidden&&!gardenActive&&reach<22)? outsideAcousticGain()*.42*Math.pow(1-THREE.MathUtils.clamp(reach/22,0,1),2.3):0;
  const t=pondCtx.currentTime;pondGain.gain.setTargetAtTime(volume,t,.35);
  const scale=1/Math.max(1,d);const sx=dx*scale,sz=-44+dz*scale;
  if(pondPan.positionX){pondPan.positionX.value=sx;pondPan.positionY.value=.16;pondPan.positionZ.value=sz}
@@ -2560,7 +2598,7 @@ function prepareGalleryView(now){
 // Non-modal, composited indicator. Announce real long frames and give the browser a paint before known heavy transitions.
 function markRenderBusy(ms=300){if(!started||document.hidden)return;renderBusyUntil=Math.max(renderBusyUntil,performance.now()+ms);const el=$('render-busy');if(el&&el.hidden)el.hidden=false;}
 function updateRenderBusy(now){const el=$('render-busy');if(el&&!el.hidden&&now>=renderBusyUntil)el.hidden=true;}
-function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){last=now;return}const elapsed=now-(last||now),dt=Math.min(.05,elapsed/1000);last=now;if(elapsed>180&&elapsed<3500&&!dialog.open&&!liftTravel&&!lastRenderLift)markRenderBusy(300);updateRenderBusy(now);
+function frame(now){requestAnimationFrame(frame);if(!started||document.hidden||gardenActive){last=now;return}const elapsed=now-(last||now),dt=Math.min(.05,elapsed/1000);last=now;if(elapsed>180&&elapsed<3500&&!dialog.open&&!liftTravel&&!lastRenderLift)markRenderBusy(300);updateRenderBusy(now);
  if(guideStatusUntil&&now>=guideStatusUntil){guideStatusUntil=0;showGuideStatus('');guideStatusUntil=0}
  if(guidedWalk)advanceGuidedWalk(dt);else if(artworkOrbit)advanceArtworkOrbit(dt);
  if(!guidedWalk&&!artworkOrbit&&!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
@@ -2608,7 +2646,7 @@ async function start(){
   if(typeof renderer.compileAsync==='function')await renderer.compileAsync(scene,camera);else renderer.compile(scene,camera);
   warmPondReflection();renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);
   galleryProgress(100,'Gallery ready');await paintLoading();
-  started=true;$('loading').hidden=true;try{sessionStorage.setItem('elsewhere-gallery-walk-dev-ready','1')}catch{}saveGalleryVisit(true);requestAnimationFrame(frame);
+  started=true;$('loading').hidden=true;try{sessionStorage.setItem('elsewhere-gallery-walk-dev-ready','1')}catch{}saveGalleryVisit(true);requestAnimationFrame(frame);setTimeout(warmMeditationGarden,1200);
   renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};$('load-status').textContent='Restoring the gallery graphics…';$('gallery-load-meter').hidden=true;$('loading').hidden=false});
   renderer.domElement.addEventListener('webglcontextrestored',()=>{resize();renderer.shadowMap.needsUpdate=true;pondReflection?.invalidate();started=true;$('loading').hidden=true});
  }catch(e){console.warn('Elsewhere gallery:',e);$('load-status').textContent='3D graphics could not start. You can still browse the exhibition and shop.';$('gallery-load-meter').hidden=true}
