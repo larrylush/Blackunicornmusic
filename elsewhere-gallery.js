@@ -1984,7 +1984,8 @@ function exteriorShell(){
  // No detached exterior flares: the arch and gable define the garden entry.
 }
 // Atmosphere, real-time reflections and positional water audio.
-let dayHour=22,daylight=1,nightAmount=0,skyUniforms=null,sunLight=null,ambientLight=null;
+const localGalleryTime=()=>{const now=new Date();return now.getHours()+now.getMinutes()/60};
+let dayHour=localGalleryTime(),daylight=1,nightAmount=0,skyUniforms=null,sunLight=null,ambientLight=null;
 let interiorLights=[],exteriorLights=[],gardenTint=null;
 let pondAudio=null,pondCtx=null,pondGain=null,pondPan=null,soundEnabled=true,pondReflection=null;
 const skyGLSL=`
@@ -2174,6 +2175,7 @@ function setTimeOfDay(hour){
  if(scene.fog)scene.fog.color.setRGB(.009+.11*daylight,.014+.17*daylight,.025+.13*daylight);
  if(pondReflection){pondReflection.uniforms.uDay.value=daylight;pondReflection.invalidate()}
  if(renderer)renderer.shadowMap.needsUpdate=true;
+ $('time-slider').value=String(dayHour);
  const mins=Math.round(dayHour*60)%1440;const text=String(Math.floor(mins/60)).padStart(2,'0')+':'+String(mins%60).padStart(2,'0');$('time-display').textContent=text;
 }
 function makeReflectingWater(geo,x,z,rx,rz){
