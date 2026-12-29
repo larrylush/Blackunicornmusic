@@ -1772,13 +1772,23 @@ function updateDome(dt,now){
 }
 function buildWorld(){
  const lawnTex=meadowTexture(),meadowDetail=gardenGroundTexture('grass');
+ // Paint the entire circuit into a single terrain mask: no overlapping path surfaces.
+ const pathCanvas=document.createElement('canvas');pathCanvas.width=pathCanvas.height=2048;
+ const pc=pathCanvas.getContext('2d'),ps=2048/218;
+ pc.fillStyle='#000';pc.fillRect(0,0,2048,2048);
+ const pathCurve=new THREE.CatmullRomCurve3([[0,-32],[-21,-30],[-38,-15],[-35,-2],[-37,9],[-29,19],[-17,34],[0,38],[16,34],[24,22],[39,9],[39,-15],[22,-30],[0,-32],[-6.2,-35],[-8.8,-44],[-6.2,-51.3],[0,-54.3],[6.2,-51.3],[8.8,-44],[6.2,-35]].map(([x,z])=>new THREE.Vector3(x,0,z)),true);
+ const pathSamples=pathCurve.getSpacedPoints(Math.ceil(pathCurve.getLength()/.12));
+ pc.lineJoin='round';pc.lineCap='round';
+ for(let k=0;k<8;k++){pc.strokeStyle='rgb('+Math.round(255*(k+1)/8)+','+Math.round(255*(k+1)/8)+','+Math.round(255*(k+1)/8)+')';pc.lineWidth=(2.7-k*.075)*ps;pc.beginPath();pathSamples.forEach((p,i)=>{const x=(p.x+109)*ps,y=(p.z+116)*ps;i?pc.lineTo(x,y):pc.moveTo(x,y)});pc.closePath();pc.stroke()}
+ const pathMask=new THREE.CanvasTexture(pathCanvas);pathMask.flipY=false;pathMask.minFilter=THREE.LinearMipmapLinearFilter;
+ const gravelDetail=gardenGroundTexture('gravel');
  const lawn=material(0xffffff,.93,0,{map:lawnTex,transparent:true,depthWrite:true,alphaTest:.02,fog:false});
  lawn.onBeforeCompile=shader=>{
-  shader.uniforms.uMeadowDetail={value:meadowDetail};
+  shader.uniforms.uMeadowDetail={value:meadowDetail};shader.uniforms.uGardenPathMask={value:pathMask};shader.uniforms.uGardenGravel={value:gravelDetail};
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGardenWorld;').replace('#include <begin_vertex>','#include <begin_vertex>\nvGardenWorld=(modelMatrix*vec4(position,1.)).xyz;');
-  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vGardenWorld;\nuniform sampler2D uMeadowDetail;').replace('#include <map_fragment>','#include <map_fragment>\nvec2 meadowP=vGardenWorld.xz;vec3 detailA=texture2D(uMeadowDetail,meadowP*.72).rgb;vec3 detailB=texture2D(uMeadowDetail,vec2(meadowP.x*.31+meadowP.y*.41,meadowP.y*.31-meadowP.x*.41)+vec2(.31,.67)).rgb;float meadowGrain=dot(mix(detailA,detailB,.35),vec3(.299,.587,.114));diffuseColor.rgb*=clamp(.88+1.45*meadowGrain,.88,1.14);').replace('#include <alphatest_fragment>','float edge=length(vGardenWorld.xz-vec2(0.,-7.));float verge=smoothstep(46.,76.,edge);diffuseColor.rgb*=mix(vec3(1.),vec3(.64,.71,.58),verge);diffuseColor.a*=1.-smoothstep(54.,104.,edge);\n#include <alphatest_fragment>');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vGardenWorld;\nuniform sampler2D uMeadowDetail; uniform sampler2D uGardenPathMask; uniform sampler2D uGardenGravel;').replace('#include <map_fragment>','#include <map_fragment>\nvec2 meadowP=vGardenWorld.xz;vec3 detailA=texture2D(uMeadowDetail,meadowP*.72).rgb;vec3 detailB=texture2D(uMeadowDetail,vec2(meadowP.x*.31+meadowP.y*.41,meadowP.y*.31-meadowP.x*.41)+vec2(.31,.67)).rgb;float meadowGrain=dot(mix(detailA,detailB,.35),vec3(.299,.587,.114));diffuseColor.rgb*=clamp(.88+1.45*meadowGrain,.88,1.14);vec2 pathUV=(meadowP+vec2(109.,116.))/218.;float pathCoverage=texture2D(uGardenPathMask,pathUV).r;vec3 gravel=texture2D(uGardenGravel,meadowP/2.4).rgb;diffuseColor.rgb=mix(diffuseColor.rgb,gravel,pathCoverage);').replace('#include <alphatest_fragment>','float edge=length(vGardenWorld.xz-vec2(0.,-7.));float verge=smoothstep(46.,76.,edge);diffuseColor.rgb*=mix(vec3(1.),vec3(.64,.71,.58),verge);diffuseColor.a*=1.-smoothstep(54.,104.,edge);\n#include <alphatest_fragment>');
  };
- lawn.customProgramCacheKey=()=> 'meadow-unique-v28';
+ lawn.customProgramCacheKey=()=> 'meadow-path-mask-v37';
  // A single terrain mesh uses 1m resolution around walkable grounds, and
  // broad outer skirts beyond the walkable boundary where the lawn fades out.
  const xs=[-109,-80,...Array.from({length:109},(_,i)=>i-54),80,109],zs=[-116,-85,...Array.from({length:119},(_,i)=>i-64),80,102],verts=[],uv=[],indices=[];
@@ -1802,9 +1812,9 @@ function buildWorld(){
   }
  }
  const groundGeo=new THREE.BufferGeometry();groundGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));groundGeo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));groundGeo.setIndex(indices);groundGeo.computeVertexNormals();groundGeo.computeBoundingSphere();const ground=new THREE.Mesh(groundGeo,lawn);ground.name='Gently contoured garden landscape';ground.receiveShadow=true;scene.add(ground);
- const pathMat=material(0xffffff,.86,0,{map:gardenGroundTexture('gravel'),side:THREE.DoubleSide});
+
  // A continuous, walkable courtyard circuit surrounds the actual museum footprint.
- gardenPath([[0,-32],[-21,-30],[-38,-15],[-35,-2],[-37,9],[-29,19],[-17,34],[0,38],[16,34],[24,22],[39,9],[39,-15],[22,-30],[0,-32],[-6.2,-35],[-8.8,-44],[-6.2,-51.3],[0,-54.3],[6.2,-51.3],[8.8,-44],[6.2,-35]],2.7,pathMat,true);
+ // Path is now shaded directly on the terrain mesh.
  setupSky();
  // The distant forest is the photograph. Leave the lawn open and let
  // the slightly darker woodland verge merge smoothly with that horizon.
