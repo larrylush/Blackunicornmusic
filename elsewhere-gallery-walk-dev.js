@@ -1205,7 +1205,18 @@ function buildLibrary(){
  const slab=new THREE.Mesh(uvScale(new THREE.CylinderGeometry(1,1,.46,128),19.6,17.5),marble);slab.scale.set(9.8,1,8.75);slab.position.set(0,y-.23,0);slab.castShadow=true;slab.receiveShadow=true;scene.add(slab);
  box(3.9,.45,3.38,8.65,y-.24,LIFT.z,mat);
  const sections=[[0,.24],[.90,TERRACE_A-TERRACE_GAP],[TERRACE_A+TERRACE_GAP,Math.PI*2]];
- for(const [a,b] of sections){ellipticalWall(9.8,8.75,y,y+3.68,a,b,glass,{segments:90});tube(ringArc(9.8,8.75,y+3.68,0,a,b),.095,metal);}
+ // The curved reading room retains its floor-to-ceiling glazing. Use an
+ // independent material so it cannot become visually indistinguishable from the sky.
+ const libraryGlass=glass.clone();libraryGlass.color.set(0xb7c9c7);libraryGlass.opacity=.34;libraryGlass.roughness=.19;libraryGlass.envMapIntensity=.9;
+ const libraryFrame=metal.clone();libraryFrame.color.set(0x646763);libraryFrame.roughness=.42;
+ for(const [a,b] of sections){
+  const pane=ellipticalWall(9.8,8.75,y+.13,y+3.68,a,b,libraryGlass,{segments:90});pane.name='Library perimeter glazing';pane.castShadow=false;pane.receiveShadow=false;
+  tube(ringArc(9.8,8.75,y+3.68,0,a,b),.095,metal);
+  const base=ellipticalWall(9.8,8.75,y,y+.13,a,b,mat,{segments:90});base.name='Library stone glazing sill';
+  tube(ringArc(9.8,8.75,y+.13,0,a,b),.035,libraryFrame);
+  const count=Math.max(1,Math.ceil((b-a)/(Math.PI/8)));
+  for(let i=0;i<=count;i++){const angle=a+(b-a)*i/count;if(i===count&&Math.abs(b-Math.PI*2)<.00001)continue;const post=box(.070,3.55,.085,9.8*Math.cos(angle),y+1.905,8.75*Math.sin(angle),libraryFrame,{shadow:false});post.rotation.y=-angle;post.name='Library window mullion'}
+ }
  // Full dome over the whole floor: the ribs and glass follow the same ellipse.
  const canopyGlass=glass.clone();canopyGlass.side=THREE.DoubleSide;canopyGlass.opacity=.12;canopyGlass.roughness=.15;canopyGlass.envMapIntensity=.32;canopyGlass.depthWrite=false;
  const dome=new THREE.Mesh(uvScale(new THREE.SphereGeometry(1,80,40,0,Math.PI*2,0,Math.PI/2),57,15),canopyGlass);dome.scale.set(9.8,6.6,8.75);dome.position.y=y+3.68;dome.castShadow=false;dome.receiveShadow=false;dome.name='library-ceiling-ready-for-original-fish-master';scene.add(dome);
@@ -2071,26 +2082,38 @@ function woodlandSkyline(){
  const tex=new THREE.DataTexture(bytes,size,1,THREE.RedFormat);tex.wrapS=THREE.RepeatWrapping;tex.minFilter=tex.magFilter=THREE.LinearFilter;tex.needsUpdate=true;return tex;
 }
 function setupSky(){
- skyUniforms={uDay:{value:1},uTwilight:{value:0},uSunDir:{value:new THREE.Vector3(-.6,.7,.25).normalize()},uMoonDir:{value:new THREE.Vector3(.6,.7,-.42).normalize()},uPhoto:{value:null},uCanopy:{value:woodlandSkyline()},uLoaded:{value:0}};
+ skyUniforms={uDay:{value:1},uTwilight:{value:0},uSunDir:{value:new THREE.Vector3(-.6,.7,.25).normalize()},uPhoto:{value:null},uCanopy:{value:woodlandSkyline()},uLoaded:{value:0}};
  const mat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:skyUniforms,toneMapped:false,
  vertexShader:'varying vec3 vWorld; varying vec2 vUV;void main(){vUV=uv;vWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);}',
  fragmentShader:`varying vec3 vWorld;varying vec2 vUV;uniform sampler2D uPhoto;uniform sampler2D uCanopy;uniform float uLoaded;${skyGLSL}
  void main(){vec3 dir=normalize(vWorld-vec3(0.,0.,-7.));vec3 sky=skyColor(dir);
- // Photograph wraps once around the actual grounds, with no gallery or pond baked in.
- float u=fract(.5+atan(dir.x,-dir.z)/6.28318530718);
- float h=asin(clamp(dir.y,-1.,1.));float v=.5+h/3.14159265359;
- vec3 photo=texture2D(uPhoto,vec2(u,clamp(v,.002,.998))).rgb;
- float edge=min(u,1.-u);if(edge<.016){vec3 other=texture2D(uPhoto,vec2(1.-u,clamp(v,.002,.998))).rgb;photo=mix((photo+other)*.5,photo,smoothstep(0.,.016,edge));}
- float crest=texture2D(uCanopy,vec2(u,.5)).r;
- float mask=(1.-smoothstep(crest-.006,crest+.006,dir.y))*uLoaded;
- vec3 forestDay=photo*vec3(.86,.90,.83),forestNight=photo*vec3(.018,.035,.065)+vec3(.002,.003,.006);
- vec3 forest=mix(forestNight,forestDay,uDay);forest=mix(forest,forest*vec3(1.13,.85,.67),uTwilight*.35);
- vec3 col=mix(sky,forest,mask);
+ // The sky (including stars and clouds) is completely occluded below the
+ // irregular canopy. Only the tiny antialiased edge can blend with the sky.
+ float top=.27+.32*texture2D(uCanopy,vec2(vUV.x,.5)).r;
+ float edge=clamp(fwidth(dir.y)*.65,.0008,.0028);
+ float mask=(1.-smoothstep(top-edge,top+edge,dir.y))*uLoaded;
+ vec3 col=sky;
+ if(mask>0.){
+  float h=asin(clamp(dir.y,-1.,1.));
+  vec2 coord=vec2(vUV.x*4.+.50,clamp((h+.16)/.68,.015,.985));
+  vec3 photo=texture2D(uPhoto,coord).rgb;
+  // Close the cropped photographic trunks with textured foliage at the crown.
+  float crown=smoothstep(top-.09,top-.015,dir.y);
+  if(crown>0.){
+   vec3 leaves=texture2D(uPhoto,vec2(coord.x,clamp(coord.y*.49,.14,.48))).rgb;
+   photo=mix(photo,leaves*vec3(.54,.65,.53),crown);
+  }
+  vec3 forestDay=photo*vec3(.76,.81,.72);
+  forestDay=mix(forestDay,vec3(.19,.25,.23),.10);
+  vec3 forestNight=photo*vec3(.018,.035,.065)+vec3(.002,.003,.006);
+  vec3 forest=mix(forestNight,forestDay,uDay);forest=mix(forest,forest*vec3(1.13,.85,.67),uTwilight*.35);
+  col=mix(sky,forest,mask);
+ }
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
  }`});
  const sky=new THREE.Mesh(new THREE.SphereGeometry(235,64,32),mat);sky.position.set(0,0,-7);sky.renderOrder=-100;scene.add(sky);
- textureLoader.load('assets/images/elsewhere-walk-dev/skyline.png',t=>{t.colorSpace=THREE.NoColorSpace;t.wrapS=THREE.RepeatWrapping;t.minFilter=t.magFilter=THREE.LinearFilter;skyUniforms.uCanopy.value=t;textureLoader.load('assets/images/elsewhere-walk-dev/horizon.webp',p=>{p.colorSpace=THREE.SRGBColorSpace;p.wrapS=THREE.RepeatWrapping;p.minFilter=THREE.LinearMipmapLinearFilter;skyUniforms.uPhoto.value=p;skyUniforms.uLoaded.value=1;pondReflection?.invalidate();meditationReflection?.invalidate()})});
+ textureLoader.load('assets/images/elsewhere-forest.webp',t=>{t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.MirroredRepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;skyUniforms.uPhoto.value=t;skyUniforms.uLoaded.value=1;pondReflection?.invalidate();meditationReflection?.invalidate()});
 }
 function addNightLighting(){
  // Retain original exhibit/architectural lights and use them more strongly after sunset.
@@ -2528,7 +2551,7 @@ function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){l
  if(guidedWalk)advanceGuidedWalk(dt);else if(artworkOrbit)advanceArtworkOrbit(dt);
  if(!guidedWalk&&!artworkOrbit&&!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
- updateLift(now,dt);updateUgDoors(dt);const p=camera.position;setRoom(currentGalleryRoom());updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();saveGalleryVisit();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const inLift=!!liftTravel,wasLift=lastRenderLift;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;lastRenderLift=inLift;if(transition&&!inLift&&!wasLift){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly){const reflect=p.z < -67?meditationReflection:pondReflection;if(reflect?.refresh(camera)==='deferred')return;}scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);renderer.render(scene,camera);if(!projectionOnly&&!ug.below&&!inLift)updateProjected();else if(ug.below||inLift)for(const a of projected)if(a.img.style.display!=='none')a.img.style.display='none'}
+ updateLift(now,dt);updateUgDoors(dt);const p=camera.position;setRoom(currentGalleryRoom());updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();saveGalleryVisit();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='meditation'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const inLift=!!liftTravel,wasLift=lastRenderLift;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;lastRenderLift=inLift;if(transition&&!inLift&&!wasLift){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly){const reflect=p.z < -67?meditationReflection:pondReflection;if(reflect?.refresh(camera)==='deferred')return;}scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);renderer.render(scene,camera);if(!projectionOnly&&!ug.below&&!inLift)updateProjected();else if(ug.below||inLift)for(const a of projected)if(a.img.style.display!=='none')a.img.style.display='none'}
 }
 // Loading progress is driven by actual preparation phases and tracked assets.
 let galleryLoadingManager=null,loadingPercent=0,returningGallery=false;
