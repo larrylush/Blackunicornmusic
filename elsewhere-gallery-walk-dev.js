@@ -714,7 +714,7 @@ function gardenPath(points,width,mat,closed=false){
  }
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vs,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setAttribute('aPathEdge',new THREE.Float32BufferAttribute(edge,1));geo.setIndex(idx);geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,mat);mesh.receiveShadow=true;mesh.renderOrder=1+pathOrder*.01;scene.add(mesh)
 }
-let saunaRoot=null,saunaDoor=null,saunaDoorOpen=0,saunaMood='blue',saunaCeilingLed=null,saunaLights=[],saunaLeds=[],saunaCandles=[],saunaLanternGlow=null,saunaSeats=[],saunaBenchPolygons=[];
+let saunaRoot=null,saunaDoor=null,saunaDoorOpen=0,saunaMood='blue',saunaCeilingLed=null,saunaLights=[],saunaLeds=[],saunaCandles=[],saunaLanternGlow=null,saunaLanternPool=null,saunaSeats=[],saunaBenchPolygons=[];
 const SAUNA_DETAIL={claddingY:1.28,artY0:1.30,artY1:1.925,artZ0:-2.85,artZ1:-2.23};
 const saunaEnabled=true;
 function isSaunaArea(x,z){const p=saunaLocal(x,z);return saunaEnabled&&Math.abs(p.x)<4.9&&p.z>-5.05&&p.z<7.7}
@@ -795,6 +795,8 @@ function buildSunleaf(){
  const a=SAUNA,H=a.y1-a.y0,mid=(a.y1+a.y0)/2,root=new THREE.Group();root.name='Sunleaf Sauna';root.position.set(a.x,0,a.z);root.rotation.y=Math.PI;scene.add(root);saunaRoot=root;
  const timber=(color,rough=.74)=>{const m=wood.clone();m.color.set(color);m.roughness=rough;m.envMapIntensity=.32;m.side=THREE.DoubleSide;return m};
  const cedar=timber(0xb67845),trim=timber(0x986039),pale=timber(0xe4cba3),screen=timber(0x85705e),deck=timber(0xb39878),dark=material(0x302722,.82,.05),steel=material(0x92969a,.35,.72),black=material(0x232627,.84,.12);
+ // Untreated outdoor timber: prevent wet-looking specular highlights.
+ deck.roughness=1;deck.roughnessMap=null;deck.metalness=0;deck.envMapIntensity=.08;if(deck.normalScale)deck.normalScale.multiplyScalar(.45);
  const outer=saunaOutline(a.half,a.y0,a.y1,.88),inner=outer.map(([x,y])=>[x*.948,mid+(y-mid)*.928]);
  const innerMat=material(0xffffff,.85,0,{map:saunaInteriorTimberTexture(inner),side:THREE.DoubleSide,envMapIntensity:.12});
  const rearMat=material(0xffffff,.84,0,{map:saunaSunburstTexture(),side:THREE.DoubleSide,envMapIntensity:.14});
@@ -829,6 +831,10 @@ function buildSunleaf(){
  const logoMat=new THREE.MeshBasicMaterial({map:saunaLogo(),transparent:true,depthWrite:false,toneMapped:false});
  makePlane(2.48,2.48,logoMat,-2.15,1.65,5.197,0,root);
  const lanternGlow=new THREE.MeshBasicMaterial({color:0xffb86f,toneMapped:false});saunaLanternGlow=lanternGlow;
+ // A confined, diffuse pool of light on the receiving surface. Unlike an
+ // unshadowed point light, this cannot leak through the table or deck.
+ const lanternPoolMap=saunaCanvas(128,128,(ctx,w,h)=>{const g=ctx.createRadialGradient(w/2,h/2,w*.10,w/2,h/2,w*.49);g.addColorStop(0,'rgba(255,196,126,.85)');g.addColorStop(.38,'rgba(255,179,103,.42)');g.addColorStop(1,'rgba(255,165,85,0)');ctx.fillStyle=g;ctx.fillRect(0,0,w,h)});
+ saunaLanternPool=new THREE.MeshBasicMaterial({map:lanternPoolMap,transparent:true,opacity:0,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
  function light(color,power,distance,x,y,z,kind,aim=null){const l=aim?new THREE.SpotLight(color,0,distance,Math.PI*.32,.8,2):new THREE.PointLight(color,0,distance,2);l.position.set(x,y,z);l.userData.saunaLight=true;l.visible=false;root.add(l);if(aim){l.target.position.set(...aim);root.add(l.target)}saunaLights.push({light:l,power,kind});return l}
  for(const side of [-1,1]){add(.16,.27,.12,side*1.05,2.35,5.20,black);add(.11,.12,.025,side*1.05,2.29,5.27,lanternGlow,root,false);light(0xffb36e,24,4.2,side*1.05,2.29,5.30,'exterior',[side*1.05,.35,6.12])}
  // Open courtyard furniture, usable by visitors. Every seat has a clear stand point.
@@ -848,7 +854,8 @@ function buildSunleaf(){
    add(.16,.026,.16,x,y+.088,z,black,root,false);
    for(const dx of [-.065,.065])for(const dz of [-.065,.065])add(.014,.16,.014,x+dx,y,z+dz,black,root,false);
    add(.116,.145,.116,x,y,z,lanternGlow,root,false);
-   light(0xffbd81,2.0,1.6,x,y,z,'lantern')
+   const top=z===4.02?.74:.56;
+   const pool=new THREE.Mesh(new THREE.PlaneGeometry(.46,.46),saunaLanternPool);pool.rotation.x=-Math.PI/2;pool.position.set(x,top+.004,z);pool.name='Shielded tabletop lantern glow';root.add(pool);
   }}
  // Real rounded pod shell with cut-out entry and round glass window.
  const edge=outer.map(([x,y])=>[x*.966,mid+(y-mid)*.936]);shell(outer,.16,-a.depth,cedar,false,true);shell(inner,.04,-a.depth+.06,innerMat,false,true);
@@ -983,6 +990,7 @@ function updateSunleaf(dt){
  // are short-range, and the candles remain lit at night even with LED mood off.
  const candleNight=THREE.MathUtils.smoothstep(nightAmount,.30,.85),t=performance.now()*.001;
  if(saunaLanternGlow)saunaLanternGlow.color.set(0xffc58a).multiplyScalar(.035+.965*nightAmount*Math.sqrt(buildingLightLevel));
+ if(saunaLanternPool)saunaLanternPool.opacity=.32*nightAmount*Math.sqrt(buildingLightLevel);
  for(const l of saunaLights){
   const outside=l.kind==='exterior'||l.kind==='lantern',candle=l.kind==='candle';
   const power=l.power*(candle?candleNight:buildingLightLevel*(outside?nightAmount:saunaMood==='off'?0:1));
