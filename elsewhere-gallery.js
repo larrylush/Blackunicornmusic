@@ -73,7 +73,7 @@ function openFilm(film){
 }
 function fallback(){const content=el('div'),grid=el('div','fallback-grid');for(const item of [...art,...driftwoodExhibits,...lindeArt]){const b=el('button'),img=el('img');img.src=item.src;img.alt=item.artist+' '+item.title;b.append(img,el('small',null,item.title));b.onclick=()=>inspect(item);grid.append(b)}const bio=el('button','pill','About Wilf Frost');bio.onclick=showWilfBio;content.append(el('p','muted','Wilf Frost and Linde — the exhibitions in still images.'),bio,grid);const shop=el('button','pill','Visit the gift shop');shop.onclick=()=>openShop();content.append(shop);showDialog('The exhibitions',content)}
 $('fallback-btn').onclick=fallback;for(let i=-1;i<3;i++){const b=$('floor-'+i);if(b)b.onclick=()=>liftCall(i)};$('dome-play').onclick=()=>{if(!domeSource||domeLoadError){openFilm(films[0]);return}if(domeVideo.ended)domeVideo.currentTime=0;if(domeVideo.paused)playDome();else domeVideo.pause();updateDomeUI()};$('fullscreen').onclick=()=>{try{if(document.fullscreenElement){document.exitFullscreen()?.catch(()=>{})}else{document.documentElement.requestFullscreen?.()?.catch(()=>{})}}catch{}};document.addEventListener('fullscreenchange',()=>{$('fullscreen').textContent=document.fullscreenElement?'Minimise ⤡':'Fullscreen ⤢'});
-function setRoom(n){if(n===room&&$('room-name').textContent===names[n])return;room=n;$('room-name').textContent=names[n];if($('mobile-room-name'))$('mobile-room-name').textContent=names[n];document.querySelectorAll('[data-room]').forEach(x=>x.setAttribute('aria-current',String(x.dataset.room===n)))}
+function setRoom(n){syncRoomURL(n);if(n===room&&$('room-name').textContent===names[n])return;room=n;$('room-name').textContent=names[n];if($('mobile-room-name'))$('mobile-room-name').textContent=names[n];document.querySelectorAll('[data-room]').forEach(x=>x.setAttribute('aria-current',String(x.dataset.room===n)))}
 function showGuideStatus(text,active=false){
  const panel=$('guided-walk'),label=$('guided-walk-status'),cancel=$('guided-walk-cancel');if(!panel)return;
  label.textContent=text;panel.hidden=!text;cancel.hidden=!active;guideStatusUntil=active?0:performance.now()+2400;
@@ -2449,6 +2449,31 @@ function currentGalleryRoom(){
  const p=camera.position;
  return liftTravel?'lift':stairProgress!==null?'stairs':level===-1?basementRoom(p.x,p.z):level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':isSaunaArea(p.x,p.z)?'sauna':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium';
 }
+// Stable room deep links; transient lift/stair states retain the last room URL.
+const roomSlugs={atrium:'atrium',north:'gallery-1',west:'gallery-2',shop:'gift-shop',cinema:'projection-dome',garden:'gardens',sauna:'sunleaf-sauna',upper:'linde-gallery',library:'library',terrace:'library-terrace',underground:'underground-exhibition',extra:'underground-gallery-2',theatre:'black-box-theatre',escape:'fire-escape'};
+function syncRoomURL(n){
+ const slug=roomSlugs[n];if(!slug)return;
+ try{const u=new URL(location.href);if(u.searchParams.get('room')===slug)return;u.searchParams.set('room',slug);history.replaceState(history.state,'',u)}catch{}
+}
+function restoreRoomLink(){
+ const slug=new URL(location.href).searchParams.get('room');
+ const n=Object.keys(roomSlugs).find(k=>roomSlugs[k]===slug);if(!n)return false;
+ const d=n==='terrace'?{floor:2,point:[9.8*1.1*Math.cos(TERRACE_A),8.75*1.1*Math.sin(TERRACE_A),-TERRACE_A]}:n==='escape'?{floor:-1,point:[(UG.stair.x0+UG.stair.x1)/2,UG.stair.z1-2,0]}:guideDestination(n);
+ if(!d)return false;
+ const [x,z,heading]=d.point;level=d.floor;escapeActive=false;
+ // Prefer existing guide destinations; find a nearby valid point if obstructed.
+ for(let radius=0;radius<=5;radius+=.25){
+  for(let i=0;i<(radius===0?1:24);i++){
+   const a=i*Math.PI/12,px=x+radius*Math.cos(a),pz=z+radius*Math.sin(a);
+   if(!walkable(px,pz,true))continue;
+   camera.position.set(px,level*LEVEL+1.68+(level===0?terrainHeight(px,pz):0),pz);
+   if(currentGalleryRoom()!==n)continue;
+   if(level===-1)updateEscapeElevation(px,pz);
+   yaw=heading;pitch=0;camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);return true;
+  }
+ }
+ level=0;escapeActive=false;camera.position.set(0,1.68,0);return false;
+}
 function restoreGalleryVisit(){
  const v=savedVisit;if(!v||![-1,0,1,2].includes(v.floor)||![v.x,v.y,v.z,v.yaw,v.pitch,v.fov].every(Number.isFinite)||Math.abs(v.x)>60||Math.abs(v.z)>65)return false;
  level=v.floor;escapeActive=!!v.escape&&level===-1;seated=null;
@@ -2518,7 +2543,7 @@ async function start(){
   await Promise.resolve();manager.itemEnd('gallery-scene-preparation');
   await assetsReady;galleryLoadingManager=null;
   galleryProgress(86,assetErrors?'Preparing the gallery with available images…':'Preparing lighting and reflections…');await paintLoading();
-  resize();window.addEventListener('resize',resize);camera.position.set(0,1.68,0);restoreGalleryVisit();controls();if(liftTravel&&(liftTravel.from===-1||liftTravel.to===-1))ensureUnderground();prepareGalleryView(performance.now());
+  resize();window.addEventListener('resize',resize);camera.position.set(0,1.68,0);if(!restoreRoomLink())restoreGalleryVisit();controls();if(liftTravel&&(liftTravel.from===-1||liftTravel.to===-1))ensureUnderground();prepareGalleryView(performance.now());
   // Build shader programs and upload visible assets before exposing the viewport.
   galleryProgress(92,'Preparing the first render…');await paintLoading();
   if(typeof renderer.compileAsync==='function')await renderer.compileAsync(scene,camera);else renderer.compile(scene,camera);
