@@ -2086,10 +2086,16 @@ vec3 skyColor(vec3 d){
  float sd=max(0.,dot(d,uSunDir));col+=uDay*smoothstep(-.02,.06,uSunDir.y)*vec3(1.,.75,.39)*(pow(sd,1900.)*4.5+pow(sd,24.)*.20);
  vec3 moonDir=uMoonDir;float md=max(0.,dot(d,moonDir));
  col+=(1.-uDay)*smoothstep(0.,.18,uMoonDir.y)*vec3(.54,.65,.90)*(4.*pow(md,2600.)+.075*pow(md,60.));
- // Sparse, stable stars on the celestial sphere.
+ // Subtle, irregular stars with varied magnitude and subcell positions.
  vec2 st=d.xz/(1.+max(0.,d.y))*440.;
- float k=hash21(floor(st)),spot=1.-smoothstep(.06,.23+min(.18,length(fwidth(st))*.2),length(fract(st)-.5));
- col+=(1.-uDay)*(1.-uTwilight)*smoothstep(.08,.30,h)*step(.994,k)*spot*vec3(.65,.78,1.)*(.65+k);
+ vec2 cell=floor(st);
+ float k=hash21(cell),mag=hash21(cell+vec2(71.3,19.7));
+ vec2 center=.5+.62*(vec2(hash21(cell+vec2(13.7,51.2)),hash21(cell+vec2(87.1,6.3)))-.5);
+ float radius=mix(.035,.115,pow(mag,4.)),aa=clamp(.65*length(fwidth(st)),.025,.18);
+ float spot=(1.-smoothstep(max(0.,radius-aa),radius+aa,length(fract(st)-center)))*min(1.,radius*radius/max(.0001,aa*aa));
+ vec3 starTint=mix(vec3(1.,.84,.68),vec3(.73,.85,1.),hash21(cell+vec2(31.5,91.)));
+ float brightness=mix(.007,.16,pow(mag,4.));
+ col+=(1.-uDay)*(1.-uTwilight)*smoothstep(.12,.42,h)*step(.997,k)*spot*starTint*brightness;
  // Soft multilayer clouds are generated over the entire sky; no horizon ring.
  vec2 q=d.xz/(max(.10,h)+.10)*1.45+vec2(1.7,-.9);
  float cloud=smoothstep(.55,.79,fbm(q))*smoothstep(.19,.42,h);
@@ -2123,11 +2129,38 @@ function woodlandSkyline(){
  }
  const tex=new THREE.DataTexture(bytes,size,1,THREE.RedFormat);tex.wrapS=THREE.RepeatWrapping;tex.minFilter=tex.magFilter=THREE.LinearFilter;tex.needsUpdate=true;return tex;
 }
-function setupSky(){
- skyUniforms={uDay:{value:1},uTwilight:{value:0},uSunDir:{value:new THREE.Vector3(-.6,.7,.25).normalize()},uMoonDir:{value:new THREE.Vector3(.6,.7,-.42).normalize()},uPhoto:{value:null},uWoodFront:{value:null},uWoodRight:{value:null},uWoodBack:{value:null},uWoodLeft:{value:null},uWoodlandReady:gardenPhotoReady,uCanopy:{value:woodlandSkyline()},uLoaded:{value:0}};
+// Find a low-contrast seam through each pair of overlapping original plates.
+ // This runs once at load on tiny previews; no extra per-frame render pass.
+ function buildWoodlandSeams(textures){
+  const N=128,W=41,H=128,offsets=[.34,.34,.39,.32],ratio=1.57079633/1.91986218;
+  const previews=textures.map(t=>{const c=document.createElement('canvas');c.width=c.height=N;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(t.image,0,0,N,N);return ctx.getImageData(0,0,N,N).data});
+  const sample=(n,u,v)=>{const x=Math.max(0,Math.min(N-1,Math.round(u*(N-1)))),y=Math.max(0,Math.min(N-1,Math.round((1-v)*(N-1))));return (y*N+x)*4};
+  const data=new Uint8Array(4*H);
+  for(let n=0;n<4;n++){
+   const next=(n+1)%4,A=previews[n],B=previews[next],back=new Int16Array(H*W);let prev=new Float32Array(W);
+   for(let y=0;y<H;y++){
+    const elev=-.50+1.42*y/(H-1),cost=new Float32Array(W);
+    for(let x=0;x<W;x++){
+     const t=.405+.19*x/(W-1),a=sample(n,.5+t*ratio,offsets[n]+elev/1.30),b=sample(next,.5+(t-1)*ratio,offsets[next]+elev/1.30);
+     const aa=A[a+3]/255,ab=B[b+3]/255,common=Math.min(aa,ab);
+     const diff=(Math.abs(A[a]-B[b])+Math.abs(A[a+1]-B[b+1])+Math.abs(A[a+2]-B[b+2]))/765;
+     const pixel=3*Math.abs(aa-ab)+common*diff+.025*Math.abs(t-.5)/.095;
+     let best=Infinity,idx=x;
+     for(let q=Math.max(0,x-3);q<=Math.min(W-1,x+3);q++){const v=prev[q]+.018*Math.abs(q-x);if(v<best){best=v;idx=q}}
+     cost[x]=pixel+(y?best:0);back[y*W+x]=idx;
+    }
+    prev=cost;
+   }
+   let x=0;for(let q=1;q<W;q++)if(prev[q]<prev[x])x=q;
+   for(let y=H-1;y>=0;y--){data[y*4+n]=Math.round(255*x/(W-1));x=back[y*W+x]}
+  }
+  const tex=new THREE.DataTexture(data,4,H,THREE.RedFormat);tex.minFilter=tex.magFilter=THREE.LinearFilter;tex.wrapS=tex.wrapT=THREE.ClampToEdgeWrapping;tex.needsUpdate=true;return tex;
+ }
+ function setupSky(){
+ skyUniforms={uDay:{value:1},uTwilight:{value:0},uSunDir:{value:new THREE.Vector3(-.6,.7,.25).normalize()},uMoonDir:{value:new THREE.Vector3(.6,.7,-.42).normalize()},uPhoto:{value:null},uWoodFront:{value:null},uWoodRight:{value:null},uWoodBack:{value:null},uWoodLeft:{value:null},uWoodlandReady:gardenPhotoReady,uSeams:{value:null},uSeamReady:{value:0},uCanopy:{value:woodlandSkyline()},uLoaded:{value:0}};
  const mat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:skyUniforms,toneMapped:false,
  vertexShader:'varying vec3 vWorld; varying vec2 vUV;void main(){vUV=uv;vWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);}',
- fragmentShader:`varying vec3 vWorld;varying vec2 vUV;uniform sampler2D uPhoto;uniform sampler2D uWoodFront;uniform sampler2D uWoodRight;uniform sampler2D uWoodBack;uniform sampler2D uWoodLeft;uniform float uWoodlandReady;uniform sampler2D uCanopy;uniform float uLoaded;${skyGLSL}
+ fragmentShader:`varying vec3 vWorld;varying vec2 vUV;uniform sampler2D uPhoto;uniform sampler2D uWoodFront;uniform sampler2D uWoodRight;uniform sampler2D uWoodBack;uniform sampler2D uWoodLeft;uniform float uWoodlandReady;uniform sampler2D uSeams;uniform float uSeamReady;uniform sampler2D uCanopy;uniform float uLoaded;${skyGLSL}
  // Each native image covers one quadrant with a small forest-only overlap.
  // Its alpha is true sky coverage, not a color-key approximation.
  vec4 woodlandSample(float i,float u,float elev){
@@ -2172,26 +2205,21 @@ function setupSky(){
    float n=floor(sector),t=fract(sector),next=mod(n+1.,4.);
    float u0=.5+t*1.57079633/1.91986218;
    float u1=.5+(t-1.)*1.57079633/1.91986218;
-   // Feather across the actual overlap of the 110-degree alpha plates.
-   // Keep the entire blend inside valid source UVs; never extend clamped edges.
-   // Slow organic seam displacement avoids a ruler-straight join.
-   float shift=(noise2(vec2(elev*7.,n*9.17))-.5)*.024;
-   float w=smoothstep(.407,.593,t+shift);
+   // Pick a content-aware join instead of crossfading two unrelated trees.
+   // The seam map stays within the valid overlap and wraps through all four sectors.
+   float seamV=clamp((elev+.50)/1.42,0.,1.);
+   float seam=mix(.5,.405+.19*texture2D(uSeams,vec2((n+.5)/4.,seamV)).r,uSeamReady);
+   float w=smoothstep(seam-.004,seam+.004,t);
    vec4 layer;
    if(w<=.0001)layer=woodlandSample(n,u0,elev);
    else if(w>=.9999)layer=woodlandSample(next,u1,elev);
    else {
     vec4 a=woodlandSample(n,u0,elev),b=woodlandSample(next,u1,elev);
-    // For opaque forest, blend colour smoothly. At the canopy, prefer the
-    // real silhouette over empty sky without a hard maximum-alpha seam.
-    float canopy=abs(a.a-b.a);
-    float bias=.70*canopy*4.*w*(1.-w);
-    float wb0=mix(w, b.a>a.a?1.:0., bias);
-    float wa=(1.-wb0)*a.a,wb=wb0*b.a;
-    float coverage=wa+wb;
-    vec3 rgb=(a.rgb*wa+b.rgb*wb)/max(.0001,coverage);
-    layer=vec4(rgb,coverage);
+    float wa=(1.-w)*a.a,wb=w*b.a;
+    layer=vec4((a.rgb*wa+b.rgb*wb)/max(.0001,wa+wb),wa+wb);
    }
+   // Remove low-opacity matte residue, preserve the actual canopy silhouette.
+   layer.a=smoothstep(.035,.965,layer.a);
    vec3 day=layer.rgb*vec3(.91,.95,.89);
    vec3 night=layer.rgb*vec3(.018,.035,.065)+vec3(.002,.003,.006);
    vec3 wood=mix(night,day,uDay);
@@ -2210,7 +2238,7 @@ function setupSky(){
  const plates=[['Front','front'],['Right','right'],['Back','back'],['Left','left']];let loaded=0;
  for(const [name,file] of plates)textureLoader.load('assets/images/elsewhere-walk-dev/woodland-'+file+'-v8.webp',t=>{
   t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());skyUniforms['uWood'+name].value=t;
-  if(++loaded===plates.length){gardenPhotoReady.value=1;pondReflection?.invalidate()}
+  if(++loaded===plates.length){try{skyUniforms.uSeams.value=buildWoodlandSeams(plates.map(([name])=>skyUniforms['uWood'+name].value));skyUniforms.uSeamReady.value=1}catch(e){console.warn('Woodland seam map unavailable:',e.message)}gardenPhotoReady.value=1;pondReflection?.invalidate()}
  },undefined,()=>console.warn('Woodland alpha plate unavailable; retaining original forest backdrop'));
 }
 function addNightLighting(){
