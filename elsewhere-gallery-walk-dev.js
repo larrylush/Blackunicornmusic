@@ -183,7 +183,7 @@ window.__gardenHost={
   // Return to the meditation viewpoint, facing the gallery rather than the entrance.
   const [x,z]=places.meditation;level=0;escapeActive=false;camera.position.set(x,1.68+terrainHeight(x,z),z);
   yaw=Math.PI;pitch=0;camera.rotation.set(pitch,yaw,0,'YXZ');lastGalleryGain=-1;
-  prepareGalleryView(performance.now());pondReflection?.invalidate();saveGalleryVisit(true);window.focus();
+  prepareGalleryView(performance.now());updateAmbience(0);updatePondAudio();pondReflection?.invalidate();saveGalleryVisit(true);window.focus();
  }
 };
 window.__galleryMusic={
@@ -2396,7 +2396,7 @@ function setTimeOfDay(hour){
  if(skyUniforms){skyUniforms.uDay.value=daylight;skyUniforms.uTwilight.value=twilight;skyUniforms.uSunDir.value.copy(dir);skyUniforms.uMoonDir.value.set(Math.cos(theta+Math.PI)*.88,Math.max(-.25,Math.sin(theta+Math.PI)),-.42).normalize()}
  if(sunLight){sunLight.position.copy(dir).multiplyScalar(44).add(new THREE.Vector3(0,5,-12));sunLight.position.y=Math.max(4,sunLight.position.y);sunBaseIntensity=2.3*THREE.MathUtils.smoothstep(alt,-.04,.5);sunLight.intensity=sunBaseIntensity;sunLight.color.setRGB(1,.89+.10*daylight,.72+.24*daylight);sunLight.castShadow=alt>-.025}
  if(ambientLight){ambientLight.intensity=.32+1.38*daylight;ambientLight.color.setRGB(.42+.49*daylight,.55+.40*daylight,.85+.15*daylight);ambientLight.groundColor.setRGB(.17+.49*daylight,.19+.44*daylight,.25+.33*daylight)}
- applyBuildingLights();activeLightLevel='';updateLightVisibility();
+ applyBuildingLights();activeLightLevel='';updateLightVisibility();updateAmbience(0);
  if(glass){glass.color.setRGB(.70+.15*daylight,.78+.17*daylight,.79+.17*daylight);glass.emissive=new THREE.Color(0xffcf88);glass.emissiveIntensity=.20*nightAmount}
  // Refresh the library's night-only indirect fill even when the floor has not changed.
  lastLibraryLighting=-1;updateLibraryLighting();syncLibraryDimmer();syncBuildingDimmer();
@@ -2474,7 +2474,7 @@ function updatePondAudio(){
  if(!pondCtx||!pondGain||!pondPan||!camera)return;
  const p=camera.position,dx=p.x,dz=p.z+44,d=Math.hypot(dx/5.34,dz/7.34);
  const reach=Math.max(0,(d-1)*Math.min(5.34,7.34));
- const volume=soundEnabled&&!dialog.open&&!document.hidden?(gardenActive?.42*fxLevel:(!level&&!liftTravel&&stairProgress===null&&reach<22?outsideAcousticGain()*.42*fxLevel*Math.pow(1-THREE.MathUtils.clamp(reach/22,0,1),2.3):0)):0;
+ const volume=soundEnabled&&!dialog.open&&!document.hidden&&!gardenActive&&!level&&!liftTravel&&stairProgress===null&&reach<22?outsideAcousticGain()*.42*fxLevel*Math.pow(1-THREE.MathUtils.clamp(reach/22,0,1),2.3):0;
  const t=pondCtx.currentTime;pondGain.gain.setTargetAtTime(volume,t,.35);
  const scale=1/Math.max(1,d);const sx=gardenActive?p.x:dx*scale,sz=gardenActive?p.z-1:-44+dz*scale;
  if(pondPan.positionX){pondPan.positionX.value=sx;pondPan.positionY.value=.16;pondPan.positionZ.value=sz}
