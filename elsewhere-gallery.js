@@ -1789,14 +1789,15 @@ function buildWorld(){
  // broad outer skirts beyond the walkable boundary where the lawn fades out.
  const xs=[-109,-80,...Array.from({length:109},(_,i)=>i-54),80,109],zs=[-116,-85,...Array.from({length:119},(_,i)=>i-64),80,102],verts=[],uv=[],indices=[];
  for(const z of zs)for(const x of xs){verts.push(x,terrainHeight(x,z)-.055,z);uv.push((x+109)/218,(z+116)/218)}
- // The buried lift shaft must also pass through this terrain underlay.
- // Subdivide only overlapping cells at the precise shaft edges; preserve the
- // original terrain vertices and triangulation everywhere else.
- const shaft=liftShaft;
+ // Keep both the lift and the descending fire escape clear of the terrain.
+ // Subdivide only cells overlapping an opening, retaining the original mesh
+ // everywhere else, including the garden over the buried stair corridor.
+ const openings=[liftShaft,{x0:UG.stair.x0,x1:UG.stair.x1,z0:UG.stair.z0,z1:exitSouth()}];
  const terrainVertex=(x,z)=>{const k=verts.length/3;verts.push(x,terrainHeight(x,z)-.055,z);uv.push((x+109)/218,(z+116)/218);return k};
  for(let j=0;j<zs.length-1;j++)for(let i=0;i<xs.length-1;i++){
   const x0=xs[i],x1=xs[i+1],z0=zs[j],z1=zs[j+1];
-  if(x1<=shaft.x0||x0>=shaft.x1||z1<=shaft.z0||z0>=shaft.z1){
+  const shaft=openings.find(o=>x1>o.x0&&x0<o.x1&&z1>o.z0&&z0<o.z1);
+  if(!shaft){
    const a=j*xs.length+i,b=a+1,c=a+xs.length,d=c+1;indices.push(a,c,b,b,c,d);continue;
   }
   const xc=[x0,...[shaft.x0,shaft.x1].filter(x=>x>x0&&x<x1),x1],zc=[z0,...[shaft.z0,shaft.z1].filter(z=>z>z0&&z<z1),z1];
