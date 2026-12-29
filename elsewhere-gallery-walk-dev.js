@@ -28,7 +28,11 @@ const driftwoodExhibits=[
 const lindeArt=Array.from({length:16},(_,i)=>({id:'linde-'+(i+1),artist:'Linde',title:'Work '+String(i+1).padStart(2,'0'),verified:false,linde:true,src:'assets/images/linde/linde-'+String(i+1).padStart(2,'0')+'.webp'}));
 const names={atrium:'Atrium',north:'Gallery I',west:'Gallery II',shop:'Gift shop',cinema:'Projection dome',garden:'Outside',meditation:'Meditation garden',sauna:'Sunleaf Sauna',upper:'Linde · Upper gallery',library:'The library',terrace:'Library terrace',stairs:'Spiral staircase',lift:'Elevator',underground:'Underground exhibition',extra:'Underground gallery II',theatre:'Black box theatre',escape:'Fire escape'};
 const films=[{id:'Rp7op43eUYw',title:'Light Machine'},{id:'ObaIEBai33Q',title:'Chill Out Space – Celestial Vision'},{id:'crDyjXmDb28',title:'Departures'},{id:'b_eLcfwnf6Y',title:'Film 4'}];
-const places={atrium:[0,0,0],north:[0,-12,0],west:[-13,0,Math.PI/2],shop:[13,0,-Math.PI/2],cinema:[0,16.3,Math.PI],garden:[0,-30.5,0],meditation:[0,-81.4,0],sauna:[40.5,-44.3,0],upper:[8.75,4.7,Math.PI/2]};
+// Rear retreat: the existing sauna is turned to face back towards the dome.
+const SAUNA={x:10,z:62,half:2.08,y0:.10,y1:2.86,depth:3.85,doorX:-.94,doorW:1.08};
+const saunaWorld=(x,z)=>({x:SAUNA.x-x,z:SAUNA.z-z});
+const saunaLocal=(x,z)=>({x:SAUNA.x-x,z:SAUNA.z-z});
+const places={atrium:[0,0,0],north:[0,-12,0],west:[-13,0,Math.PI/2],shop:[13,0,-Math.PI/2],cinema:[0,16.3,Math.PI],garden:[0,-30.5,0],meditation:[0,-81.4,0],sauna:[SAUNA.x,SAUNA.z-7.2,Math.PI],upper:[8.75,4.7,Math.PI/2]};
 let THREE,scene,camera,renderer,started=false,room='atrium',yaw=0,pitch=0,keys=new Set(),walls=[],targets=[],textureLoader,dialog=$('detail'),productsPromise,projected=[],outlooks=[],gardenPlants=[],gardenWater=null;
 const el=(tag,cls,text)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(text)a.textContent=text;return a};
 const touchMoves=new Map();let sceneGesture=null,holdTimer=null;
@@ -87,7 +91,7 @@ function guideDestination(n){
 function guideLine(a,b){const d=Math.hypot(b.x-a.x,b.z-a.z),steps=Math.max(1,Math.ceil(d/.20));for(let i=1;i<=steps;i++){const t=i/steps;if(!walkable(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t,true))return false}return true}
 // Round route corners only if every sampled curve segment is collision-free.
 function guideCenterPenalty(x,z){
- const gates=level===0?[['z',-9,0,2.6],['z',-27.15,0,2.6],['x',-10,0,2.6],['x',10,0,2.6],['z',9,0,2.6],['z',10.98,0,2.45],['z',SAUNA.z,SAUNA.x+SAUNA.doorX,SAUNA.doorW/2],['z',SAUNA.z+5.08,SAUNA.x,.79]]:level===-1?[['x',-12,0,2.1],['z',-7,-2,2.7],['z',UG.stair.z1,(UG.stair.x0+UG.stair.x1)/2,(UG.stair.x1-UG.stair.x0)/2]]:[];
+ const gates=level===0?[['z',-9,0,2.6],['z',-27.15,0,2.6],['x',-10,0,2.6],['x',10,0,2.6],['z',9,0,2.6],['z',10.98,0,2.45],['z',SAUNA.z,SAUNA.x-SAUNA.doorX,SAUNA.doorW/2],['z',SAUNA.z-5.08,SAUNA.x,.79]]:level===-1?[['x',-12,0,2.1],['z',-7,-2,2.7],['z',UG.stair.z1,(UG.stair.x0+UG.stair.x1)/2,(UG.stair.x1-UG.stair.x0)/2]]:[];
  gates.push(['x',7.27,LIFT.z,1.28]);let cost=0;
  for(const [axis,pos,mid,half] of gates){const along=Math.abs((axis==='x'?x:z)-pos),side=Math.abs((axis==='x'?z:x)-mid);if(along<1.6&&side<half+.2)cost=Math.max(cost,Math.max(0,side-.16)/Math.max(.15,half-.16)*(1-along/1.6))}
  return cost;
@@ -655,7 +659,7 @@ const TERRAIN_HILLS=[[26.3,-44.5,9.0,10.5,3.2],[-22.5,-48.5,10,8.5,1.9],[40,18,8
 function terrainRaw(x,z){
  let h=0;for(const [cx,cz,rx,rz,y] of TERRAIN_HILLS){const t=1-((x-cx)/rx)**2-((z-cz)/rz)**2;if(t>0)h+=y*t*t}
  // Keep the sauna courtyard, foundations, water and escape landing flat.
- const sx=Math.max(35.3-x,0,x-45.8),sz=Math.max(-57-z,0,z+43.5),d=Math.hypot(sx,sz),q=Math.min(1,d/2.5);
+ const local=saunaLocal(x,z),sx=Math.max(Math.abs(local.x)-5.25,0),sz=Math.max(-5.5-local.z,0,local.z-8),d=Math.hypot(sx,sz),q=Math.min(1,d/2.5);
  return h*q*q*(3-2*q)
 }
 // Piecewise-linear height matches the actual ground triangles. This same
@@ -709,18 +713,17 @@ function gardenPath(points,width,mat,closed=false){
  }
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vs,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setAttribute('aPathEdge',new THREE.Float32BufferAttribute(edge,1));geo.setIndex(idx);geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,mat);mesh.receiveShadow=true;mesh.renderOrder=1+pathOrder*.01;scene.add(mesh)
 }
-const SAUNA={x:40.5,z:-51.5,half:2.08,y0:.10,y1:2.86,depth:3.85,doorX:-.94,doorW:1.08};
 let saunaRoot=null,saunaDoor=null,saunaDoorOpen=0,saunaMood='blue',saunaCeilingLed=null,saunaLights=[],saunaLeds=[],saunaSeats=[],saunaBenchPolygons=[];
 const SAUNA_DETAIL={claddingY:1.28,artY0:1.30,artY1:1.925,artZ0:-2.85,artZ1:-2.23};
 const saunaEnabled=true;
-function isSaunaArea(x,z){return saunaEnabled&&Math.abs(x-SAUNA.x)<4.9&&z>SAUNA.z-4.55&&z<SAUNA.z+7.7}
-function isSaunaInterior(x,z){return saunaEnabled&&Math.abs(x-SAUNA.x)<SAUNA.half-.10&&z>SAUNA.z-SAUNA.depth+.10&&z<SAUNA.z-.11}
+function isSaunaArea(x,z){const p=saunaLocal(x,z);return saunaEnabled&&Math.abs(p.x)<4.9&&p.z>-5.05&&p.z<7.7}
+function isSaunaInterior(x,z){const p=saunaLocal(x,z);return saunaEnabled&&Math.abs(p.x)<SAUNA.half-.10&&p.z>-SAUNA.depth+.10&&p.z<-.11}
 function saunaDoorBlocked(x,z,r=.33){
  const a=SAUNA;if(!saunaDoor||saunaDoorOpen>.68)return false;
- return Math.abs(x-a.x-a.doorX)<a.doorW/2+r&&Math.abs(z-a.z-.04)<.09+r;
+ const p=saunaLocal(x,z);return Math.abs(p.x-a.doorX)<a.doorW/2+r&&Math.abs(p.z-.04)<.09+r;
 }
 function saunaBenchBlocked(x,z,r=.33){
- const px=x-SAUNA.x,pz=z-SAUNA.z;if(Math.abs(px)>2.6||pz>0||pz< -SAUNA.depth-.4)return false;
+ const {x:px,z:pz}=saunaLocal(x,z);if(Math.abs(px)>2.6||pz>0||pz< -SAUNA.depth-.4)return false;
  for(const poly of saunaBenchPolygons){let inside=false,near=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [ax,az]=poly[j],[bx,bz]=poly[i];if((az>pz)!==(bz>pz)&&px<(bx-ax)*(pz-az)/(bz-az)+ax)inside=!inside;
   const dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((px-ax)*dx+(pz-az)*dz)/(dx*dx+dz*dz||1)));if(Math.hypot(px-ax-t*dx,pz-az-t*dz)<r)near=true}if(inside||near)return true
  }return false
@@ -788,7 +791,7 @@ function saunaStainedGlass(){
  })
 }
 function buildSunleaf(){
- const a=SAUNA,H=a.y1-a.y0,mid=(a.y1+a.y0)/2,root=new THREE.Group();root.name='Sunleaf Sauna';root.position.set(a.x,0,a.z);scene.add(root);saunaRoot=root;
+ const a=SAUNA,H=a.y1-a.y0,mid=(a.y1+a.y0)/2,root=new THREE.Group();root.name='Sunleaf Sauna';root.position.set(a.x,0,a.z);root.rotation.y=Math.PI;scene.add(root);saunaRoot=root;
  const timber=(color,rough=.74)=>{const m=wood.clone();m.color.set(color);m.roughness=rough;m.envMapIntensity=.32;m.side=THREE.DoubleSide;return m};
  const cedar=timber(0xb67845),trim=timber(0x986039),pale=timber(0xe4cba3),screen=timber(0x85705e),deck=timber(0xb39878),dark=material(0x302722,.82,.05),steel=material(0x92969a,.35,.72),black=material(0x232627,.84,.12);
  const outer=saunaOutline(a.half,a.y0,a.y1,.88),inner=outer.map(([x,y])=>[x*.948,mid+(y-mid)*.928]);
@@ -799,7 +802,7 @@ function buildSunleaf(){
  const roof=material(0xffffff,.91,.02,{map:shingleTex,side:THREE.DoubleSide,envMapIntensity:.18});
  const glassMat=new THREE.MeshPhysicalMaterial({color:0x9ca5a5,roughness:.095,metalness:.06,clearcoat:1,transparent:true,opacity:.32,depthWrite:false,side:THREE.DoubleSide,envMapIntensity:.65});
  const add=(w,h,d,x,y,z,m,parent=root,shadow=true)=>box(w,h,d,x,y,z,m,{parent,shadow});
- const block=(x,z,w,d)=>walls.push({mesh:null,x0:a.x+x-w/2,x1:a.x+x+w/2,z0:a.z+z-d/2,z1:a.z+z+d/2});
+ const block=(x,z,w,d)=>{const p=saunaWorld(x,z);walls.push({mesh:null,x0:p.x-w/2,x1:p.x+w/2,z0:p.z-d/2,z1:p.z+d/2})};
  const shell=(pts,z0,z1,mat,roofOnly=false,cutArt=false)=>{
   const v=[],idx=[],uv=[];let len=0;const perimeter=pts.reduce((sum,p,i)=>sum+Math.hypot(pts[(i+1)%pts.length][0]-p[0],pts[(i+1)%pts.length][1]-p[1]),0),det=SAUNA_DETAIL,scale=roofOnly?1.9:perimeter;
   const quad=(p,q,u0,u1,front,back)=>{const k=v.length/3,vy=z=>roofOnly?Math.abs(z-z0)/1.9:(z-z0)/(z1-z0);v.push(p[0],p[1],front,p[0],p[1],back,q[0],q[1],front,q[0],q[1],back);uv.push(u0/scale,vy(front),u0/scale,vy(back),u1/scale,vy(front),u1/scale,vy(back));idx.push(k,k+1,k+2,k+1,k+3,k+2)};
@@ -825,7 +828,7 @@ function buildSunleaf(){
  const logoMat=new THREE.MeshBasicMaterial({map:saunaLogo(),transparent:true,depthWrite:false,toneMapped:false});
  makePlane(2.48,2.48,logoMat,-2.15,1.65,5.197,0,root);
  const lanternGlow=new THREE.MeshBasicMaterial({color:0xffb86f,toneMapped:false});
- function light(color,power,distance,x,y,z,kind){const l=new THREE.PointLight(color,0,distance,2);l.position.set(a.x+x,y,a.z+z);l.userData.saunaLight=true;l.visible=false;scene.add(l);saunaLights.push({light:l,power,kind});return l}
+ function light(color,power,distance,x,y,z,kind){const l=new THREE.PointLight(color,0,distance,2);const p=saunaWorld(x,z);l.position.set(p.x,y,p.z);l.userData.saunaLight=true;l.visible=false;scene.add(l);saunaLights.push({light:l,power,kind});return l}
  for(const side of [-1,1]){add(.16,.27,.12,side*1.05,2.35,5.20,black);add(.11,.12,.025,side*1.05,2.29,5.27,lanternGlow,root,false);light(0xffb36e,24,5.5,side*1.75,1.05,5.65,'exterior')}
  // Open courtyard furniture, usable by visitors. Every seat has a clear stand point.
  function benchSeat(x,z,w,d,top,faceX,faceZ,inside){
@@ -833,7 +836,7 @@ function buildSunleaf(){
   const slab=add(w,.11,d,0,top-.055,0,pale,g);const seam=dark;
   for(let i=1;i<planks;i++)if(d>w)add(.008,.003,d-.018,-w/2+i*w/planks,top+.001,0,seam,g,false);else add(w-.018,.003,.008,0,top+.001,-d/2+i*d/planks,seam,g,false);
   for(const z2 of [-d*.31,d*.31])add(w*.80,top-.13,.15,0,(top-.13)/2+.11,z2,trim,g);
-  const rot=Math.atan2(-faceX,-faceZ);const seat={sauna:true,inside,x:a.x+x,z:a.z+z,y:top+.90,rot,exitX:a.x+x+faceX*(w/2+.63),exitZ:a.z+z+faceZ*(d/2+.63)};
+  const rot=Math.atan2(-faceX,-faceZ)+Math.PI,p=saunaWorld(x,z),exit=saunaWorld(x+faceX*(w/2+.63),z+faceZ*(d/2+.63));const seat={sauna:true,inside,x:p.x,z:p.z,y:top+.90,rot,exitX:exit.x,exitZ:exit.z};
   slab.userData.seat=seat;targets.push(slab);saunaSeats.push(seat);block(x,z,w,d);batchFurniture(g);return g
  }
  for(const side of [-1,1]){benchSeat(side*3.12,2.28,.68,2.55,.61,-side,0,false);benchSeat(side*2.15,6.08,2.32,.62,.56,0,1,false);add(.72,.12,.72,side*3.05,.68,4.02,deck);add(.47,.52,.47,side*3.05,.37,4.02,trim);block(side*3.05,4.02,.72,.72);
@@ -875,7 +878,7 @@ function buildSunleaf(){
   const slab=prism(poly,top,.105,pale,.011),base=inset(.83);for(let y=.30;y<top-.12;y+=.095)prism(base,Math.min(y+.082,top-.12),.081,pale,.003);
   const min=Math.min(...poly.map(p=>p[0])),max=Math.max(...poly.map(p=>p[0]));
   for(let x=min+.13;x<max-.06;x+=.135){const crossings=[];for(let i=0,j=poly.length-1;i<poly.length;j=i++){const p=poly[j],q=poly[i];if((p[0]>x)!==(q[0]>x))crossings.push(p[1]+(q[1]-p[1])*(x-p[0])/(q[0]-p[0]))}crossings.sort((a,b)=>a-b);for(let j=0;j+1<crossings.length;j+=2)add(.005,.002,crossings[j+1]-crossings[j]-.026,x,top+.012,(crossings[j]+crossings[j+1])/2,dark,g,false)}
-  const seat={sauna:true,inside:true,x:a.x+side*1.41,z:a.z+seatZ,y:top+.90,rot:side*Math.PI/2,exitX:a.x+side*.17,exitZ:a.z+seatZ};slab.userData.seat=seat;targets.push(slab);saunaSeats.push(seat);
+  const p=saunaWorld(side*1.41,seatZ),exit=saunaWorld(side*.17,seatZ);const seat={sauna:true,inside:true,x:p.x,z:p.z,y:top+.90,rot:side*Math.PI/2+Math.PI,exitX:exit.x,exitZ:exit.z};slab.userData.seat=seat;targets.push(slab);saunaSeats.push(seat);
  }
  for(const side of [-1,1])angularBench(side,[[1.83,-.90],[1.83,-2.13],[.93,-2.13],[.93,-1.69],[1.29,-.90]],.64,-1.52);
  angularBench(1,[[1.83,-2.13],[1.83,-3.66],[.82,-3.66],[.69,-2.85],[1.02,-2.13]],.94,-2.90);
@@ -941,11 +944,11 @@ let saunaBounds=null,saunaFrustum=null,saunaProjection=null;
 function updateSunleaf(dt){
  if(!saunaRoot||!camera)return;
  const p=camera.position,a=SAUNA,ground=level===0&&!liftTravel&&stairProgress===null,area=ground&&isSaunaArea(p.x,p.z),inside=ground&&isSaunaInterior(p.x,p.z),near=ground&&Math.hypot(p.x-a.x,p.z-a.z)<13.5;
- if(!saunaBounds){saunaBounds=new THREE.Box3(new THREE.Vector3(a.x-4.9,0,a.z-5.0),new THREE.Vector3(a.x+4.9,4.0,a.z+7.3));saunaFrustum=new THREE.Frustum();saunaProjection=new THREE.Matrix4()}
+ if(!saunaBounds){saunaBounds=new THREE.Box3(new THREE.Vector3(a.x-4.9,0,a.z-7.3),new THREE.Vector3(a.x+4.9,4.0,a.z+5.0));saunaFrustum=new THREE.Frustum();saunaProjection=new THREE.Matrix4()}
  camera.updateMatrixWorld(true);saunaFrustum.setFromProjectionMatrix(saunaProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
  const visible=level>=0&&!liftTravel&&(near||saunaFrustum.intersectsBox(saunaBounds));
  if(visible!==saunaRoot.visible){saunaRoot.visible=visible;if(visible)renderer.shadowMap.needsUpdate=true}
- const nearDoor=ground&&Math.hypot(p.x-a.x-a.doorX,p.z-a.z)<1.9;
+ const door=saunaWorld(a.doorX,0),nearDoor=ground&&Math.hypot(p.x-door.x,p.z-door.z)<1.9;
  saunaDoorOpen+=((nearDoor?1:0)-saunaDoorOpen)*Math.min(1,dt*4.5);saunaDoor.rotation.y=-Math.PI*.52*saunaDoorOpen;
  const mood={blue:0x66cfff,green:0x63e8a4,amber:0xffb473,off:0x000000}[saunaMood]??0x66cfff;
  for(const m of saunaLeds)m.color.set(mood).multiplyScalar(.20+.80*buildingLightLevel);if(saunaCeilingLed)saunaCeilingLed.color.set(saunaMood==='off'?0x000000:0xfce6cb).multiplyScalar(.20+.80*buildingLightLevel);
@@ -1832,9 +1835,9 @@ function buildWorld(){
  lawn.onBeforeCompile=shader=>{
   shader.uniforms.uMeadowDetail={value:meadowDetail};shader.uniforms.uGardenPhotoReady=gardenPhotoReady;
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGardenWorld;').replace('#include <begin_vertex>','#include <begin_vertex>\nvGardenWorld=(modelMatrix*vec4(position,1.)).xyz;');
-  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vGardenWorld;\nuniform sampler2D uMeadowDetail;\nuniform float uGardenPhotoReady;').replace('#include <map_fragment>','#include <map_fragment>\nvec2 meadowP=vGardenWorld.xz;vec3 detailA=texture2D(uMeadowDetail,meadowP*.72).rgb;vec3 detailB=texture2D(uMeadowDetail,vec2(meadowP.x*.31+meadowP.y*.41,meadowP.y*.31-meadowP.x*.41)+vec2(.31,.67)).rgb;float meadowGrain=dot(mix(detailA,detailB,.35),vec3(.299,.587,.114));diffuseColor.rgb*=clamp(.88+1.45*meadowGrain,.88,1.14);').replace('#include <alphatest_fragment>','float edge=length(vGardenWorld.xz-vec2(0.,-7.));float verge=smoothstep(46.,76.,edge);diffuseColor.rgb*=mix(vec3(1.),vec3(.64,.71,.58),verge);float approach=(1.-smoothstep(9.,22.,abs(vGardenWorld.x)))*smoothstep(49.,57.,-vGardenWorld.z);float bank=1.-smoothstep(82.5,91.,-vGardenWorld.z);float alpha=max(1.-smoothstep(54.,104.,edge),approach*bank);float photoEdge=approach*smoothstep(82.5,91.,-vGardenWorld.z)*uGardenPhotoReady;diffuseColor.a*=alpha*(1.-photoEdge);\n#include <alphatest_fragment>');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vGardenWorld;\nuniform sampler2D uMeadowDetail;\nuniform float uGardenPhotoReady;').replace('#include <map_fragment>','#include <map_fragment>\nvec2 meadowP=vGardenWorld.xz;vec3 detailA=texture2D(uMeadowDetail,meadowP*.72).rgb;vec3 detailB=texture2D(uMeadowDetail,vec2(meadowP.x*.31+meadowP.y*.41,meadowP.y*.31-meadowP.x*.41)+vec2(.31,.67)).rgb;float meadowGrain=dot(mix(detailA,detailB,.35),vec3(.299,.587,.114));diffuseColor.rgb*=clamp(.88+1.45*meadowGrain,.88,1.14);').replace('#include <alphatest_fragment>','float edge=length(vGardenWorld.xz-vec2(0.,-7.));float verge=smoothstep(46.,76.,edge);diffuseColor.rgb*=mix(vec3(1.),vec3(.64,.71,.58),verge);float approach=(1.-smoothstep(9.,22.,abs(vGardenWorld.x)))*smoothstep(49.,57.,-vGardenWorld.z);float bank=1.-smoothstep(82.5,91.,-vGardenWorld.z);float retreat=(1.-smoothstep(18.,26.,abs(vGardenWorld.x-10.)))*smoothstep(40.,48.,vGardenWorld.z)*(1.-smoothstep(74.,84.,vGardenWorld.z));float alpha=max(max(1.-smoothstep(54.,104.,edge),approach*bank),retreat);float photoEdge=approach*smoothstep(82.5,91.,-vGardenWorld.z)*uGardenPhotoReady;diffuseColor.a*=alpha*(1.-photoEdge);\n#include <alphatest_fragment>');
  };
- lawn.customProgramCacheKey=()=> 'meadow-photographic-garden-v3';
+ lawn.customProgramCacheKey=()=> 'meadow-photographic-garden-v7';
  // A single terrain mesh uses 1m resolution around walkable grounds, and
  // broad outer skirts beyond the walkable boundary where the lawn fades out.
  const xs=[-109,-80,...Array.from({length:109},(_,i)=>i-54),80,109],zs=[-116,...Array.from({length:169},(_,i)=>i-114),80,102],verts=[],uv=[],indices=[];
@@ -2389,7 +2392,7 @@ function walkable(x,z,planning=false){
  if(level===0&&escapeGroundZone(x,z)){if(planning&&z>UG.stair.z0)return false;if(!escapeGroundWalkable(x,z,r))return false;return true}
  if(level===2)return libraryWalkable(x,z);
  if(level){const d=ellipse(x,z,9.8,8.75),annex=x>6.70&&x<10.1&&z>3.43&&z<5.96;return annex||(d>.48+r/8.75&&d<1-r/8.75&&!(x>7.23&&z>3.0&&z<3.43)&&!(x>7.23&&z>5.96&&z<6.45))}
- if(x<-47||x>47||z<-83.1||z>47)return false; // stop on the photographic bank, never walk into a flat image
+ if(x<-47||x>47||z<-83.1||z>74||(z>47&&Math.abs(x-SAUNA.x)>18))return false; // stop on the photographic bank, never walk into a flat image
  
  const d=Math.hypot(x,z-DOME.z),inDoor=Math.abs(x)<2.26&&z<DOME.z&&z>8.6;
  if(!inDoor&&Math.abs(d-DOME.r)<.43)return false;
