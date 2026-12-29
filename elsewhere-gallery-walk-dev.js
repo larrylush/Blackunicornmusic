@@ -714,7 +714,7 @@ function gardenPath(points,width,mat,closed=false){
  }
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vs,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setAttribute('aPathEdge',new THREE.Float32BufferAttribute(edge,1));geo.setIndex(idx);geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,mat);mesh.receiveShadow=true;mesh.renderOrder=1+pathOrder*.01;scene.add(mesh)
 }
-let saunaRoot=null,saunaDoor=null,saunaDoorOpen=0,saunaMood='blue',saunaCeilingLed=null,saunaLights=[],saunaLeds=[],saunaSeats=[],saunaBenchPolygons=[];
+let saunaRoot=null,saunaDoor=null,saunaDoorOpen=0,saunaMood='blue',saunaCeilingLed=null,saunaLights=[],saunaLeds=[],saunaCandles=[],saunaSeats=[],saunaBenchPolygons=[];
 const SAUNA_DETAIL={claddingY:1.28,artY0:1.30,artY1:1.925,artZ0:-2.85,artZ1:-2.23};
 const saunaEnabled=true;
 function isSaunaArea(x,z){const p=saunaLocal(x,z);return saunaEnabled&&Math.abs(p.x)<4.9&&p.z>-5.05&&p.z<7.7}
@@ -829,8 +829,8 @@ function buildSunleaf(){
  const logoMat=new THREE.MeshBasicMaterial({map:saunaLogo(),transparent:true,depthWrite:false,toneMapped:false});
  makePlane(2.48,2.48,logoMat,-2.15,1.65,5.197,0,root);
  const lanternGlow=new THREE.MeshBasicMaterial({color:0xffb86f,toneMapped:false});
- function light(color,power,distance,x,y,z,kind){const l=new THREE.PointLight(color,0,distance,2);const p=saunaWorld(x,z);l.position.set(p.x,y,p.z);l.userData.saunaLight=true;l.visible=false;scene.add(l);saunaLights.push({light:l,power,kind});return l}
- for(const side of [-1,1]){add(.16,.27,.12,side*1.05,2.35,5.20,black);add(.11,.12,.025,side*1.05,2.29,5.27,lanternGlow,root,false);light(0xffb36e,24,5.5,side*1.75,1.05,5.65,'exterior')}
+ function light(color,power,distance,x,y,z,kind,aim=null){const l=aim?new THREE.SpotLight(color,0,distance,Math.PI*.32,.8,2):new THREE.PointLight(color,0,distance,2);l.position.set(x,y,z);l.userData.saunaLight=true;l.visible=false;root.add(l);if(aim){l.target.position.set(...aim);root.add(l.target)}saunaLights.push({light:l,power,kind});return l}
+ for(const side of [-1,1]){add(.16,.27,.12,side*1.05,2.35,5.20,black);add(.11,.12,.025,side*1.05,2.29,5.27,lanternGlow,root,false);light(0xffb36e,24,4.2,side*1.05,2.29,5.30,'exterior',[side*1.05,.35,6.12])}
  // Open courtyard furniture, usable by visitors. Every seat has a clear stand point.
  function benchSeat(x,z,w,d,top,faceX,faceZ,inside){
   const g=new THREE.Group();g.position.set(x,0,z);root.add(g);const planks=d>w?Math.ceil(w/.135):Math.ceil(d/.135);
@@ -841,7 +841,7 @@ function buildSunleaf(){
   slab.userData.seat=seat;targets.push(slab);saunaSeats.push(seat);block(x,z,w,d);batchFurniture(g);return g
  }
  for(const side of [-1,1]){benchSeat(side*3.12,2.28,.68,2.55,.61,-side,0,false);benchSeat(side*2.15,6.08,2.32,.62,.56,0,1,false);add(.72,.12,.72,side*3.05,.68,4.02,deck);add(.47,.52,.47,side*3.05,.37,4.02,trim);block(side*3.05,4.02,.72,.72);
-  for(const z of [4.02,6.1]){const x=side*3.05,y=z===4.02?.84:.66;add(.14,.20,.14,x,y,z,black);add(.09,.13,.09,x,y+.02,z,lanternGlow,root,false)}}
+  for(const z of [4.02,6.1]){const x=side*3.05,y=z===4.02?.84:.66;add(.14,.20,.14,x,y,z,black);add(.09,.13,.09,x,y+.02,z,lanternGlow,root,false);light(0xffb36e,2.5,1.45,x,y+.02,z,'lantern')}}
  // Real rounded pod shell with cut-out entry and round glass window.
  const edge=outer.map(([x,y])=>[x*.966,mid+(y-mid)*.936]);shell(outer,.16,-a.depth,cedar,false,true);shell(inner,.04,-a.depth+.06,innerMat,false,true);
  const roofPts=outer.map(([x,y])=>[x*1.021,mid+(y-mid)*1.025]);shell(roofPts,.29,-a.depth-.10,roof,true,true);
@@ -887,9 +887,9 @@ function buildSunleaf(){
  for(const side of [-1,1]){
   // Pale horizontal lower cladding and an LED concealed under its backrest.
   add(.095,.18,2.54,side*1.847,1.12,-2.05,pale);const ledMat=new THREE.MeshBasicMaterial({color:0x5bdeff,toneMapped:false});saunaLeds.push(ledMat);
-  add(.024,.024,2.50,side*1.787,1.025,-2.05,ledMat,root,false);add(.030,.022,2.43,side*1.62,.37,-2.02,ledMat,root,false);light(0x5bdeff,26,4.1,side*1.27,.42,-2.15,'mood')
+  add(.024,.024,2.50,side*1.787,1.025,-2.05,ledMat,root,false);add(.030,.022,2.43,side*1.62,.37,-2.02,ledMat,root,false);light(0x5bdeff,11,2.4,side*1.76,1.025,-2.05,'mood',[side*1.13,.42,-2.05]);light(0x5bdeff,7,1.65,side*1.60,.37,-2.02,'mood',[side*.94,.18,-2.02])
  }
- const ceilLED=new THREE.MeshBasicMaterial({color:0xfce6cb,toneMapped:false});saunaCeilingLed=ceilLED;add(.026,.028,3.55,0,2.72,-1.9,ceilLED,root,false);light(0xffe6c6,25,5,0,2.49,-1.85,'interior');
+ const ceilLED=new THREE.MeshBasicMaterial({color:0xfce6cb,toneMapped:false});saunaCeilingLed=ceilLED;add(.026,.028,3.55,0,2.72,-1.9,ceilLED,root,false);light(0xffe6c6,19,3.8,0,2.69,-1.9,'interior',[0,.7,-1.9]);
  // True rectangular recesses in the vertical wall, not raised picture blocks.
  const det=SAUNA_DETAIL,iw=a.half*.948,cy=(det.artY0+det.artY1)/2,cz=(det.artZ0+det.artZ1)/2,wh=det.artY1-det.artY0,ww=det.artZ1-det.artZ0;
  for(const side of [-1,1]){
@@ -903,6 +903,24 @@ function buildSunleaf(){
   const stained=new THREE.MeshBasicMaterial({map:saunaStainedGlass(),toneMapped:false,side:THREE.DoubleSide});const stainedGlass=makePlane(ww-.075,wh-.075,stained,back,cy,cz,side===1?-Math.PI/2:Math.PI/2,root);stainedGlass.name='Recessed Sunleaf stained glass';
   const g=new THREE.Group();g.position.set(side*1.47,2.38,-1.38);g.rotation.z=-side*.34;root.add(g);add(.34,.20,.63,0,0,0,pale,g);const speaker=new THREE.Mesh(new THREE.CircleGeometry(.111,24),black);speaker.rotation.x=Math.PI/2;speaker.position.set(0,-.102,0);g.add(speaker)
  }
+ // Small wall-mounted candle sconces, away from stained-glass recesses and heater.
+ // Flame meshes and their lights share the same local origin; no shadow passes.
+ const wax=material(0xf4dfb9,.86),wick=material(0x29211a,.92);
+ const flameOuter=new THREE.MeshBasicMaterial({color:0xff9a32,toneMapped:false});
+ const flameCore=new THREE.MeshBasicMaterial({color:0xffecb2,toneMapped:false});
+ const flameGeo=new THREE.SphereGeometry(1,10,8);
+ function wallCandle(side,z,y){
+  const g=new THREE.Group();g.name='Interior candle sconce';g.position.set(side*1.82,y,z);root.add(g);
+  add(.045,.20,.16,side*.12,-.06,0,black,g,false);
+  add(.26,.035,.23,0,-.025,0,black,g,false);
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(.047,.052,.13,14),wax);body.position.y=.065;g.add(body);
+  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.006,.006,.025,6),wick);stem.position.y=.14;g.add(stem);
+  const outerFlame=new THREE.Mesh(flameGeo,flameOuter),core=new THREE.Mesh(flameGeo,flameCore);
+  outerFlame.position.y=.184;outerFlame.scale.set(.026,.055,.026);core.position.y=.169;core.scale.set(.014,.028,.014);g.add(outerFlame,core);
+  const source=light(0xffa65e,5.8,2.05,side*1.82,y+.18,z,'candle');
+  saunaCandles.push({outerFlame,core,source,phase:saunaCandles.length*2.39});
+ }
+ wallCandle(-1,-1.13,1.57);wallCandle(1,-1.13,1.57);wallCandle(1,-3.28,1.57);
  // Compact wood-burning heater, stones and stainless flue. Decorative only.
  function cyl(rt,rb,height,x,y,z,m,n=24){const mesh=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,height,n),m);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);return mesh}
  const sx=-1.24,sz=-3.00;cyl(.34,.36,.78,sx,.59,sz,black);cyl(.365,.365,.13,sx,1.02,sz,steel);cyl(.10,.10,2.60,sx,2.30,sz,steel,18);cyl(.15,.15,.07,sx,3.61,sz,steel,18);block(sx,sz,.77,.77);
@@ -953,8 +971,20 @@ function updateSunleaf(dt){
  saunaDoorOpen+=((nearDoor?1:0)-saunaDoorOpen)*Math.min(1,dt*4.5);saunaDoor.rotation.y=-Math.PI*.52*saunaDoorOpen;
  const mood={blue:0x66cfff,green:0x63e8a4,amber:0xffb473,off:0x000000}[saunaMood]??0x66cfff;
  for(const m of saunaLeds)m.color.set(mood).multiplyScalar(.20+.80*buildingLightLevel);if(saunaCeilingLed)saunaCeilingLed.color.set(saunaMood==='off'?0x000000:0xfce6cb).multiplyScalar(.20+.80*buildingLightLevel);
- // Sauna illumination is determined by the selected mood, dimmer and time of day, never by visitor distance.
- for(const l of saunaLights){const outside=l.kind==='exterior';const power=l.power*buildingLightLevel*(outside?nightAmount:saunaMood==='off'?0:1);l.light.intensity=power;l.light.visible=level>=0&&!liftTravel&&power>.001&&(outside?nightAmount>.015:saunaMood!=='off');if(l.kind==='mood')l.light.color.set(mood)}
+ // Exterior fittings wash down from their actual emitters. Interior sources
+ // are short-range, and the candles remain lit at night even with LED mood off.
+ const candleNight=THREE.MathUtils.smoothstep(nightAmount,.30,.85),t=performance.now()*.001;
+ for(const l of saunaLights){
+  const outside=l.kind==='exterior'||l.kind==='lantern',candle=l.kind==='candle';
+  const power=l.power*(candle?candleNight:buildingLightLevel*(outside?nightAmount:saunaMood==='off'?0:1));
+  l.light.intensity=power;l.light.visible=visible&&power>.001&&(outside?(l.kind==='exterior'||near):near);
+  if(l.kind==='mood')l.light.color.set(mood)
+ }
+ for(const candle of saunaCandles){
+  const f=.91+.06*Math.sin(t*7.7+candle.phase)+.035*Math.sin(t*13.9+candle.phase*1.7);
+  candle.outerFlame.visible=candle.core.visible=candleNight>.02;
+  if(near&&candleNight>.02){candle.outerFlame.scale.set(.026*(2-f),.055*f,.026*(2-f));candle.outerFlame.rotation.z=.10*Math.sin(t*5.2+candle.phase);candle.source.intensity*=f}
+ }
  const control=$('sauna-controls');if(control)control.hidden=!inside;
 }
 
