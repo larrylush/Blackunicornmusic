@@ -1386,7 +1386,8 @@ function carveLiftShaft(b=liftShaft,groundCut=false){
   o.userData.liftShaftCut=true;
  }
 }
-const liftLandingDoors=[];
+const liftLandingDoors=[],liftSnapshots=new Map();let liftSnapshotFill=null,liftTransitWarmTarget=null,liftTransitWarmed=false;
+const LIFT_TRANSIT_LAYER=4;
 function buildLift(){
  const shaftMat=concreteClone(archStone);shaftMat.side=THREE.DoubleSide;
  // A thick architectural pier surrounding the elevator. Doors face the atrium.
@@ -1428,6 +1429,51 @@ function buildLift(){
  for(const x of [-.64,.64])liftDoors.push(glazedLeaf(liftCabin,x,1.42,1.26));
  const light=new THREE.PointLight(0xffedc4,18,5,2);light.position.set(0,2.65,0);liftCabin.add(light);
 }
+// A low-resolution, off-axis image of each landing. These are visible only
+// to the dedicated travelling-cabin camera layer, not from the gallery.
+function buildLiftSnapshots(){
+ for(const f of [-1,0,1,2]){
+  const target=new THREE.WebGLRenderTarget(384,432,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true});
+  const m=new THREE.MeshBasicMaterial({map:target.texture,side:THREE.DoubleSide});
+  const pane=new THREE.Mesh(new THREE.PlaneGeometry(2.76,3.04),m);
+  pane.position.set(7.10,f*LEVEL+1.52,LIFT.z);pane.rotation.y=Math.PI/2;pane.layers.set(LIFT_TRANSIT_LAYER);pane.visible=false;scene.add(pane);
+  liftSnapshots.set(f,{target,pane,key:''});
+ }
+ liftSnapshotFill=new THREE.HemisphereLight(0xffe6c6,0x777e81,.45);liftSnapshotFill.layers.set(LIFT_TRANSIT_LAYER);scene.add(liftSnapshotFill);liftTransitWarmTarget=new THREE.WebGLRenderTarget(128,128);
+}
+function liftSnapshotKey(){return [dayHour,buildingLightLevel,libraryDimmerOverride,readingLampOn,ugMode].join('|')}
+function queueLiftSnapshots(ride){
+ const from=Math.min(ride.from,ride.to),to=Math.max(ride.from,ride.to),key=liftSnapshotKey();
+ ride.snapshotQueue=[];
+ for(let f=from;f<=to;f++){const entry=liftSnapshots.get(f);if(entry&&entry.key!==key)ride.snapshotQueue.push(f)}
+ ride.snapshotKey=key;ride.snapshotFailed=false;ride.snapshotReady=false;
+ if(ride.snapshotQueue.length&&started)markRenderBusy(300);
+ for(const [f,e] of liftSnapshots)e.pane.visible=f>=from&&f<=to&&e.key===key;
+}
+function captureLiftLanding(f,ride){
+ const snap=liftSnapshots.get(f);if(!snap)return;
+ const oldLevel=level,oldRoom=room,oldRide=liftTravel,oldBackground=scene.background.clone(),oldTarget=renderer.getRenderTarget(),oldDirty=renderer.shadowMap.needsUpdate;
+ try{
+  // Use the real lighting and render mask of the photographed floor.
+  level=f;room=f===-1?'underground':f===0?'atrium':f===1?'upper':'library';liftTravel=null;
+  if(f===-1)ensureUnderground();updateUnderground();updateLightVisibility();updateLibraryLighting();
+  scene.background.set(f===-1?0x101416:0xc9dce7);
+  const c=new THREE.PerspectiveCamera();c.position.set(LIFT.x,f*LEVEL+1.68,LIFT.z);c.rotation.set(0,Math.PI/2,0);
+  // Match the exact window rectangle rather than stretching a conventional
+  // wide-angle screenshot over the door opening.
+  const dist=LIFT.x-snap.pane.position.x,near=dist+.035,scale=near/dist;
+  c.near=near;c.far=150;c.projectionMatrix.makePerspective(-1.38*scale,1.38*scale,1.36*scale,-1.68*scale,near,150);
+  c.projectionMatrixInverse.copy(c.projectionMatrix).invert();c.layers.set(f===-1?3:0);c.updateMatrixWorld(true);
+  renderer.setRenderTarget(snap.target);renderer.shadowMap.needsUpdate=false;renderer.clear();renderer.render(scene,c);
+  snap.key=ride.snapshotKey;snap.pane.visible=true;
+ }finally{
+  renderer.setRenderTarget(oldTarget);renderer.shadowMap.needsUpdate=oldDirty;scene.background.copy(oldBackground);
+  level=oldLevel;room=oldRoom;liftTravel=oldRide;updateUnderground();updateLightVisibility();updateLibraryLighting();
+ }
+}
+function warmLiftTransit(){if(liftTransitWarmed||!liftTransitWarmTarget)return;const c=camera.clone(),prior=renderer.getRenderTarget(),dirty=renderer.shadowMap.needsUpdate;c.layers.set(LIFT_TRANSIT_LAYER);c.rotation.set(0,Math.PI/2,0);c.updateMatrixWorld(true);try{renderer.setRenderTarget(liftTransitWarmTarget);renderer.shadowMap.needsUpdate=false;renderer.render(scene,c);liftTransitWarmed=true}finally{renderer.setRenderTarget(prior);renderer.shadowMap.needsUpdate=dirty}}
+function liftUsesSnapshots(){return !!(liftTravel&&!liftTravel.snapshotFailed&&liftTravel.snapshotReady&&liftTravel.elapsed>=.85&&!liftMotion(liftTravel).arrived)}
+function matchLiftTransitLighting(ride,m){if(!liftSnapshotFill||!ambientLight)return;const u=THREE.MathUtils.clamp((m.height/LEVEL-ride.from)/(ride.to-ride.from),0,1),hemi=f=>f===-1&&ugFill?ugFill:ambientLight,amount=f=>f===-1?1.45*buildingLightLevel:(.32+1.38*daylight)*buildingLightLevel*(.14+.86*(f===2?Math.max(libraryDayFactor(),libraryOverheadLevel()):1));const a=hemi(ride.from),b=hemi(ride.to);liftSnapshotFill.color.copy(a.color).lerp(b.color,u);liftSnapshotFill.groundColor.copy(a.groundColor).lerp(b.groundColor,u);liftSnapshotFill.intensity=THREE.MathUtils.lerp(amount(ride.from),amount(ride.to),u)}
 function updateLiftDoors(open){
  for(let i=0;i<liftDoors.length;i++){const d=liftDoors[i];d.position.x=(i===0?-1:1)*(.64+.64*open);d.scale.x=Math.max(.001,1-open);d.visible=open<.997}
  for(let f=-1;f<3;f++){
@@ -1438,20 +1484,33 @@ function updateLiftDoors(open){
 function liftCall(target,destination=null,guided=false){
  if(liftTravel||!camera||![-1,0,1,2].includes(target))return;stopArtworkOrbit();escapeActive=false;standUp();if(stairProgress!==null){level=stairProgress>=.5?1:0;stairProgress=null;}
  if(target===level){camera.position.set(6.48,1.68+level*LEVEL,LIFT.z);yaw=Math.PI/2;pitch=0;updateLiftUI();return}
- if(!guided){clearMovement();camera.position.set(LIFT.x,1.68+level*LEVEL,LIFT.z);yaw=Math.PI/2;pitch=0;}else{camera.position.set(LIFT.x,1.68+level*LEVEL,LIFT.z);pitch=0;}
+ if(!guided){clearMovement()}else{camera.position.set(LIFT.x,1.68+level*LEVEL,LIFT.z);pitch=0;}
  // Entering from the current level summons the empty cabin before the trip if necessary.
  liftCabin.position.y=level*LEVEL;liftDoorTime=1;
- liftTravel={start:performance.now(),from:level,to:target,destination,guided,elapsed:0,opened:false};playDoorSound();
+ liftTravel={start:performance.now(),from:level,to:target,destination,guided,elapsed:0,opened:false,startX:camera.position.x,startZ:camera.position.z};queueLiftSnapshots(liftTravel);
  updateLiftUI()
+}
+// Position, doors and exit are continuous functions of the same travel clock.
+function liftMotion(ride){
+ const travel=4.2*Math.abs(ride.to-ride.from),t=ride.elapsed,close=.85,settle=.20,open=.85,exit=ride.guided?0:1.05;
+ const smooth=u=>{u=THREE.MathUtils.clamp(u,0,1);return u*u*u*(10+u*(-15+6*u))};
+ const dock=close+travel,doorsDone=dock+settle+open,done=doorsDone+exit;
+ const height=LEVEL*THREE.MathUtils.lerp(ride.from,ride.to,smooth((t-close)/travel));
+ const door=t<close?1-smooth(t/close):t<dock+settle?0:smooth((t-dock-settle)/open);
+ const center=smooth(t/close),x=t<close?THREE.MathUtils.lerp(ride.startX??LIFT.x,LIFT.x,center):exit?THREE.MathUtils.lerp(LIFT.x,6.48,smooth((t-doorsDone)/exit)):LIFT.x,z=THREE.MathUtils.lerp(ride.startZ??LIFT.z,LIFT.z,center);
+ return {height,door,x,z,dock,doorsDone,done,arrived:t>=dock};
 }
 function updateLift(now,dt){
  if(!liftCabin)return;
- if(liftTravel){const t=(liftTravel.elapsed+=dt),travel=4.2*Math.abs(liftTravel.to-liftTravel.from);if(t>travel+.65&&!liftTravel.opened){liftTravel.opened=true;playDoorSound()}
-  liftDoorTime=t<.65?1-t/.65:t>travel+.65?Math.min(1,(t-travel-.65)/.65):0;
-  let u=THREE.MathUtils.clamp((t-.65)/travel,0,1);u=u*u*(3-2*u);
-  const height=LEVEL*THREE.MathUtils.lerp(liftTravel.from,liftTravel.to,u);
-  liftCabin.position.y=height;camera.position.set(LIFT.x,height+1.68,LIFT.z);
-  if(t>travel+1.3){const {destination,guided}=liftTravel;level=liftTravel.to;liftTravel=null;liftDoorTime=1;if(!guided){camera.position.set(6.48,level*LEVEL+1.68,LIFT.z);yaw=Math.PI/2;pitch=0;clearMovement();if(destination)goRoom(destination)}}
+ if(liftTravel){
+  const ride=liftTravel;
+  if(ride.snapshotQueue?.length){try{captureLiftLanding(ride.snapshotQueue.shift(),ride)}catch(e){console.warn('Lift snapshot unavailable:',e);ride.snapshotFailed=true;ride.snapshotQueue.length=0}return}
+  if(!ride.snapshotReady&&!ride.snapshotFailed){try{warmLiftTransit();ride.snapshotReady=true}catch(e){console.warn('Lift transit warm-up unavailable:',e);ride.snapshotFailed=true}return}
+  if(!ride.closingSound){ride.closingSound=true;playDoorSound()}
+  ride.elapsed+=dt;const m=liftMotion(ride);
+  if(m.arrived&&!ride.opened){ride.opened=true;playDoorSound()}
+  liftDoorTime=m.door;liftCabin.position.y=m.height;camera.position.set(m.x,m.height+1.68,m.z);matchLiftTransitLighting(ride,m);
+  if(ride.elapsed>=m.done){const {destination,guided,to}=ride;level=to;liftTravel=null;liftDoorTime=1;for(const e of liftSnapshots.values())e.pane.visible=false;if(!guided){clearMovement();if(destination)goRoom(destination)}}
  }else{
   // Rest the empty cabin on the visitor's level; room shortcuts remain available.
   liftCabin.position.y=level*LEVEL;if(level===-1){const p=camera.position,want=Math.abs(p.z-LIFT.z)<1.8&&p.x>5.6&&p.x<10.3;liftDoorTime=THREE.MathUtils.clamp(liftDoorTime+(want?1:-1)*dt*4.8,0,1)}else liftDoorTime=1
@@ -1651,7 +1710,7 @@ function updateUnderground(){
  // cabin opening has passed below it, not just until the floor level changes.
  // Retain both render layers for the entire elevator ride. Only the completed
  // basement arrival switches to its independent visibility mask.
- return {below:level===-1&&!liftTravel,nearExit,needed};
+ return {below:liftTravel&&!liftTravel.snapshotFailed?(liftMotion(liftTravel).arrived?liftTravel.to:liftTravel.from)===-1:level===-1&&!liftTravel,nearExit,needed};
 }
 function setUgLighting(mode){
  ugMode=['house','show','blackout'].includes(mode)?mode:'house';const show=ugMode==='show',dark=ugMode==='blackout';
@@ -2076,7 +2135,7 @@ function setLibraryDimmer(value){
 const originalEnvironmentIntensity=new Map(),libraryLabels=new Set(),libraryShades=new Set(),readingGlows=new Map();
 let lastLibraryLighting=-1,lastMaterialScanFloor=null;
 function updateLibraryLighting(){
- const floor=liftTravel?liftTravel.to:level,master=buildingLightLevel;
+ const floor=liftTravel?(liftMotion(liftTravel).arrived?liftTravel.to:liftTravel.from):level,master=buildingLightLevel;
  const lightFactor=floor===2&&room!=='terrace'?Math.max(libraryDayFactor(),libraryOverheadLevel()):1,key=[floor,master,lightFactor,daylight,readingLampOn].join('|');
  if(key===lastLibraryLighting)return;
  lastLibraryLighting=key;
@@ -2096,7 +2155,8 @@ function updateLibraryLighting(){
  if(glass)glass.emissiveIntensity=.20*nightAmount*master*lightFactor;
 }
 function updateLightVisibility(){
- const activeFloor=liftTravel?Math.round(liftCabin.position.y/LEVEL):level;const floorVisible=f=>liftTravel?Math.abs(liftCabin.position.y-f*LEVEL)<4.2:f===level;const activeFloors=[-1,0,1,2].filter(floorVisible).join(',');const key=activeFloors+'|'+(nightAmount>.015)+'|'+(daylight>.015)+'|'+(libraryOverheadLevel()>.001)+'|'+(room==='shop')+'|'+(room==='garden'||room==='terrace')+'|'+buildingLightLevel+'|'+readingLampOn;if(activeLightLevel===key)return;activeLightLevel=key;
+ // Keep one light set throughout the journey to avoid shader recompilation at every landing.
+ const floorVisible=f=>liftTravel?(liftTravel.snapshotFailed?f>=Math.min(liftTravel.from,liftTravel.to)&&f<=Math.max(liftTravel.from,liftTravel.to):f===(liftMotion(liftTravel).arrived?liftTravel.to:liftTravel.from)):f===level;const activeFloors=[-1,0,1,2].filter(floorVisible).join(',');const lightPhase=liftTravel?Number(liftMotion(liftTravel).arrived):0;const key=activeFloors+'|'+lightPhase+'|'+(nightAmount>.015)+'|'+(daylight>.015)+'|'+(libraryOverheadLevel()>.001)+'|'+(room==='shop')+'|'+(room==='garden'||room==='terrace')+'|'+buildingLightLevel+'|'+readingLampOn;if(activeLightLevel===key)return;activeLightLevel=key;
  for(const [l] of interiorLights){
   if(l.parent===liftCabin){l.visible=true;continue}
   const pos=l.getWorldPosition(new THREE.Vector3()),floor=pos.y>=LEVEL*2-.5?2:pos.y>=LEVEL-.5?1:0;
@@ -2111,7 +2171,7 @@ function applyBuildingLights(){
  if(entranceSignMaterial)entranceSignMaterial.emissiveIntensity=.20*nightAmount*buildingLightLevel;
  for(const sign of roomSignLighting){sign.mat.emissiveIntensity=(.13+.24*nightAmount)*buildingLightLevel;sign.glow.opacity=(.25+.49*nightAmount)*buildingLightLevel}
  for(const [light,base] of interiorLights){
-  if(light.userData.sculptureAccent){light.intensity=base;continue}
+  if(light.parent===liftCabin||light.userData.sculptureAccent){light.intensity=base;continue}
   if(light.userData.libraryReadingLamp){light.intensity=readingLampOn?base*(.94+nightAmount*.62):0;light.visible=level===2&&readingLampOn;continue}
   const factor=light.userData.libraryOverhead?.94*libraryOverheadLevel():light.userData.libraryDaylight?.94*libraryDayFactor():.94+nightAmount*.25;
   light.intensity=base*factor*buildingLightLevel;
@@ -2250,7 +2310,7 @@ function build(){
  productShelf(15.6,-7.7,0,'Music & merchandise',others.slice(0,8));
  productShelf(23.0,-7.7,0,'Editions & collections',others.slice(8,16));
  renderer.shadowMap.needsUpdate=true
- });buildWorld();buildGarden();closeAtriumRoofCorners();buildUpperGallery();buildLibrary();carveLiftShaft(liftShaft,true);carveLiftShaft({x0:UG.stair.x0,x1:UG.stair.x1,z0:UG.stair.z0,z1:exitSouth(),y0:-.24,y1:.18},true);const beforeLift=new Set(scene.children);buildLift();for(const obj of scene.children)if(!beforeLift.has(obj))obj.traverse(o=>o.layers.enable(3));buildExitPavilion();const beforeDome=new Set(scene.children);buildDome();for(const obj of scene.children)if(!beforeDome.has(obj))obj.traverse(o=>o.layers.enable(2));buildSlidingDoors();buildGrandEntrance();exteriorShell();
+ });buildWorld();buildGarden();closeAtriumRoofCorners();buildUpperGallery();buildLibrary();carveLiftShaft(liftShaft,true);carveLiftShaft({x0:UG.stair.x0,x1:UG.stair.x1,z0:UG.stair.z0,z1:exitSouth(),y0:-.24,y1:.18},true);const beforeLift=new Set(scene.children);buildLift();for(const obj of scene.children)if(!beforeLift.has(obj))obj.traverse(o=>{o.layers.enable(3);o.layers.enable(LIFT_TRANSIT_LAYER)});buildLiftSnapshots();buildExitPavilion();const beforeDome=new Set(scene.children);buildDome();for(const obj of scene.children)if(!beforeDome.has(obj))obj.traverse(o=>o.layers.enable(2));buildSlidingDoors();buildGrandEntrance();exteriorShell();
  // Architectural sky: a single soft directional source and diffuse environmental fill.
  for(const [x,z] of [[-5,-4],[5,-4],[-5,4],[5,4]]){const lamp=new THREE.PointLight(0xffe9cf,39,12,2);lamp.position.set(x,5.75,z);scene.add(lamp)}const hemi=new THREE.HemisphereLight(0xeaf4ff,0xb6aea1,1.7);ambientLight=hemi;hemi.layers.enable(2);scene.add(hemi);const sun=new THREE.DirectionalLight(0xfff4df,2.1);sunLight=sun;sun.position.set(-25,40,5);sun.target.position.set(0,0,-23);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.camera,{left:-59,right:59,top:59,bottom:-59,near:1,far:145});sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;sun.shadow.radius=3;scene.add(sun,sun.target);addNightLighting();setTimeOfDay(dayHour);updateLightVisibility()
 }
@@ -2391,7 +2451,7 @@ function updateCameraFov(dt){
  if(fovTransition){const t=fovTransition;t.elapsed+=dt;const u=Math.min(1,t.elapsed/.8);setCameraFov(t.from+(t.to-t.from)*u*u*(3-2*u));if(u===1)fovTransition=null}
 }
 function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;renderer.setPixelRatio(lowRes?Math.min(window.devicePixelRatio||1,.75,Math.sqrt(620000/(w*h))):Math.min(window.devicePixelRatio||1,1.15,Math.sqrt(2100000/(w*h))));renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
-let last=0,renderBusyUntil=0,lastRenderMask=null,lastRenderZone=null;
+let last=0,renderBusyUntil=0,lastRenderMask=null,lastRenderZone=null,lastRenderLift=false;
 // Store a lightweight checkpoint, not textures or GPU state. Keeping the page
 // resident preserves the live scene; an OS-evicted tab can reconstruct its view.
 let savedVisit=null,lastVisitWrite=0,lastVisitJSON='';
@@ -2401,7 +2461,7 @@ function saveGalleryVisit(force=false){
  const now=performance.now();if(!force&&now-lastVisitWrite<1000)return;lastVisitWrite=now;
  const p=camera.position;
  const data={floor:level,x:p.x,y:p.y,z:p.z,yaw,pitch,fov:camera.fov,room,seat:!!seated,escape:escapeActive,
-  lift:liftTravel?{from:liftTravel.from,to:liftTravel.to,elapsed:liftTravel.elapsed}:null};
+  lift:liftTravel?{from:liftTravel.from,to:liftTravel.to,elapsed:liftTravel.elapsed,startX:liftTravel.startX,startZ:liftTravel.startZ}:null};
  const json=JSON.stringify(data);if(json===lastVisitJSON)return;
  try{localStorage.setItem(visitKey,json);lastVisitJSON=json}catch{}
 }
@@ -2416,9 +2476,9 @@ function restoreGalleryVisit(){
  level=v.floor;escapeActive=!!v.escape&&level===-1;seated=null;
  if(v.seat){const pool=level===0?saunaSeats:level===2?librarySeats:[];seated=pool.find(s=>Math.hypot(s.x-v.x,s.z-v.z)<.06)||null}
  if(v.lift&&[-1,0,1,2].includes(v.lift.from)&&[-1,0,1,2].includes(v.lift.to)&&v.lift.from!==v.lift.to&&Number.isFinite(v.lift.elapsed)){
-  const from=v.lift.from,to=v.lift.to,travel=4.2*Math.abs(to-from),elapsed=THREE.MathUtils.clamp(v.lift.elapsed,0,travel+1.29);
-  level=from;escapeActive=false;seated=null;liftTravel={from,to,elapsed,start:performance.now(),guided:false,destination:null,opened:elapsed>travel+.65};
-  const u=THREE.MathUtils.clamp((elapsed-.65)/travel,0,1),height=LEVEL*THREE.MathUtils.lerp(from,to,u*u*(3-2*u));camera.position.set(LIFT.x,height+1.68,LIFT.z);
+  const from=v.lift.from,to=v.lift.to;
+  level=from;escapeActive=false;seated=null;liftTravel={from,to,elapsed:Math.max(0,v.lift.elapsed),start:performance.now(),guided:false,destination:null,opened:false,closingSound:true,startX:Number.isFinite(v.lift.startX)?v.lift.startX:LIFT.x,startZ:Number.isFinite(v.lift.startZ)?v.lift.startZ:LIFT.z};queueLiftSnapshots(liftTravel);
+  const m=liftMotion(liftTravel);liftTravel.elapsed=Math.min(liftTravel.elapsed,m.done-.001);const pos=liftMotion(liftTravel);liftTravel.opened=pos.arrived;camera.position.set(pos.x,pos.height+1.68,pos.z);
  }else{
   const valid=!!seated||walkable(v.x,v.z,true)||(escapeGroundZone(v.x,v.z)&&v.room==='escape');
   if(!valid){const d=guideDestination(v.room);if(!d||d.floor!==level){level=0;escapeActive=false;return false}camera.position.set(d.point[0],level*LEVEL+1.68,d.point[1]);yaw=d.point[2];pitch=0}
@@ -2432,18 +2492,18 @@ function restoreGalleryVisit(){
 function prepareGalleryView(now){
  setRoom(currentGalleryRoom());updateLift(now,0);updateUgDoors(1);updateSlidingDoors(1);updateSunleaf(1);updateSeatUI();syncReadingLamp();updateLightVisibility();
  const ug=updateUnderground(),p=camera.position;camera.layers.set(ug.below?3:0);
- if(ug.needed&&(ug.nearExit||liftTravel||escapeActive)){camera.layers.enable(3);if(escapeActive&&p.y>-1.8)camera.layers.enable(0)}
+ if(ug.needed&&(ug.nearExit||liftTravel?.snapshotFailed||escapeActive)){camera.layers.enable(3);if(escapeActive&&p.y>-1.8)camera.layers.enable(0)}if(liftUsesSnapshots())camera.layers.set(LIFT_TRANSIT_LAYER);
  scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);camera.updateMatrixWorld(true);
 }
 // Non-modal, composited indicator. Announce real long frames and give the browser a paint before known heavy transitions.
 function markRenderBusy(ms=300){if(!started||document.hidden)return;renderBusyUntil=Math.max(renderBusyUntil,performance.now()+ms);const el=$('render-busy');if(el&&el.hidden)el.hidden=false;}
 function updateRenderBusy(now){const el=$('render-busy');if(el&&!el.hidden&&now>=renderBusyUntil)el.hidden=true;}
-function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){last=now;return}const elapsed=now-(last||now),dt=Math.min(.05,elapsed/1000);last=now;if(elapsed>180&&elapsed<3500&&!dialog.open)markRenderBusy(300);updateRenderBusy(now);
+function frame(now){requestAnimationFrame(frame);if(!started||document.hidden){last=now;return}const elapsed=now-(last||now),dt=Math.min(.05,elapsed/1000);last=now;if(elapsed>180&&elapsed<3500&&!dialog.open&&!liftTravel&&!lastRenderLift)markRenderBusy(300);updateRenderBusy(now);
  if(guideStatusUntil&&now>=guideStatusUntil){guideStatusUntil=0;showGuideStatus('');guideStatusUntil=0}
  if(guidedWalk)advanceGuidedWalk(dt);else if(artworkOrbit)advanceArtworkOrbit(dt);
  if(!guidedWalk&&!artworkOrbit&&!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
- updateLift(now,dt);updateUgDoors(dt);const p=camera.position;setRoom(currentGalleryRoom());updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();saveGalleryVisit();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||liftTravel||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;if(transition){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly&&pondReflection?.refresh(camera)==='deferred')return;scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);renderer.render(scene,camera);if(!projectionOnly&&!ug.below)updateProjected();else if(ug.below)for(const a of projected)a.img.style.display='none'}
+ updateLift(now,dt);updateUgDoors(dt);const p=camera.position;setRoom(currentGalleryRoom());updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();saveGalleryVisit();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||liftTravel?.snapshotFailed||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(liftUsesSnapshots())camera.layers.set(LIFT_TRANSIT_LAYER);if(!dialog.open){const zone=(room==='garden'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const inLift=!!liftTravel,wasLift=lastRenderLift;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;lastRenderLift=inLift;if(transition&&!inLift&&!wasLift){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly&&pondReflection?.refresh(camera)==='deferred')return;scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);renderer.render(scene,camera);if(!projectionOnly&&!ug.below&&!inLift)updateProjected();else if(ug.below||inLift)for(const a of projected)if(a.img.style.display!=='none')a.img.style.display='none'}
 }
 // Loading progress is driven by actual preparation phases and tracked assets.
 let galleryLoadingManager=null,loadingPercent=0,returningGallery=false;
@@ -2480,7 +2540,7 @@ async function start(){
   await Promise.resolve();manager.itemEnd('gallery-scene-preparation');
   await assetsReady;galleryLoadingManager=null;
   galleryProgress(86,assetErrors?'Preparing the gallery with available images…':'Preparing lighting and reflections…');await paintLoading();
-  resize();window.addEventListener('resize',resize);camera.position.set(0,1.68,0);restoreGalleryVisit();controls();prepareGalleryView(performance.now());
+  resize();window.addEventListener('resize',resize);camera.position.set(0,1.68,0);restoreGalleryVisit();controls();if(liftTravel){while(liftTravel.snapshotQueue?.length){updateLift(performance.now(),0);await paintLoading()}if(!liftTravel.snapshotFailed&&!liftTravel.snapshotReady)updateLift(performance.now(),0)}prepareGalleryView(performance.now());
   // Build shader programs and upload visible assets before exposing the viewport.
   galleryProgress(92,'Preparing the first render…');await paintLoading();
   if(typeof renderer.compileAsync==='function')await renderer.compileAsync(scene,camera);else renderer.compile(scene,camera);
@@ -2488,7 +2548,7 @@ async function start(){
   galleryProgress(100,'Gallery ready');await paintLoading();
   started=true;$('loading').hidden=true;try{sessionStorage.setItem('elsewhere-gallery-ready','1')}catch{}saveGalleryVisit(true);requestAnimationFrame(frame);
   renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};$('load-status').textContent='Restoring the gallery graphics…';$('gallery-load-meter').hidden=true;$('loading').hidden=false});
-  renderer.domElement.addEventListener('webglcontextrestored',()=>{resize();renderer.shadowMap.needsUpdate=true;pondReflection?.invalidate();started=true;$('loading').hidden=true});
+  renderer.domElement.addEventListener('webglcontextrestored',()=>{resize();renderer.shadowMap.needsUpdate=true;pondReflection?.invalidate();liftTransitWarmed=false;for(const e of liftSnapshots.values()){e.key='';e.pane.visible=false}if(liftTravel)queueLiftSnapshots(liftTravel);started=true;$('loading').hidden=true});
  }catch(e){console.warn('Elsewhere gallery:',e);$('load-status').textContent='3D graphics could not start. You can still browse the exhibition and shop.';$('gallery-load-meter').hidden=true}
 }
 start();
