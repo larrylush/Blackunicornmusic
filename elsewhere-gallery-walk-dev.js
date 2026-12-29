@@ -179,7 +179,8 @@ window.__gardenHost={
  returnToGallery(){
   gardenRequested=false;gardenActive=false;clearMovement();guidedWalk=null;artworkOrbit=null;seated=null;
   if(document.fullscreenElement===gardenFrame)document.exitFullscreen?.().catch(()=>{});gardenFrame.style.opacity='0';gardenFrame.style.pointerEvents='none';gardenFrame.setAttribute('aria-hidden','true');gardenFrame.tabIndex=-1;
-  // Keep the exact approach position; stand up facing the gallery.
+  // Return to the meditation viewpoint, facing the gallery rather than the entrance.
+  const [x,z]=places.meditation;level=0;escapeActive=false;camera.position.set(x,1.68+terrainHeight(x,z),z);
   yaw=Math.PI;pitch=0;camera.rotation.set(pitch,yaw,0,'YXZ');lastGalleryGain=-1;
   prepareGalleryView(performance.now());pondReflection?.invalidate();saveGalleryVisit(true);window.focus();
  }
@@ -2171,18 +2172,24 @@ function setupSky(){
    float n=floor(sector),t=fract(sector),next=mod(n+1.,4.);
    float u0=.5+t*1.57079633/1.91986218;
    float u1=.5+(t-1.)*1.57079633/1.91986218;
-   // Narrow irregular foliage overlap at the side joins, never across the pond.
-   float shift=(noise2(vec2(elev*26.,n*9.17))-.5)*.045;
-   float w=smoothstep(.45,.55,t+shift);
+   // Feather across the actual overlap of the 110-degree alpha plates.
+   // Keep the entire blend inside valid source UVs; never extend clamped edges.
+   // Slow organic seam displacement avoids a ruler-straight join.
+   float shift=(noise2(vec2(elev*7.,n*9.17))-.5)*.024;
+   float w=smoothstep(.407,.593,t+shift);
    vec4 layer;
-   if(w<=.001)layer=woodlandSample(n,u0,elev);
-   else if(w>=.999)layer=woodlandSample(next,u1,elev);
+   if(w<=.0001)layer=woodlandSample(n,u0,elev);
+   else if(w>=.9999)layer=woodlandSample(next,u1,elev);
    else {
     vec4 a=woodlandSample(n,u0,elev),b=woodlandSample(next,u1,elev);
-    float wa=(1.-w)*a.a,wb=w*b.a;
-    vec3 rgb=(a.rgb*wa+b.rgb*wb)/max(.0001,wa+wb);
-    // Keep tree silhouettes opaque where either actual photo covers sky.
-    float coverage=max(a.a*smoothstep(0.,.20,1.-w),b.a*smoothstep(0.,.20,w));
+    // For opaque forest, blend colour smoothly. At the canopy, prefer the
+    // real silhouette over empty sky without a hard maximum-alpha seam.
+    float canopy=abs(a.a-b.a);
+    float bias=.70*canopy*4.*w*(1.-w);
+    float wb0=mix(w, b.a>a.a?1.:0., bias);
+    float wa=(1.-wb0)*a.a,wb=wb0*b.a;
+    float coverage=wa+wb;
+    vec3 rgb=(a.rgb*wa+b.rgb*wb)/max(.0001,coverage);
     layer=vec4(rgb,coverage);
    }
    vec3 day=layer.rgb*vec3(.91,.95,.89);
