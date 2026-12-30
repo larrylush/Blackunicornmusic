@@ -331,4 +331,4 @@ el('full').onclick=async()=>{try{if(document.fullscreenElement)await document.ex
 window.__garden={setView:set,getView:()=>({yaw,pitch,fov:90,faces:6,frames,time,clockHour,clockMode,fish:fish.length,pads:pads.length,birds:birds.length,insects:insects.length,dragonflies:dragonflies.length,dragonflyFlights:dragonflies.map(b=>dragonflyFlight(b,time)).filter(Boolean).map(p=>({distance:p.dist,height:p.y,close:p.close})),surfaceLife:surfaceLife.filter(b=>b.alive).length,feedEvents,feeding:feeding?feeding.i:null,fishDepths:Array.from(fishP).filter((_,i)=>i%4===2),glError:gl.getError()}),ready:true,retry:retryGarden};set(yaw,pitch);requestAnimationFrame(render);setTimeout(()=>hint.style.opacity=0,5000);
 }
 window.__garden={ready:false,retry:retryGarden};startGarden().catch(reportGardenFailure);
-</script><script src="elsewhere-vision-dev.js?v=1"></script></body></html>
+</script><script src="elsewhere-vision-dev.js?v=2"></script></body></html>
