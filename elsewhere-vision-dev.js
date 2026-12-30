@@ -90,7 +90,7 @@
    fx.style.filter='none';fx.style.backdropFilter='saturate(1.45) hue-rotate('+hue.toFixed(2)+'deg)';fx.style.webkitBackdropFilter=fx.style.backdropFilter;
   }
  }
- function mushroom(project,water,light){
+ function mushroom(project,water,light,pitch){
   if(!sprite){
    sprite=document.createElement('button');sprite.id='ew-vision-mushroom';sprite.type='button';sprite.hidden=true;sprite.title='A curious mushroom — activate a virtual visual effect';sprite.setAttribute('aria-label','Activate virtual mushroom visual effect (30 minutes)');
    sprite.innerHTML='<svg viewBox="0 0 100 110" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="ewcap" cx=".35" cy=".2" r=".8"><stop stop-color="#f58b4c"/><stop offset=".46" stop-color="#d94a22"/><stop offset="1" stop-color="#831d16"/></radialGradient><linearGradient id="ewstem"><stop stop-color="#807968"/><stop offset=".4" stop-color="#f5ecce"/><stop offset="1" stop-color="#b6a58b"/></linearGradient><radialGradient id="ewshadow"><stop stop-color="#16180c" stop-opacity=".66"/><stop offset="1" stop-color="#16180c" stop-opacity="0"/></radialGradient></defs><ellipse cx="50" cy="104" rx="35" ry="6" fill="url(#ewshadow)"/><path d="M43 40 Q46 67 39 96 Q49 107 62 96 Q55 65 58 40Z" fill="url(#ewstem)"/><path d="M38 61 Q52 70 65 59 L58 69 Q50 74 42 68Z" fill="#e0d3b6"/><ellipse cx="50" cy="49" rx="43" ry="11" fill="#d2bca0"/><path d="M6 48 Q8 21 29 9 Q48 -1 68 8 Q91 20 94 48 Q55 65 6 48Z" fill="url(#ewcap)" stroke="#a83c25" stroke-width=".8"/><g fill="#f3e5c7"><path d="M24 24l5 -5 7 3 -2 5 -7 2Z"/><path d="M46 11l5 -2 6 3 -1 6 -7 1Z"/><path d="M65 19l7 2 2 5 -6 3 -5 -4Z"/><path d="M15 37l5 -2 4 5 -2 3 -6 -1Z"/><path d="M39 36l5 -4 6 3 1 4 -8 3Z"/><path d="M59 43l6 -3 5 5 -3 3 -6 0Z"/><path d="M80 37l5 2 1 4 -7 1 -2 -4Z"/></g></svg>';
@@ -98,10 +98,12 @@
    document.body.append(sprite);
   }
   if(active()||!dev&&Date.now()<nextSpawn){sprite.hidden=true;return}
-  if(!spot){const candidates=[[-.95,1.35],[1.05,1.45],[-1.3,1.7],[1.4,1.8],[-1.7,.9],[1.7,.9]];spot=candidates.find(([x,z])=>water(x,z)<.12)||candidates[0]}
-  const [x,z]=spot,b=project(x,-1.05,z),a=project(x,-.85,z);
+  // A tiny find at the visitor's feet, not an object in the ordinary pond view.
+  if(!spot){const candidates=[[.16,.30],[-.18,.32],[.27,.20],[-.26,.23],[.10,.42],[-.13,.45],[.32,.08],[-.32,.08]];spot=candidates.find(([x,z])=>water(x,z)<.12)||null}
+  if(!spot||!Number.isFinite(pitch)||pitch> -48){sprite.hidden=true;return}
+  const [x,z]=spot,b=project(x,-1.05,z),a=project(x,-.94,z);
   if(!a||!b||b[0]<-25||b[0]>innerWidth+25||b[1]<0||b[1]>innerHeight+30){sprite.hidden=true;return}
-  const h=Math.min(100,Math.max(28,Math.hypot(b[0]-a[0],b[1]-a[1])*1.15));
+  const h=Math.min(62,Math.max(24,Math.hypot(b[0]-a[0],b[1]-a[1])*1.10));
   sprite.style.left=b[0]+'px';sprite.style.top=b[1]+'px';sprite.style.width=h*.91+'px';sprite.style.height=h+'px';sprite.style.setProperty('--mushroom-light',String(Math.max(.32,light)));sprite.hidden=false;
  }
  if(!dev)nextSpawn=Date.now()+180000+Math.random()*900000;
