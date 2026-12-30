@@ -68,19 +68,21 @@ function inspect(item){
  a.append(im,b);showDialog(item.artist,a);
 }
 function safeURL(value){try{const u=new URL(value,location.href);return ['http:','https:'].includes(u.protocol)?u.href:null}catch{return null}}
-function getProducts(){return productsPromise??=fetch('merch.json').then(r=>{if(!r.ok)throw Error('catalogue unavailable');return r.json()}).then(a=>Array.isArray(a)?a:[]).catch(()=>[])}
+// Curated Black Unicorn Records catalogue covers. Original artwork is retained
+// for the detail view; all 3D displays share the small local WebP thumbnails.
+const galleryAlbumProducts=[{"title":"[RE]LOVE","artist":"Quietman","category":"Album","img":"assets/images/relove20art20vibrant-3000x3000.webp","thumb":"assets/images/elsewhere-dev/albums/re-love.webp","url":"https://larrylush.bandcamp.com/album/re-love","description":"A return to melodic trance roots, reworking classics and exploring new material.","seller":"Bandcamp"},{"title":"FLF Breaks DNA","artist":"Friends, Lovers & Family","category":"Album","img":"assets/images/breajks-700x700.webp","thumb":"assets/images/elsewhere-dev/albums/flf-breaks-dna.webp","url":"https://larrylush.bandcamp.com/album/flf-breaks-dna","description":"Breakbeat explorations from FLF.","seller":"Bandcamp"},{"title":"Better Than You","artist":"Larry Lush","category":"Album","img":"assets/images/better-700x700.webp","thumb":"assets/images/elsewhere-dev/albums/better-than-you.webp","url":"https://larrylush.bandcamp.com/album/better-than-you","description":"A lyrical exploration of narcissism, modern life and electronic music.","seller":"Bandcamp"},{"title":"THAT!","artist":"Larry Lush","category":"Album","img":"assets/images/that-700x700.webp","thumb":"assets/images/elsewhere-dev/albums/that.webp","url":"https://larrylush.bandcamp.com/album/that-techno-house-abstract-trance","description":"Techno, house and abstract trance.","seller":"Bandcamp"},{"title":"Trancestors","artist":"Quietman","category":"Album","img":"assets/images/trance-700x700.webp","thumb":"assets/images/elsewhere-dev/albums/trancestors.webp","url":"https://larrylush.bandcamp.com/album/trancestors","description":"Expansive melodic trance and progressive electronic soundscapes.","seller":"Bandcamp"},{"title":"Along the Dub Path","artist":"Larry Lush","category":"Album","img":"assets/images/a2941486266-16.webp","thumb":"assets/images/elsewhere-dev/albums/along-the-dub-path.webp","url":"https://larrylush.bandcamp.com/album/along-the-dub-path","description":"Dub-inspired electronic music.","seller":"Bandcamp"},{"title":"Machine Dreams","artist":"Larry Lush","category":"Album","img":"assets/images/a3165251442-16.webp","thumb":"assets/images/elsewhere-dev/albums/machine-dreams.webp","url":"https://larrylush.bandcamp.com/album/machine-dreams","description":"Electronic explorations.","seller":"Bandcamp"},{"title":"Chill Out Space","artist":"Larry Lush","category":"Album","img":"assets/images/chill-out-space-art-v2-712x712.webp","thumb":"assets/images/elsewhere-dev/albums/chill-out-space.webp","url":"https://larrylush.bandcamp.com/album/chill-out-space-expansive-ambient-cosmic-grooves","description":"Expansive ambient cosmic grooves.","seller":"Bandcamp"},{"title":"Crystal Consciousness","artist":"Larry Lush","category":"Album","img":"assets/images/a0756260052-16.webp","thumb":"assets/images/elsewhere-dev/albums/crystal-consciousness.webp","url":"https://larrylush.bandcamp.com/album/crystal-consciousness","description":"Atmospheric soundscapes.","seller":"Bandcamp"},{"title":"They Came From Planet Tango","artist":"Larry Lush","category":"Album","img":"assets/images/a2564492831-2-350x350.webp","thumb":"assets/images/elsewhere-dev/albums/they-came-from-planet-tango.webp","url":"https://larrylush.bandcamp.com/album/they-came-from-planet-tango","description":"Electronic music.","seller":"Bandcamp"},{"title":"Selected Ambient Works 1990–2000","artist":"Larry Lush","category":"Album","img":"assets/images/selected-art-works-1990-2000-larry-lush-v3-596x596.webp","thumb":"assets/images/elsewhere-dev/albums/selected-ambient-works-1990-2000.webp","url":"https://larrylush.bandcamp.com/album/selected-ambient-works-by-larry-lush-1990-2000","description":"A decade of ambient recordings.","seller":"Bandcamp"},{"title":"Interiors","artist":"Larry Lush","category":"Album","img":"assets/images/a2404088943-2-350x350.webp","thumb":"assets/images/elsewhere-dev/albums/interiors.webp","url":"https://larrylush.bandcamp.com/album/interiors","description":"Atmospheric electronic music.","seller":"Bandcamp"},{"title":"Sacred Sines","artist":"Larry Lush","category":"Album","img":"assets/images/a2666312391-16.webp","thumb":"assets/images/elsewhere-dev/albums/sacred-sines.webp","url":"https://larrylush.bandcamp.com/album/sacred-sines","description":"Immersive sine-wave soundscapes created with Tony Locust.","seller":"Bandcamp"},{"title":"Music to Listen To","artist":"Quietman","category":"Album","img":"assets/images/music20to20-1200x1200.webp","thumb":"assets/images/elsewhere-dev/albums/music-to-listen-to.webp","url":"https://quietmanmusic.bandcamp.com/album/music-to-listen-to","description":"Atmospheric electronic music.","seller":"Bandcamp"},{"title":"Found Horizon","artist":"Quietman","category":"Album","img":"assets/images/quietman-lost-horizons-album-art-v12-album-square-518x518.webp","thumb":"assets/images/elsewhere-dev/albums/found-horizon.webp","url":"https://quietmanmusic.bandcamp.com/album/found-horizon-rediscovered-unreleased-1994-1999","description":"Rediscovered and unreleased recordings from 1994–1999.","seller":"Bandcamp"}];
+function getProducts(){return productsPromise??=fetch('merch.json').then(r=>{if(!r.ok)throw Error('catalogue unavailable');return r.json()}).catch(()=>[]).then(a=>[...galleryAlbumProducts,...(Array.isArray(a)?a:[]).filter(p=>p.category!=='Art').map(p=>({...p,thumb:p.img==='assets/images/vintage-producer-pack.webp'?'assets/images/elsewhere-dev/albums/vintage-producer-pack.webp':p.img==='assets/images/relove20art20vibrant-3000x3000.webp'?'assets/images/elsewhere-dev/albums/re-love.webp':undefined}))])}
 async function openShop(filter='All'){
  const wrap=el('div'),tabs=el('div','shop-tabs'),grid=el('div','products');wrap.append(tabs,grid);const all=el('a','pill','Full Black Unicorn shop ↗');all.href='merch.html';wrap.append(el('p','muted','Purchase and availability are managed by the original sellers.'),all);
- for(const [label,val] of [['All','All'],['Wilf Frost art','Art'],['Music & books','Music'],['Merchandise','Merchandise']]){const b=el('button','pill',label);b.setAttribute('aria-pressed',String(filter===val));b.onclick=()=>openShop(val);tabs.append(b)}
+ for(const [label,val] of [['All','All'],['Albums','Albums'],['Music & books','Music'],['Merchandise','Merchandise']]){const b=el('button','pill',label);b.setAttribute('aria-pressed',String(filter===val));b.onclick=()=>openShop(val);tabs.append(b)}
  grid.append(el('p','muted','Loading the catalogue…'));showDialog('The gift shop',wrap);
  const products=await getProducts();if(!wrap.isConnected)return;grid.replaceChildren();
- const selected=products.filter(p=>filter==='Art'?p.category==='Art':filter==='Music'?/CD|vinyl|art & books/i.test(p.category||''):filter==='Merchandise'?/shirt|hoodie|clothing/i.test(p.category||''):p.category==='Art'||/CD|vinyl|art & books|shirt|hoodie/i.test(p.category||''));
- const ordered=filter==='All'?[...selected.filter(p=>p.category==='Art'),...selected.filter(p=>p.category!=='Art')]:selected;
+ const ordered=products.filter(p=>filter==='Albums'?p.category==='Album':filter==='Music'?/CD|vinyl|art & books/i.test(p.category||''):filter==='Merchandise'?p.category!=='Album'&&!/CD|vinyl|art & books/i.test(p.category||''):true);
  if(!ordered.length){grid.append(el('p','muted','Open the full shop to browse available products.'));return}
- for(const p of ordered.slice(0,24)){let url=safeURL(p.url);if(!url)continue;const card=el('article','product'),img=el('img');img.loading='lazy';img.alt=p.title||'Product';const source=safeURL(p.img);if(source)img.src=source;card.append(img,el('h3',null,p.title||'Product'),el('p',null,p.category||''),el('p',null,p.sold?'Sold':p.price||'See seller for price'));if(!p.sold){const a=el('a','pill','View '+(p.seller||'product')+' ↗');a.href=url;a.target='_blank';a.rel='noopener';card.append(a)}grid.append(card)}
+ for(const p of ordered.slice(0,32)){let url=safeURL(p.url);if(!url)continue;const card=el('article','product'),img=el('img');img.loading='lazy';img.alt=p.title||'Product';const source=safeURL(p.thumb||p.img);if(source)img.src=source;card.append(img,el('h3',null,p.title||'Product'),el('p',null,p.category||''),el('p',null,p.sold?'Sold':p.price||'See seller for price'));if(!p.sold){const a=el('a','pill','View '+(p.seller||'product')+' ↗');a.href=url;a.target='_blank';a.rel='noopener';card.append(a)}grid.append(card)}
 }
 function openProduct(p){
- const wrap=el('div','art-detail'),im=el('img');im.alt=p.title||'Product';if(safeURL(p.img))im.src=safeURL(p.img);const text=el('div');text.append(el('p','muted',p.category||''),el('h3',null,p.title||'Product'),el('p',null,p.description||''),el('p','muted',p.sold?'Sold':p.price||'See seller for price'));const url=safeURL(p.url);if(url&&!p.sold){const a=el('a','pill','View / buy from '+(p.seller||'seller')+' ↗');a.href=url;a.target='_blank';a.rel='noopener';text.append(a)}wrap.append(im,text);showDialog('The gift shop',wrap)
+ const wrap=el('div','art-detail'),im=el('img');im.alt=p.title||'Product';if(safeURL(p.img))im.src=safeURL(p.img);const text=el('div');text.append(el('p','muted',p.artist?(p.category+' · '+p.artist):(p.category||'')),el('h3',null,p.title||'Product'),el('p',null,p.description||''),el('p','muted',p.sold?'Sold':p.price||'See seller for price'));const url=safeURL(p.url);if(url&&!p.sold){const a=el('a','pill','View / buy from '+(p.seller||'seller')+' ↗');a.href=url;a.target='_blank';a.rel='noopener';text.append(a)}wrap.append(im,text);showDialog('The gift shop',wrap)
 }
 let leavingForProducerDeck=false;
 function openProducerDeck(){
@@ -191,8 +193,8 @@ function placeGardenReturn(view={}){
 }
 function warmMeditationGarden(){
  if(gardenFrame)return gardenFrame;
- const u=new URL('elsewhere-meditation-garden.html',location.href);
- u.searchParams.set('build','42');u.searchParams.set('embedded','1');
+ const u=new URL('elsewhere-meditation-garden-dev.html',location.href);
+ u.searchParams.set('build','46');u.searchParams.set('embedded','1');u.searchParams.set('deferGraphics','1');
  if(gallerySession)u.searchParams.set('gallerySession',gallerySession);
  gardenFrame=document.createElement('iframe');gardenFrame.id='meditation-viewer';gardenFrame.title='Elsewhere meditation garden';
  gardenFrame.allow='autoplay; fullscreen';gardenFrame.allowFullscreen=true;gardenFrame.tabIndex=-1;
@@ -214,6 +216,7 @@ function enterMeditationGarden(){
 }
 window.__gardenHost={
  isActive:()=>gardenActive||gardenReturning,
+ wantsGraphics:()=>gardenRequested||gardenActive||gardenReturning,
  ready(){gardenReady=true;revealMeditationGarden()},
  failed(){gardenReady=false;if(gardenRequested){gardenRequested=false;$('meditation-seat').textContent='Retry pond'}},
  async returnToGallery(view={}){
@@ -294,8 +297,14 @@ window.addEventListener('keydown',e=>inputKey(e,true));window.addEventListener('
 function material(color,roughness=.72,metalness=0,extra={}){return new THREE.MeshStandardMaterial({color,roughness,metalness,...extra})}
 let stone,wall,ceiling,wood,metal,glass,panel,plinth,softShadow,darkWall,darkFloor,amber,archStone;
 // Photographed, licensed PBR texture sets, with physical-scale UVs and native Three materials.
+function limitSceneTexture(t,max){
+ const image=t.image;if(!image?.width||!image?.height||Math.max(image.width,image.height)<=max)return t;
+ const c=document.createElement('canvas'),scale=max/Math.max(image.width,image.height);
+ c.width=Math.max(1,Math.round(image.width*scale));c.height=Math.max(1,Math.round(image.height*scale));
+ const ctx=c.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(image,0,0,c.width,c.height);t.image=c;t.needsUpdate=true;return t;
+}
 function pbrTexture(name,color=false){
- const t=textureLoader.load('assets/images/gallery-materials/'+name+'.jpg',()=>{renderer.shadowMap.needsUpdate=true});
+ const t=textureLoader.load('assets/images/gallery-materials/'+name+'.jpg',t=>{if(mobileVisitor||lowRes)limitSceneTexture(t,1024);renderer.shadowMap.needsUpdate=true});
  if(color)t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());return t;
 }
 function pbrSet(name){return {map:pbrTexture(name+'-color',true),normalMap:pbrTexture(name+'-normal'),roughnessMap:pbrTexture(name+'-roughness')}}
@@ -422,7 +431,7 @@ function exhibitionTexture(item,ready,failed){
  if(e){if(e.ready)ready(e.texture);else if(e.failed)failed?.();else e.callbacks.push([ready,failed]);return e.texture}
  e={ready:false,failed:false,callbacks:[[ready,failed]],texture:null};exhibitionTextures.set(item.src,e);
  e.texture=textureLoader.load(item.src,t=>{
-  if(lowRes&&Math.max(t.image.width,t.image.height)>720){const c=document.createElement('canvas'),s=720/Math.max(t.image.width,t.image.height);c.width=Math.max(1,Math.round(t.image.width*s));c.height=Math.max(1,Math.round(t.image.height*s));c.getContext('2d').drawImage(t.image,0,0,c.width,c.height);t.image=c;t.needsUpdate=true}
+  if(mobileVisitor||lowRes)limitSceneTexture(t,720);
   t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());e.ready=true;for(const [cb] of e.callbacks)cb(t);e.callbacks.length=0;
  },undefined,()=>{e.failed=true;for(const [,cb] of e.callbacks)cb?.();e.callbacks.length=0});
  return e.texture;
@@ -622,12 +631,12 @@ function photoSurface(mesh,url,w,h,kind){
  })
 }
 function updateProjected(){
- if(!projected.length)return;scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);const rect=renderer.domElement.getBoundingClientRect(),width=rect.width,height=rect.height;const ray=new THREE.Raycaster(),centre=new THREE.Vector3(),normal=new THREE.Vector3(),v=new THREE.Vector3();const blockers=walls.map(b=>b.mesh).filter(Boolean);
+ if(!projected.length)return;if(room!=='shop'&&room!=='cinema'){for(const a of projected)if(a.img.style.display!=='none')a.img.style.display='none';return}const rect=renderer.domElement.getBoundingClientRect(),width=rect.width,height=rect.height;const ray=new THREE.Raycaster(),centre=new THREE.Vector3(),normal=new THREE.Vector3(),v=new THREE.Vector3();const blockers=walls.map(b=>b.mesh).filter(Boolean);
  for(const a of projected){const {mesh,img,w,h,kind}=a;const hide=()=>{img.style.display='none'};if((kind==='product'&&room!=='shop')||(kind==='film'&&room!=='cinema')){hide();continue}
   mesh.getWorldPosition(centre);normal.set(0,0,1).transformDirection(mesh.matrixWorld);v.copy(camera.position).sub(centre);const distance=v.length();if(normal.dot(v)<.40||distance<.75||distance>35){hide();continue}
-  ray.set(camera.position,centre.clone().sub(camera.position).normalize());const hit=ray.intersectObjects(blockers,false)[0];if(hit&&hit.distance<distance-.10){hide();continue}
   const corner=(x,y)=>{const world=mesh.localToWorld(new THREE.Vector3(x,y,0)),p=world.clone().project(camera),view=world.clone().applyMatrix4(camera.matrixWorldInverse);return [(p.x+1)*width/2,(1-p.y)*height/2,p.z,view.z]};
   const A=corner(-w/2,h/2),B=corner(w/2,h/2),C=corner(w/2,-h/2),D=corner(-w/2,-h/2),q=[A,B,C,D];if(q.some(p=>p[3]>-.4||p[2]<-1||p[2]>1||!Number.isFinite(p[0])||!Number.isFinite(p[1]))||Math.max(...q.map(p=>p[0]))<0||Math.min(...q.map(p=>p[0]))>width||Math.max(...q.map(p=>p[1]))<0||Math.min(...q.map(p=>p[1]))>height){hide();continue}
+  ray.set(camera.position,centre.clone().sub(camera.position).normalize());const hit=ray.intersectObjects(blockers,false)[0];if(hit&&hit.distance<distance-.10){hide();continue}
   // Four projected corners define a homography, not an affine approximation. This prevents skewed or exploding shelf images when viewed obliquely.
   const dx1=B[0]-C[0],dx2=D[0]-C[0],dx3=A[0]-B[0]+C[0]-D[0],dy1=B[1]-C[1],dy2=D[1]-C[1],dy3=A[1]-B[1]+C[1]-D[1],det=dx1*dy2-dx2*dy1;if(Math.abs(det)<.01){hide();continue}
   const g=(dx3*dy2-dx2*dy3)/det,j=(dx1*dy3-dx3*dy1)/det;if([1+g,1+j,1+g+j].some(n=>n<.08||!Number.isFinite(n))){hide();continue}
@@ -647,6 +656,7 @@ function buildQuietmanMural(){
  }
  const plane=surface(vertices,indices,m,uvs,false);plane.visible=false;
  textureLoader.load('assets/images/gallery-materials/quietman-mural.jpg',t=>{
+  limitSceneTexture(t,mobileVisitor||lowRes?2048:4096);
   t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());
   const imageRatio=t.image.width/t.image.height,wallRatio=w/h;
   // Preserve the artwork's proportions and crop evenly about QUIETMAN.
@@ -662,7 +672,7 @@ function buildQuietmanMural(){
 function buShelfTexture(title,detail,width,height){
  // Match the physical panel aspect ratio, so letters are rendered at their
  // natural proportions rather than stretched by the 3D plane.
- const c=document.createElement('canvas'),header=detail==null;c.height=header?192:256;c.width=Math.round(c.height*width/height);
+ const c=document.createElement('canvas'),header=detail==null;c.height=header?(mobileVisitor||lowRes?80:112):(mobileVisitor||lowRes?112:160);c.width=Math.round(c.height*width/height);
  const ctx=c.getContext('2d'),W=c.width,H=c.height,pad=Math.round(H*.22);
  ctx.fillStyle='#111111';ctx.fillRect(0,0,W,H);
  ctx.textAlign='left';ctx.textBaseline='middle';
@@ -683,37 +693,61 @@ function buShelfTexture(title,detail,width,height){
  }
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
 }
+// Retail images are single-sided planes. Load a bounded thumbnail only as
+// the visitor approaches, instead of allocating six face materials per item.
+const shopImageQueue=[],shopTextureCache=new Map();let shopImagesInFlight=0,shopTextureLoader=null;
+function updateShopAssets(){
+ const p=camera.position,near=level===0&&!liftTravel&&(room==='shop'||(p.x>1.5&&p.x<31&&Math.abs(p.z)<12));
+ if(!near)return;
+ if(!shopTextureLoader)shopTextureLoader=new THREE.TextureLoader();
+ // Small concurrent batches avoid a burst of image decoding and GPU uploads.
+ const max=mobileVisitor||lowRes?2:3;
+ while(shopImagesInFlight<max&&shopImageQueue.length){shopImagesInFlight++;
+  const job=shopImageQueue.shift();job(()=>{shopImagesInFlight--});
+ }
+}
+function queueShopTexture(src,ready,failed){
+ let entry=shopTextureCache.get(src);
+ if(entry){if(entry.texture)ready(entry.texture);else if(entry.failed)failed?.();else entry.callbacks.push([ready,failed]);return}
+ entry={texture:null,failed:false,callbacks:[[ready,failed]]};shopTextureCache.set(src,entry);
+ shopImageQueue.push(done=>{
+  const finish=(texture)=>{
+   entry.texture=texture;entry.failed=!texture;
+   for(const [ok,fail] of entry.callbacks){try{texture?ok(texture):fail?.()}catch(error){console.warn('Retail image unavailable',error)}}
+   entry.callbacks.length=0;done();
+  };
+  shopTextureLoader.load(src,t=>{
+   try{
+    limitSceneTexture(t,mobileVisitor||lowRes?512:1024);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());finish(t);
+   }catch(error){t.dispose();finish(null)}
+  },undefined,()=>finish(null));
+ });
+}
 function wrappedShelfProduct(parent,p,x,y,depth){
- const size=1.10,front=new THREE.MeshBasicMaterial({color:0x252525,toneMapped:false}),edge=new THREE.MeshStandardMaterial({color:0x252525,roughness:.72});
- const body=box(size,size,depth,x,y+size/2,.12,edge,{parent,shadow:true});body.userData.product=p;targets.push(body);
- const src=safeURL(p.img);if(!src)return;
- textureLoader.load(src,t=>{
-  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+ const size=1.10,front=new THREE.MeshBasicMaterial({color:0x252525,toneMapped:false});
+ const face=makePlane(size,size,front,x,y+size/2,.12+depth/2+.002,0,parent);face.userData.product=p;targets.push(face);
+ const src=safeURL(p.thumb||p.img);if(!src)return;
+ queueShopTexture(src,t=>{
   const ratio=t.image.width/t.image.height,w=size*Math.min(1,ratio),hh=size*Math.min(1,1/ratio);
-  body.geometry.dispose();body.geometry=new THREE.BoxGeometry(w,hh,depth);body.position.y=y+hh/2;
+  face.scale.set(w/size,hh/size,1);face.position.y=y+hh/2;
   front.map=t;front.color.set(0xffffff);front.needsUpdate=true;
-  const wrap=(rx,ry,ox,oy)=>{const a=t.clone();a.repeat.set(rx,ry);a.offset.set(ox,oy);a.needsUpdate=true;return new THREE.MeshBasicMaterial({map:a,toneMapped:false})};
-  // Edge strips continue the artwork over the actual packaging sides.
-  body.material=[wrap(-.045,1,1,0),wrap(-.045,1,.045,0),wrap(1,.045,0,.955),wrap(1,.045,0,0),front,edge];
-  renderer.shadowMap.needsUpdate=true;
- },undefined,()=>{
-  // Remote sellers sometimes prohibit WebGL sampling. Keep the opaque
-  // dark box and project the image edge-to-edge on its front, never a white mat.
-  const face=makePlane(size,size,front,x,y+size/2,.12+depth/2+.002,0,parent);face.userData.product=p;targets.push(face);
-  const img=el('img','projected-image');loadProjectedAsset(img,src);img.alt='';img.draggable=false;img.style.objectFit='cover';$('view').append(img);projected.push({mesh:face,img,w:size,h:size,kind:'product'});
+ },()=>{
+  // A seller may block cross-origin GPU sampling; retain the DOM fallback.
+  const img=el('img','projected-image');img.alt='';img.draggable=false;img.style.objectFit='contain';img.style.display='none';
+  $('view').append(img);projected.push({mesh:face,img,w:size,h:size,kind:'product'});img.src=src;
  });
 }
 function productShelf(x,z,rot,title,items){
  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);const shelfMat=wood;const signBacking=new THREE.MeshBasicMaterial({color:0x111111,toneMapped:false});const count=4,spacing=1.47;const width=count*spacing+.45;const base=box(width,.32,1.10,0,.16,0,shelfMat,{parent:g});const rotated=Math.abs(Math.sin(rot))>.5;walls.push({mesh:base,x0:x-(rotated?1.10:width)/2,x1:x+(rotated?1.10:width)/2,z0:z-(rotated?width:1.10)/2,z1:z+(rotated?width:1.10)/2});box(width,3.8,.12,0,2.1,-.46,archStone,{parent:g});
  for(let row=0;row<2;row++){const y=.67+row*1.52;box(width,.11,1.02,0,y,0,shelfMat,{parent:g});box(width,.035,.055,0,y+.045,.51,amber,{parent:g,shadow:false});for(let col=0;col<count;col++){const p=items[row*count+col];if(!p)continue;const xx=(col-(count-1)/2)*spacing,yy=y+.67;
   const depth=p.category==='Art'?.055:p.category==='CDs'?.10:.20;wrappedShelfProduct(g,p,xx,y+.055,depth);
-  box(1.38,.29,.025,xx,y-.115,.56,signBacking,{parent:g,shadow:false});const label=makePlane(1.36,.27,new THREE.MeshBasicMaterial({map:buShelfTexture(p.title,p.sold?'Sold':p.price||'View details',1.36,.27),toneMapped:false}),xx,y-.115,.58,0,g);label.userData.product=p;targets.push(label)
+  box(1.38,.29,.025,xx,y-.115,.56,signBacking,{parent:g,shadow:false});const label=makePlane(1.36,.27,new THREE.MeshBasicMaterial({map:buShelfTexture(p.title,p.artist||(p.sold?'Sold':p.price||'View details'),1.36,.27),toneMapped:false}),xx,y-.115,.58,0,g);label.userData.product=p;targets.push(label)
  }}
  for(const xx of [-width/2,width/2])box(.13,3.8,1.12,xx,2.1,0,shelfMat,{parent:g});box(width,.28,1.09,0,4.0,0,shelfMat,{parent:g});box(width-.18,.35,.035,0,4.0,.573,signBacking,{parent:g,shadow:false});const signmat=new THREE.MeshBasicMaterial({map:buShelfTexture(title,null,width-.26,.32),toneMapped:false});makePlane(width-.26,.32,signmat,0,4.0,.599,0,g)
 }
 let postcardRack=null;
 function buildPostcardRack(){
- const x=11.35,z=-7.48,root=new THREE.Group(),spin=new THREE.Group();root.name='Tourist-shop rotating postcard rack';root.position.set(x,0,z);root.scale.setScalar(1.5);scene.add(root);root.add(spin);
+ const x=11.35,z=-7.48,root=new THREE.Group(),spin=new THREE.Group();root.name='Black Unicorn Records rotating album cover rack';root.position.set(x,0,z);root.scale.setScalar(1.5);scene.add(root);root.add(spin);
  const wire=material(0x232527,.61,.45),paper=material(0xf2eee3,.87,0,{envMapIntensity:.12}),rubber=material(0x181818,.94);
  const add=(p,w,h,d,X,Y,Z,m=wire)=>box(w,h,d,X,Y,Z,m,{parent:p,shadow:false});
  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.032,.032,2.38,12),wire);pole.position.y=1.19;root.add(pole);
@@ -721,7 +755,7 @@ function buildPostcardRack(){
  for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
   const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.064,.064,.043,12),rubber);wheel.rotation.z=Math.PI/2;wheel.rotation.y=a;wheel.position.set(Math.sin(a)*.37,.064,Math.cos(a)*.37);root.add(wheel);
  }
- const items=[...art.filter(a=>a.available).slice(0,18),...lindeArt,...driftwoodExhibits],radius=.26,W=.22,H=.245;
+ const items=Array.from({length:28},(_,i)=>galleryAlbumProducts[i%galleryAlbumProducts.length]),radius=.26,W=.22,H=.245;
  const topGrip=add(spin,.54,.055,.54,0,2.23,0);topGrip.userData.rackSpin=true;targets.push(topGrip);
  // Four complete vertical wire cages, each with seven card pockets.
  for(let face=0;face<4;face++){
@@ -733,11 +767,9 @@ function buildPostcardRack(){
    for(const u of [-.115,.115]){const rail=add(side,.013,.16,.012,u,Y-.045,.045);rail.userData.rackSpin=true;targets.push(rail)}
    add(side,.275,.012,.09,0,Y-H/2-.006,.005);
    if(!item)continue;
-   const backing=add(side,W,H,.010,0,Y,.012,paper);backing.userData.postcard=item;targets.push(backing);
-   const imgMat=material(0xc2bdb2,.73,0,{envMapIntensity:.12});const card=makePlane(W-.008,H-.008,imgMat,0,Y,.018,0,side);card.userData.postcard=item;targets.push(card);
-   exhibitionTexture(item,t=>{const ratio=t.image.width/t.image.height,aspect=(W-.008)/(H-.008);if(ratio>aspect)card.scale.y=aspect/ratio;else card.scale.x=ratio/aspect;
-    // Small local thumbnails rather than retaining full-resolution gallery art.
-    const c=document.createElement('canvas'),scale=Math.min(1,384/Math.max(t.image.width,t.image.height));c.width=Math.max(1,Math.round(t.image.width*scale));c.height=Math.max(1,Math.round(t.image.height*scale));c.getContext('2d').drawImage(t.image,0,0,c.width,c.height);const thumb=new THREE.CanvasTexture(c);thumb.colorSpace=THREE.SRGBColorSpace;imgMat.map=thumb;imgMat.color.set(0xffffff);imgMat.needsUpdate=true;
+   const imgMat=new THREE.MeshBasicMaterial({color:0xc2bdb2,toneMapped:false});const card=makePlane(W-.008,H-.008,imgMat,0,Y,.018,0,side);card.userData.postcard=item;targets.push(card);
+   queueShopTexture(safeURL(item.thumb),t=>{const ratio=t.image.width/t.image.height,aspect=(W-.008)/(H-.008);if(ratio>aspect)card.scale.y=aspect/ratio;else card.scale.x=ratio/aspect;
+    imgMat.map=t;imgMat.color.set(0xffffff);imgMat.needsUpdate=true;
    });
   }
   batchFurniture(side);for(const mesh of side.children)if(mesh.userData.rackSpin&&!targets.includes(mesh))targets.push(mesh);
@@ -758,6 +790,7 @@ function updatePostcardRack(dt){
  if(!sceneGesture?.rack&&Math.abs(postcardRack.velocity)>.01){postcardRack.spin.rotation.y+=postcardRack.velocity*dt;postcardRack.velocity*=Math.exp(-dt*3.4)}
 }
 function openPostcard(item){
+ if(item.category==='Album'){openProduct(item);return}
  const a=el('div','art-detail'),im=el('img');im.src=item.src;im.alt=item.title+' postcard';const b=el('div');b.append(el('p','muted',item.artist),el('h3',null,item.title),el('p',null,'Art postcard'),el('p','muted','Price and online checkout to be confirmed.'));
  const inquiry=el('a','pill','Enquire about this postcard');inquiry.href='mailto:blackunirecords@gmail.com?subject='+encodeURIComponent('Elsewhere postcard: '+item.title)+'&body='+encodeURIComponent('Hello, I am interested in the postcard of '+item.title+' by '+item.artist+'. Please let me know the price and availability.');b.append(inquiry);a.append(im,b);showDialog('Postcards',a)
 }
@@ -1864,7 +1897,7 @@ function basementRoom(x,z){if(escapeActive||inRect(x,z,UG.stair))return 'escape'
 let ugMarbleReflection=null;
 const ugFloorLightUniform={value:.25};
 function amandaFinishTexture(path,color=true){
- const t=textureLoader.load(path,()=>{renderer.shadowMap.needsUpdate=true;ugMarbleReflection?.invalidate()});
+ const t=textureLoader.load(path,t=>{if(mobileVisitor||lowRes)limitSceneTexture(t,1024);renderer.shadowMap.needsUpdate=true;ugMarbleReflection?.invalidate()});
  if(color)t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.MirroredRepeatWrapping;
  t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
 }
@@ -1876,18 +1909,19 @@ function makeBasementMarbleReflection(y){
  const floors=[];let dirty=true,last=-1,lastAspect=0,lastResize=-Infinity,renderCost=0,frameAverage=16.7,resolution=1440,failed=false;
  const invalidate=()=>{dirty=true};
  const sampleFrame=ms=>{if(ms>0&&ms<150)frameAverage=frameAverage*.94+ms*.06};
- const refresh=(viewCamera,force=false)=>{
+ const refresh=(viewCamera,force=false,budget=false)=>{
   if(failed||!floors.length||viewCamera.position.y<y+.2||viewCamera.position.y>y+5.9)return;
   viewCamera.updateMatrixWorld(true);frustum.setFromProjectionMatrix(viewProj.multiplyMatrices(viewCamera.projectionMatrix,viewCamera.matrixWorldInverse));
   if(!force&&!floors.some(f=>f.visible&&frustum.intersectsObject(f)))return;
   const now=performance.now(),aspect=viewCamera.aspect||1,reduced=lowRes||mobileVisitor;
-  // Render the mirror from the current camera in the SAME frame on desktop.
-  // Adapt resolution slowly to performance rather than freezing its viewpoint.
-  if(reduced&&!force&&!dirty&&last>=0&&now-last<Math.max(42,renderCost*2.7))return;
+  // Keep the gallery reflection live; use a smaller, rate-limited pass at
+  // lift/theatre entrances and during sustained frame pressure.
+  const interval=budget?Math.max(80,renderCost*4):reduced?Math.max(50,renderCost*3):frameAverage>30?Math.max(34,renderCost*2.5):0;
+  if(!force&&!dirty&&last>=0&&now-last<interval)return;
   if(now-lastResize>1800||lastAspect!==aspect||last===-1||dirty){
    const nativeLong=Math.max(renderer.domElement?.width||1440,renderer.domElement?.height||900);
-   const desired=reduced?512:frameAverage>38||renderCost>20?768:frameAverage>26||renderCost>12?1024:1440;
-   resolution=Math.min(desired,Math.max(reduced?512:768,nativeLong));
+   const desired=budget?(reduced?384:768):reduced?512:frameAverage>38||renderCost>20?768:frameAverage>26||renderCost>12?1024:1440;
+   resolution=Math.min(desired,Math.max(reduced?384:768,nativeLong));
    const w=aspect>=1?resolution:Math.max(192,Math.round(resolution*aspect)),h=aspect>=1?Math.max(192,Math.round(resolution/aspect)):resolution;
    if(rt.width!==w||rt.height!==h){rt.setSize(w,h);uniforms.uMarbleTexel.value.set(1/w,1/h);uniforms.uMarbleReady.value=0}lastAspect=aspect;lastResize=now;
   }
@@ -2056,7 +2090,7 @@ function buildExitPavilion(){
 
  g.traverse(o=>o.layers.enable(3));
 }
-function ensureUnderground(){if(!undergroundRoot)undergroundRoot=buildUnderground();if(undergroundRoot.parent!==scene)scene.add(undergroundRoot)}
+function ensureUnderground(){if(!undergroundRoot){undergroundRoot=buildUnderground();registerLightingMaterials(undergroundRoot);lastLibraryLighting=-1}if(undergroundRoot.parent!==scene)scene.add(undergroundRoot)}
 function updateUnderground(){
  const p=camera.position,nearExit=level===0&&escapeGroundZone(p.x,p.z)&&p.x>UG.stair.x0+.25&&p.x<UG.stair.x1-.25&&p.z>=UG.stair.z0-2.9&&p.z<=UG.stair.z0+.25,needed=nearExit||level===-1||!!(liftTravel&&(liftTravel.from===-1||liftTravel.to===-1));
  if(needed&&!undergroundRoot&&!ugBuildPrimed){ugBuildPrimed=true;markRenderBusy(450);return {pending:true,nearExit,needed};}
@@ -2771,8 +2805,10 @@ function buildArchitecturalFixtures(){
 // and three opaque PBR materials. Parse that fixed asset layout locally: no
 // extra GLTFLoader/Three instance, textures, transparency or additional lamps.
 async function loadRewireLibraryChandelier(bank,anchor){
+ const path='assets/models/elsewhere-dev/rewire-orb-chandelier-v45.glb',manager=galleryLoadingManager;
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);manager?.itemStart(path);
  try{
-  const response=await fetch('assets/models/elsewhere-dev/rewire-orb-chandelier-v45.glb');
+  const response=await fetch(path,{signal:controller.signal});
   if(!response.ok)throw Error('Chandelier asset HTTP '+response.status);
   const buffer=await response.arrayBuffer(),view=new DataView(buffer);
   if(buffer.byteLength<28||view.getUint32(0,true)!==0x46546c67||view.getUint32(4,true)!==2||view.getUint32(8,true)!==buffer.byteLength)throw Error('Invalid chandelier GLB');
@@ -2802,7 +2838,7 @@ async function loadRewireLibraryChandelier(bank,anchor){
   for(const child of [...bank.group.children]){bank.group.remove(child);child.geometry?.dispose()}
   bank.group.add(model);bank.importedGlows=glows;
   lastLibraryLighting=-1;lastMaterialScanFloor=null;syncArchitecturalFixtures();
- }catch(error){console.warn('Library chandelier model unavailable; using built-in fallback',error)}
+ }catch(error){console.warn('Library chandelier model unavailable; using built-in fallback',error)}finally{clearTimeout(timeout);manager?.itemEnd(path)}
 }
 function syncArchitecturalFixtures(){
  for(const {light,base,green,opal,importedGlows} of architecturalFixtureBanks){
@@ -2847,18 +2883,21 @@ function setLibraryDimmer(value){
 
 const originalEnvironmentIntensity=new Map(),libraryLabels=new Set(),libraryShades=new Set(),readingGlows=new Map();
 let lastLibraryLighting=-1,lastMaterialScanFloor=null;
+function registerLightingMaterials(root){
+ root.traverse(o=>{if(!o.isMesh)return;for(const m of Array.isArray(o.material)?o.material:[o.material]){
+  if(m?.isMeshStandardMaterial&&!originalEnvironmentIntensity.has(m))originalEnvironmentIntensity.set(m,m.envMapIntensity);
+  if(m?.userData.libraryBookLabel)libraryLabels.add(m);
+  if(m?.userData.libraryLampShade)libraryShades.add(m);if(m?.userData.readingGlow&&!readingGlows.has(m))readingGlows.set(m,m.color.clone());
+ }});
+}
 function updateLibraryLighting(){
  const floor=liftVisibleFloor(),master=buildingLightLevel;
- const lightFactor=floor===2&&room!=='terrace'?Math.max(libraryDayFactor(),libraryOverheadLevel()):1,key=[floor,master,lightFactor,daylight,readingLampOn].join('|');
+ const lightFactor=floor===2&&room!=='terrace'?Math.max(libraryDayFactor(),libraryOverheadLevel()):1,key=[master,lightFactor,daylight,readingLampOn].join('|');
  if(key===lastLibraryLighting)return;
  lastLibraryLighting=key;
  // At zero overhead light, retain the reading lamp and tiny navigation fill.
  // Update material scalars on floor or time-of-day changes, never on every animation frame.
- if(lastMaterialScanFloor!==floor||!originalEnvironmentIntensity.size){lastMaterialScanFloor=floor;scene.traverse(o=>{if(!o.isMesh)return;for(const m of Array.isArray(o.material)?o.material:[o.material]){
-  if(m?.isMeshStandardMaterial&&!originalEnvironmentIntensity.has(m))originalEnvironmentIntensity.set(m,m.envMapIntensity);
-  if(m?.userData.libraryBookLabel)libraryLabels.add(m);
-  if(m?.userData.libraryLampShade)libraryShades.add(m);if(m?.userData.readingGlow&&!readingGlows.has(m))readingGlows.set(m,m.color.clone());
- }});}
+ if(lastMaterialScanFloor===null||!originalEnvironmentIntensity.size){lastMaterialScanFloor=floor;registerLightingMaterials(scene);}
  for(const [m,base] of originalEnvironmentIntensity)m.envMapIntensity=base*master*(.035+.965*lightFactor);
  for(const m of libraryLabels)m.color.setScalar(.12+.88*master*lightFactor);
  for(const m of libraryShades)m.emissiveIntensity=readingLampOn?.33*nightAmount:0;
@@ -3049,15 +3088,15 @@ function build(){
 
  buildQuietmanMural();buildPostcardRack();
  getProducts().then(products=>{
- const artProducts=products.filter(p=>p.category==='Art'),others=products.filter(p=>p.category!=='Art');
- productShelf(28.9,-4.4,-Math.PI/2,'Original artwork',artProducts.slice(0,8));
- productShelf(28.9,4.0,-Math.PI/2,'More Wilf Frost',artProducts.slice(8,16));
+ const albums=products.filter(p=>p.category==='Album'),others=products.filter(p=>p.category!=='Album');
+ productShelf(28.9,-4.4,-Math.PI/2,'Black Unicorn Records',albums.slice(0,8));
+ productShelf(28.9,4.0,-Math.PI/2,'Black Unicorn Albums',albums.slice(8,16));
  productShelf(15.6,-7.7,0,'Music & merchandise',others.slice(0,8));
  productShelf(23.0,-7.7,0,'Editions & collections',others.slice(8,16));
  renderer.shadowMap.needsUpdate=true
  });buildWorld();buildGarden();closeAtriumRoofCorners();buildUpperGallery();buildLibrary();carveLiftShaft(liftShaft,true);carveLiftShaft({x0:UG.stair.x0,x1:UG.stair.x1,z0:UG.stair.z0,z1:exitSouth(),y0:-.24,y1:.18},true);const beforeLift=new Set(scene.children);buildLift();for(const obj of scene.children)if(!beforeLift.has(obj))obj.traverse(o=>o.layers.enable(3));buildExitPavilion();const beforeDome=new Set(scene.children);buildDome();for(const obj of scene.children)if(!beforeDome.has(obj))obj.traverse(o=>o.layers.enable(2));buildSlidingDoors();buildGrandEntrance();exteriorShell();
  // Architectural sky: a single soft directional source and diffuse environmental fill.
- for(const [x,z] of [[-5,-4],[5,-4],[-5,4],[5,4]]){const lamp=new THREE.PointLight(0xffe9cf,39,12,2);lamp.position.set(x,5.75,z);scene.add(lamp)}const hemi=new THREE.HemisphereLight(0xeaf4ff,0xb6aea1,1.7);ambientLight=hemi;hemi.layers.enable(2);scene.add(hemi);const sun=new THREE.DirectionalLight(0xfff4df,2.1);sunLight=sun;sun.position.set(-25,40,5);sun.target.position.set(0,0,-23);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.camera,{left:-59,right:59,top:59,bottom:-59,near:1,far:145});sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;sun.shadow.radius=3;scene.add(sun,sun.target);addNightLighting();setTimeOfDay(dayHour);updateLightVisibility()
+ for(const [x,z] of [[-5,-4],[5,-4],[-5,4],[5,4]]){const lamp=new THREE.PointLight(0xffe9cf,39,12,2);lamp.position.set(x,5.75,z);scene.add(lamp)}const hemi=new THREE.HemisphereLight(0xeaf4ff,0xb6aea1,1.7);ambientLight=hemi;hemi.layers.enable(2);scene.add(hemi);const sun=new THREE.DirectionalLight(0xfff4df,2.1);sunLight=sun;sun.position.set(-25,40,5);sun.target.position.set(0,0,-23);sun.castShadow=true;sun.shadow.mapSize.set(mobileVisitor?1024:1536,mobileVisitor?1024:1536);Object.assign(sun.shadow.camera,{left:-59,right:59,top:59,bottom:-59,near:1,far:145});sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;sun.shadow.radius=3;scene.add(sun,sun.target);addNightLighting();setTimeOfDay(dayHour);updateLightVisibility()
 }
 function groundBuilding(x,z){return (Math.abs(x)<10.3&&z>-27.35&&z<9.3)||(Math.abs(x)<30.3&&Math.abs(z)<9.3)||(Math.abs(x)<2.85&&z>8.6&&z<13.1)||Math.hypot(x,z-DOME.z)<DOME.r+.25}
 function walkable(x,z,planning=false){
@@ -3201,8 +3240,15 @@ function updateCameraFov(dt){
  // The virtual vision overrides the active camera in every room, including the dome.
  const target=window.ElsewhereVision?.active()?1:0,step=Math.max(0,dt)/.65;visionFovBlend=target?Math.min(1,visionFovBlend+step):Math.max(0,visionFovBlend-step);applyCameraFov();
 }
-function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;renderer.setPixelRatio(lowRes?Math.min(window.devicePixelRatio||1,.75,Math.sqrt(620000/(w*h))):Math.min(window.devicePixelRatio||1,1.5,Math.sqrt(3600000/(w*h))));renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
+function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;renderer.setPixelRatio(lowRes?Math.min(window.devicePixelRatio||1,.75,Math.sqrt(620000/(w*h))):Math.min(window.devicePixelRatio||1,mobileVisitor?1:1.5,Math.sqrt((mobileVisitor?1100000:3600000)/(w*h))));renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
 let last=0,renderBusyUntil=0,lastRenderMask=null,lastRenderZone=null,lastRenderLift=false;
+const perfDebug=new URLSearchParams(location.search).get('perf')==='1';let perfNode=null,perfAvg=16.7,perfLast=0,perfLosses=0;
+function updatePerfOverlay(now,elapsed){
+ if(!perfDebug)return;if(elapsed>0&&elapsed<1000)perfAvg=perfAvg*.9+elapsed*.1;
+ if(now-perfLast<500)return;perfLast=now;
+ if(!perfNode){perfNode=document.createElement('div');perfNode.style.cssText='position:fixed;left:8px;top:66px;z-index:10001;padding:6px 9px;background:#131b1cdd;color:white;font:11px monospace;white-space:pre;pointer-events:none;border-radius:4px';document.body.append(perfNode)}
+ const i=renderer.info;perfNode.textContent=Math.round(1000/perfAvg)+' fps | '+i.render.calls+' draws | '+Math.round(i.render.triangles/1000)+'k tris\n'+i.memory.textures+' textures | '+i.memory.geometries+' geometries | '+perfLosses+' context losses';
+}
 // Store a lightweight checkpoint, not textures or GPU state. Keeping the page
 // resident preserves the live scene; an OS-evicted tab can reconstruct its view.
 let savedVisit=null,lastVisitWrite=0,lastVisitJSON='';
@@ -3281,7 +3327,7 @@ function frame(now){requestAnimationFrame(frame);if(!started||document.hidden||g
  if(guidedWalk)advanceGuidedWalk(dt);else if(artworkOrbit)advanceArtworkOrbit(dt);
  if(!gardenReturning&&!guidedWalk&&!artworkOrbit&&!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
- updateLift(now,dt);updateUgDoors(dt);const p=camera.position;setRoom(currentGalleryRoom());updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();saveGalleryVisit();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='meditation'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const inLift=!!liftTravel,wasLift=lastRenderLift;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;lastRenderLift=inLift;if(transition&&!inLift&&!wasLift){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly){pondReflection?.sampleFrame(elapsed);pondReflection?.refresh(camera)}scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);if(ug.below&&!escapeActive&&(room==='underground'||room==='extra'||inLift||room==='lift'||(room==='theatre'&&ugDoors.some(d=>Math.abs(d.x+12.08)<.2&&d.open>.015)))){ugMarbleReflection?.sampleFrame(elapsed);ugMarbleReflection?.refresh(camera)}renderer.render(scene,camera);if(gardenReturnPending)fadeGardenReturn();window.ElsewhereVision?.paint(renderer.domElement);if(!projectionOnly&&!ug.below&&!inLift)updateProjected();else if(ug.below||inLift)for(const a of projected)if(a.img.style.display!=='none')a.img.style.display='none'}
+ updateLift(now,liftTravel?Math.min(.2,elapsed/1000):dt);updateUgDoors(dt);const p=camera.position;setRoom(currentGalleryRoom());updateShopAssets();updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();saveGalleryVisit();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='meditation'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const inLift=!!liftTravel,wasLift=lastRenderLift;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;lastRenderLift=inLift;if(transition&&!inLift&&!wasLift){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly){pondReflection?.sampleFrame(elapsed);pondReflection?.refresh(camera)}scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);if(ug.below&&!escapeActive&&(room==='underground'||room==='extra'||inLift||room==='lift'||(room==='theatre'&&ugDoors.some(d=>Math.abs(d.x+12.08)<.2&&d.open>.015)))){ugMarbleReflection?.sampleFrame(elapsed);if(!inLift||Math.abs(camera.position.y+LEVEL-1.68)<1.25)ugMarbleReflection?.refresh(camera,false,inLift||room==='lift'||room==='theatre')}renderer.render(scene,camera);updatePerfOverlay(now,elapsed);if(gardenReturnPending)fadeGardenReturn();window.ElsewhereVision?.paint(renderer.domElement);if(!projectionOnly&&!ug.below&&!inLift)updateProjected();else if(ug.below||inLift)for(const a of projected)if(a.img.style.display!=='none')a.img.style.display='none'}
 }
 // Loading progress is driven by actual preparation phases and tracked assets.
 let galleryLoadingManager=null,loadingPercent=0,returningGallery=false;
@@ -3303,7 +3349,7 @@ async function start(){
   galleryProgress(5,'Starting the gallery…');
   try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js')}catch{THREE=await import('https://unpkg.com/three@0.160.1/build/three.module.js')}
   galleryProgress(12,'Loading the shop catalogue…');await getProducts();
-  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
+  renderer=new THREE.WebGLRenderer({antialias:!mobileVisitor,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
   const manager=new THREE.LoadingManager();galleryLoadingManager=manager;let assetErrors=0,resolveAssets;const assetsReady=new Promise(r=>resolveAssets=r);
   manager.onProgress=(_url,loaded,total)=>galleryProgress(32+52*loaded/Math.max(1,total),'Loading artwork and materials…');
   manager.onError=()=>assetErrors++;manager.onLoad=()=>resolveAssets();
@@ -3316,7 +3362,7 @@ async function start(){
   // scene until the lift or escape route requires it.
   ensureUnderground();scene.remove(undergroundRoot);ugBuildPrimed=true;
   await Promise.resolve();manager.itemEnd('gallery-scene-preparation');
-  await assetsReady;galleryLoadingManager=null;
+  await assetsReady;galleryLoadingManager=null;lastMaterialScanFloor=null;lastLibraryLighting=-1;activeLightLevel='';
   galleryProgress(86,assetErrors?'Preparing the gallery with available images…':'Preparing lighting and reflections…');await paintLoading();
   resize();window.addEventListener('resize',resize);camera.position.set(0,1.68,0);if(!(new URL(location.href).searchParams.get('resumeMps')==='1'&&restoreGalleryVisit())&&!restoreRoomLink())restoreGalleryVisit();controls();if(liftTravel&&(liftTravel.from===-1||liftTravel.to===-1))ensureUnderground();prepareGalleryView(performance.now());
   // Build shader programs and upload visible assets before exposing the viewport.
@@ -3325,7 +3371,7 @@ async function start(){
   warmPondReflection();renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);
   galleryProgress(100,'Gallery ready');await paintLoading();
   started=true;$('loading').hidden=true;try{sessionStorage.setItem('elsewhere-gallery-public-ready','1')}catch{}saveGalleryVisit(true);requestAnimationFrame(frame);setTimeout(warmMeditationGarden,mobileVisitor?2600:1200);
-  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};$('load-status').textContent='Restoring the gallery graphics…';$('gallery-load-meter').hidden=true;$('loading').hidden=false});
+  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();perfLosses++;started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};$('load-status').textContent='Restoring the gallery graphics…';$('gallery-load-meter').hidden=true;$('loading').hidden=false});
   renderer.domElement.addEventListener('webglcontextrestored',()=>{resize();activeLightLevel='';lastLibraryLighting=-1;setTimeOfDay(galleryClockMode==='auto'?localGalleryTime():dayHour);prepareGalleryView(performance.now());renderer.shadowMap.needsUpdate=true;pondReflection?.invalidate();ugMarbleReflection?.invalidate();started=true;$('loading').hidden=true});
   const refreshAfterResume=()=>{if(document.hidden||!started)return;activeLightLevel='';lastLibraryLighting=-1;setTimeOfDay(galleryClockMode==='auto'?localGalleryTime():dayHour);prepareGalleryView(performance.now());renderer.shadowMap.needsUpdate=true;pondReflection?.invalidate();ugMarbleReflection?.invalidate()};document.addEventListener('visibilitychange',refreshAfterResume);window.addEventListener('pageshow',refreshAfterResume);
  }catch(e){console.warn('Elsewhere gallery:',e);$('load-status').textContent='3D graphics could not start. You can still browse the exhibition and shop.';$('gallery-load-meter').hidden=true}
