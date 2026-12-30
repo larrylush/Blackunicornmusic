@@ -72,12 +72,24 @@ async function openShop(filter='All'){
 function openProduct(p){
  const wrap=el('div','art-detail'),im=el('img');im.alt=p.title||'Product';if(safeURL(p.img))im.src=safeURL(p.img);const text=el('div');text.append(el('p','muted',p.category||''),el('h3',null,p.title||'Product'),el('p',null,p.description||''),el('p','muted',p.sold?'Sold':p.price||'See seller for price'));const url=safeURL(p.url);if(url&&!p.sold){const a=el('a','pill','View / buy from '+(p.seller||'seller')+' ↗');a.href=url;a.target='_blank';a.rel='noopener';text.append(a)}wrap.append(im,text);showDialog('The gift shop',wrap)
 }
+let leavingForProducerDeck=false;
 function openProducerDeck(){
+ if(mobileVisitor){
+  if(leavingForProducerDeck)return;
+  leavingForProducerDeck=true;clearMovement();saveGalleryVisit(true);saveGalleryClock();
+  const url=new URL('elsewhere-mps-walk-dev.html',location.href);
+  url.searchParams.set('build','19');if(gallerySession)url.searchParams.set('gallerySession',gallerySession);
+  // Release the preloaded garden and gallery GPU context before loading the large deck.
+  started=false;try{if(gardenFrame){gardenFrame.remove();gardenFrame=null;gardenReady=false}}catch{}
+  try{renderer?.dispose();renderer?.forceContextLoss()}catch{}
+  location.assign(url.href);return;
+ }
  const holder=el('div','mps-player'),iframe=el('iframe');
  iframe.title='Modern Producer Strategies — interactive card deck';iframe.src='mps-mobile/index.html';iframe.allow='autoplay; fullscreen';iframe.allowFullscreen=true;
  holder.append(iframe);showDialog('Modern Producer Strategies',holder);dialog.classList.add('film-view','mps-view');
  try{getAudioBridge()?.setGain(gallerySession,0)}catch{}
 }
+window.addEventListener('pageshow',e=>{if(e.persisted&&leavingForProducerDeck)location.reload()});
 function openFilm(film){
  const frame=el('div','film-player'),iframe=el('iframe');iframe.title=film.title;iframe.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';iframe.allowFullscreen=true;iframe.referrerPolicy='strict-origin-when-cross-origin';iframe.src='https://www.youtube-nocookie.com/embed/'+film.id+'?autoplay=1&rel=0&playsinline=1';frame.append(iframe);const controls=el('div','film-switch');for(const f of films){const b=el('button','pill',f.title);b.setAttribute('aria-pressed',String(f.id===film.id));b.onclick=()=>openFilm(f);controls.append(b)}const external=el('a','pill','Open on YouTube ↗');external.href='https://www.youtube.com/watch?v='+film.id;external.target='_blank';external.rel='noopener';external.onclick=()=>dialog.close();controls.append(external);const content=document.createDocumentFragment();content.append(frame,controls);showDialog(film.title,content);dialog.classList.add('film-view');if(!started)try{getAudioBridge()?.setGain(gallerySession,0)}catch{}
 }
@@ -159,7 +171,7 @@ let gardenFrame=null,gardenActive=false,gardenRequested=false,gardenReady=false;
 function warmMeditationGarden(){
  if(gardenFrame)return gardenFrame;
  const u=new URL('elsewhere-meditation-garden-walk-dev.html',location.href);
- u.searchParams.set('build','18');u.searchParams.set('embedded','1');
+ u.searchParams.set('build','19');u.searchParams.set('embedded','1');
  if(gallerySession)u.searchParams.set('gallerySession',gallerySession);
  gardenFrame=document.createElement('iframe');gardenFrame.id='meditation-viewer';gardenFrame.title='Elsewhere meditation garden';
  gardenFrame.allow='autoplay; fullscreen';gardenFrame.allowFullscreen=true;gardenFrame.tabIndex=-1;
@@ -2812,7 +2824,7 @@ async function start(){
   await Promise.resolve();manager.itemEnd('gallery-scene-preparation');
   await assetsReady;galleryLoadingManager=null;
   galleryProgress(86,assetErrors?'Preparing the gallery with available images…':'Preparing lighting and reflections…');await paintLoading();
-  resize();window.addEventListener('resize',resize);camera.position.set(0,1.68,0);if(!restoreRoomLink())restoreGalleryVisit();controls();if(liftTravel&&(liftTravel.from===-1||liftTravel.to===-1))ensureUnderground();prepareGalleryView(performance.now());
+  resize();window.addEventListener('resize',resize);camera.position.set(0,1.68,0);if(!(new URL(location.href).searchParams.get('resumeMps')==='1'&&restoreGalleryVisit())&&!restoreRoomLink())restoreGalleryVisit();controls();if(liftTravel&&(liftTravel.from===-1||liftTravel.to===-1))ensureUnderground();prepareGalleryView(performance.now());
   // Build shader programs and upload visible assets before exposing the viewport.
   galleryProgress(92,'Preparing the first render…');await paintLoading();
   if(typeof renderer.compileAsync==='function')await renderer.compileAsync(scene,camera);else renderer.compile(scene,camera);
