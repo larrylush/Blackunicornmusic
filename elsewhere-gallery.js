@@ -88,7 +88,7 @@ function openProducerDeck(){
   if(leavingForProducerDeck)return;
   leavingForProducerDeck=true;clearMovement();saveGalleryVisit(true);saveGalleryClock();
   const url=new URL('elsewhere-mps.html',location.href);
-  url.searchParams.set('build','39');if(gallerySession)url.searchParams.set('gallerySession',gallerySession);
+  url.searchParams.set('build','40');if(gallerySession)url.searchParams.set('gallerySession',gallerySession);
   // Release the preloaded garden and gallery GPU context before loading the large deck.
   started=false;try{if(gardenFrame){gardenFrame.remove();gardenFrame=null;gardenReady=false}}catch{}
   try{renderer?.dispose();renderer?.forceContextLoss()}catch{}
@@ -192,7 +192,7 @@ function placeGardenReturn(view={}){
 function warmMeditationGarden(){
  if(gardenFrame)return gardenFrame;
  const u=new URL('elsewhere-meditation-garden.html',location.href);
- u.searchParams.set('build','39');u.searchParams.set('embedded','1');
+ u.searchParams.set('build','40');u.searchParams.set('embedded','1');
  if(gallerySession)u.searchParams.set('gallerySession',gallerySession);
  gardenFrame=document.createElement('iframe');gardenFrame.id='meditation-viewer';gardenFrame.title='Elsewhere meditation garden';
  gardenFrame.allow='autoplay; fullscreen';gardenFrame.allowFullscreen=true;gardenFrame.tabIndex=-1;
@@ -1646,15 +1646,36 @@ function carveLiftShaft(b=liftShaft,groundCut=false){
 const liftLandingDoors=[],liftPanelButtons=[];
 function insideLift(){return !!camera&&Math.abs(camera.position.x-LIFT.x)<1.17&&Math.abs(camera.position.z-LIFT.z)<1.19&&stairProgress===null;}
 function buildLiftPanel(){
- const g=new THREE.Group();g.name='Interactive elevator floor buttons';g.position.set(1.055,1.58,.85);g.rotation.y=-Math.PI*.65;liftCabin.add(g);
- const shell=material(0x333a3c,.36,.78);box(.67,1.20,.065,0,0,0,shell,{parent:g,shadow:false});
- const c=document.createElement('canvas');c.width=512;c.height=100;const ct=c.getContext('2d');ct.fillStyle='#25302f';ct.fillRect(0,0,512,100);ct.fillStyle='#e7e8d9';ct.font='bold 53px Arial';ct.textAlign='center';ct.textBaseline='middle';ct.fillText('SELECT FLOOR',256,50);const title=new THREE.CanvasTexture(c);title.colorSpace=THREE.SRGBColorSpace;
- makePlane(.55,.107,new THREE.MeshBasicMaterial({map:title,toneMapped:false}),0,.485,.036,0,g);
- for(const [i,n,label] of [[2,'2','LIBRARY'],[1,'1','UPPER GALLERY'],[0,'G','ATRIUM'],[-1,'−1','AMANDA FRANK']]){
-  const y=.28-(2-i)*.245;
-  const background=material(0x252d2c,.36,.38,{emissive:0x355d50,emissiveIntensity:0});box(.58,.217,.035,0,y,.048,background,{parent:g,shadow:false});
-  const can=document.createElement('canvas');can.width=640;can.height=224;const cx=can.getContext('2d');cx.clearRect(0,0,640,224);cx.textBaseline='middle';cx.fillStyle='#f1f0dd';cx.font='bold 106px Arial';cx.fillText(n,33,112);cx.font='bold 45px Arial';cx.fillText(label,168,112);const t=new THREE.CanvasTexture(can);t.colorSpace=THREE.SRGBColorSpace;
-  const button=makePlane(.565,.207,new THREE.MeshBasicMaterial({map:t,transparent:true,toneMapped:false,depthWrite:false}),0,y,.068,0,g);button.userData.liftFloor=i;targets.push(button);liftPanelButtons.push({floor:i,background});
+ const g=new THREE.Group();g.name='Recessed brushed-brass elevator controls';
+ // Side wall inner face is x=1.19. The plate sits flush; only its round buttons project.
+ g.position.set(1.203,1.58,.70);g.rotation.y=-Math.PI/2;liftCabin.add(g);
+ const c=document.createElement('canvas');c.width=128;c.height=512;const cx=c.getContext('2d'),im=cx.createImageData(128,512);let seed=93221;
+ const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+ for(let y=0;y<512;y++){const streak=rand()*22;for(let x=0;x<128;x++){const k=(y*128+x)*4,v=224+streak+rand()*5;im.data[k]=im.data[k+1]=im.data[k+2]=v;im.data[k+3]=255}}
+ cx.putImageData(im,0,0);const brushing=new THREE.CanvasTexture(c);brushing.colorSpace=THREE.SRGBColorSpace;const brass=material(0xbda16b,.34,.72,{map:brushing,envMapIntensity:.7}),rim=material(0xb69b66,.24,.8,{envMapIntensity:.7}),buttonMetal=material(0x7d673d,.40,.65,{envMapIntensity:.55}),slotMat=material(0x51412e,.58,.45);
+ const w=.64,h=1.14,r=.024,shape=new THREE.Shape();shape.moveTo(-w/2+r,-h/2);shape.lineTo(w/2-r,-h/2);shape.quadraticCurveTo(w/2,-h/2,w/2,-h/2+r);shape.lineTo(w/2,h/2-r);shape.quadraticCurveTo(w/2,h/2,w/2-r,h/2);shape.lineTo(-w/2+r,h/2);shape.quadraticCurveTo(-w/2,h/2,-w/2,h/2-r);shape.lineTo(-w/2,-h/2+r);shape.quadraticCurveTo(-w/2,-h/2,-w/2+r,-h/2);
+ const plateGeo=new THREE.ExtrudeGeometry(shape,{depth:.019,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.004,bevelThickness:.004,curveSegments:5});
+ // Normalize the face UVs for the fine brushed-metal grain.
+ const uv=plateGeo.attributes.uv,pos=plateGeo.attributes.position;for(let k=0;k<uv.count;k++)uv.setXY(k,pos.getX(k)/w+.5,pos.getY(k)/h+.5);uv.needsUpdate=true;
+ const plate=new THREE.Mesh(plateGeo,brass);plate.position.z=-.004;g.add(plate);plate.name='Brass elevator faceplate';
+ const screwGeometry=new THREE.CylinderGeometry(.013,.013,.008,16).rotateX(Math.PI/2);
+ for(const x of [-.283,.283])for(const y of [-.528,.528]){const screw=new THREE.Mesh(screwGeometry,rim);screw.position.set(x,y,.019);g.add(screw);box(.018,.0025,.001,x,y,.024,slotMat,{parent:g,shadow:false});}
+ const ink=document.createElement('canvas');ink.width=800;ink.height=1425;const t=ink.getContext('2d');t.clearRect(0,0,800,1425);t.textBaseline='middle';
+ const engraved=(str,x,y,font,align='left')=>{t.font=font;t.textAlign=align;t.fillStyle='rgba(244,223,174,.75)';t.fillText(str,x+1.5,y+1.7);t.fillStyle='#4b351c';t.fillText(str,x,y)};
+ engraved('SELECT FLOOR',400,115,'600 48px Arial','center');
+ const rows=[[2,'2','LIBRARY'],[1,'1','UPPER GALLERY'],[0,'G','ATRIUM'],[-1,'−1','AMANDA FRANK']];
+ for(const [floor,n,label] of rows){const y=.285-(2-floor)*.235;engraved(label,290,(.57-y)/1.14*1425,'600 44px Arial')}
+ const engraving=new THREE.CanvasTexture(ink);engraving.colorSpace=THREE.SRGBColorSpace;
+ makePlane(w,h,new THREE.MeshBasicMaterial({map:engraving,transparent:true,depthWrite:false,toneMapped:false}),0,0,.020,0,g);
+ const collarGeo=new THREE.CylinderGeometry(.089,.089,.018,32).rotateX(Math.PI/2),pressGeo=new THREE.CylinderGeometry(.070,.070,.020,32).rotateX(Math.PI/2),ringGeo=new THREE.RingGeometry(.071,.083,32);
+ for(const [floor,n,label] of rows){
+  const y=.285-(2-floor)*.235,x=-.184;
+  const collar=new THREE.Mesh(collarGeo,rim);collar.position.set(x,y,.025);g.add(collar);
+  const ringMat=new THREE.MeshBasicMaterial({color:0xb6914d,toneMapped:false});const ring=new THREE.Mesh(ringGeo,ringMat);ring.position.set(x,y,.035);g.add(ring);
+  const press=new THREE.Mesh(pressGeo,buttonMetal);press.position.set(x,y,.036);g.add(press);
+  const num=document.createElement('canvas');num.width=num.height=192;const nc=num.getContext('2d');nc.clearRect(0,0,192,192);nc.textAlign='center';nc.textBaseline='middle';nc.fillStyle='#f0ddb3';nc.font='600 88px Arial';nc.fillText(n,96,96);
+  const nt=new THREE.CanvasTexture(num);nt.colorSpace=THREE.SRGBColorSpace;makePlane(.13,.13,new THREE.MeshBasicMaterial({map:nt,transparent:true,depthWrite:false,toneMapped:false}),x,y,.047,0,g);
+  const hit=makePlane(.56,.218,new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,colorWrite:false}),0,y,.051,0,g);hit.userData.liftFloor=floor;hit.name='Lift button '+label;targets.push(hit);liftPanelButtons.push({floor,ringMat,active:null});
  }
 }
 function selectLiftFloor(floor){if(liftTravel||!insideLift())return;stopGuidedWalk();clearMovement();if(floor===level){yaw=Math.PI/2;pitch=0;camera.rotation.set(pitch,yaw,0,'YXZ');return}liftCall(floor);}
@@ -1745,7 +1766,7 @@ function updateLift(now,dt){
  }
  updateLiftDoors(liftDoorTime);updateLiftUI();updateLiftHum();
 }
-function updateLiftUI(){for(const b of liftPanelButtons){const active=b.floor===(liftTravel?liftTravel.to:level);b.background.emissiveIntensity=active?.75:0;b.background.color.setHex(active?0x3f6657:0x252d2c)}}
+function updateLiftUI(){for(const b of liftPanelButtons){const active=b.floor===(liftTravel?liftTravel.to:level);if(b.active===active)continue;b.active=active;b.ringMat.color.setHex(active?0xffdfa0:0xb6914d)}}
 
 const UG={main:{x0:-12,x1:7.25,z0:-7,z1:9},extra:{x0:-12,x1:7.25,z0:-19,z1:-7},theatre:{x0:-38.5,x1:-12,z0:-8.5,z1:9},stair:{x0:-36.9,x1:-33.5,z0:-43,z1:-8.5,flightEnd:-32.5}};
 let undergroundRoot=null,ugRooms={},ugTheatreLights=[],ugTheatreLenses=[],ugMode='house',ugFill=null,ugTheatreFill=null,exitBuilding=null,escapeActive=false;
@@ -1801,7 +1822,7 @@ function makeUgDoor(parent,{x,z,y,width,height,rot=0,floor=-1,top=false,doorMat,
  const door={x,z,y,width,rot,floor,top,leaves,open:0,group:g,headerTop,frameDepth};ugDoors.push(door);return door;
 }
 function mountUgDoorSign(door,lines,side,width=2.8,dark=false,indicator=null,h=.55){
- if(!dark){steelRoomSign(lines[0],side*(door.width/2+1.25),2.08,side===1?.30:-.14,side===1?0:Math.PI,1.65,door.group);return}
+ if(!dark){/* Centre the lettering above the casing, never over the adjacent paintings. */steelRoomSign(lines[0],0,door.headerTop+.42,side*.12,side===1?0:Math.PI,Math.min(width,2.4),door.group);return}
  const z=side*(door.frameDepth/2+.016),y=door.headerTop+h/2-.012;
  const back=new THREE.MeshBasicMaterial({color:dark?0x242529:0xe9e5d9,toneMapped:false});
  box(width,h,.072,0,y,z,back,{parent:door.group,shadow:false});
@@ -1848,18 +1869,24 @@ function makeBasementMarbleReflection(y){
  const matrix=new THREE.Matrix4(),mirror=new THREE.PerspectiveCamera(),normal=new THREE.Vector3(0,1,0),point=new THREE.Vector3(0,y,0);
  const plane=new THREE.Plane(),clip=new THREE.Vector4(),q=new THREE.Vector4(),direction=new THREE.Vector3(),up=new THREE.Vector3(),target=new THREE.Vector3(),frustum=new THREE.Frustum(),viewProj=new THREE.Matrix4();
  const uniforms={uMarbleReflection:{value:rt.texture},uMarbleMatrix:{value:matrix},uMarbleReady:{value:0},uMarbleTexel:{value:new THREE.Vector2(1/384,1/240)},uGalleryFloorLight:ugFloorLightUniform};
- const floors=[];let dirty=true,last=-1,previousPos=new THREE.Vector3(1e6,0,0),previousQuat=new THREE.Quaternion(),lastLight=-1,lastAspect=0,lastFov=0,renderCost=0,failed=false;
+ const floors=[];let dirty=true,last=-1,lastAspect=0,lastResize=-Infinity,renderCost=0,frameAverage=16.7,resolution=1440,failed=false;
  const invalidate=()=>{dirty=true};
+ const sampleFrame=ms=>{if(ms>0&&ms<150)frameAverage=frameAverage*.94+ms*.06};
  const refresh=(viewCamera,force=false)=>{
   if(failed||!floors.length||viewCamera.position.y<y+.2||viewCamera.position.y>y+5.9)return;
   viewCamera.updateMatrixWorld(true);frustum.setFromProjectionMatrix(viewProj.multiplyMatrices(viewCamera.projectionMatrix,viewCamera.matrixWorldInverse));
   if(!force&&!floors.some(f=>f.visible&&frustum.intersectsObject(f)))return;
-  const now=performance.now(),aspect=viewCamera.aspect||1,moved=previousPos.distanceToSquared(viewCamera.position)>.004||1-Math.abs(previousQuat.dot(viewCamera.quaternion))>.000025,changed=lastAspect!==aspect||lastFov!==viewCamera.fov||lastLight!==buildingLightLevel;
-  if(!force&&!dirty&&!moved&&!changed&&now-last<1300)return;
-  const interval=lowRes?Math.max(300,renderCost*8):Math.max(130,renderCost*5);
-  if(!force&&last>=0&&now-last<interval)return;
-  const long=lowRes?320:512,w=aspect>=1?long:Math.max(128,Math.round(long*aspect)),h=aspect>=1?Math.max(128,Math.round(long/aspect)):long;
-  if(rt.width!==w||rt.height!==h){rt.setSize(w,h);uniforms.uMarbleTexel.value.set(1/w,1/h);uniforms.uMarbleReady.value=0}
+  const now=performance.now(),aspect=viewCamera.aspect||1,reduced=lowRes||mobileVisitor;
+  // Render the mirror from the current camera in the SAME frame on desktop.
+  // Adapt resolution slowly to performance rather than freezing its viewpoint.
+  if(reduced&&!force&&!dirty&&last>=0&&now-last<Math.max(42,renderCost*2.7))return;
+  if(now-lastResize>1800||lastAspect!==aspect||last===-1||dirty){
+   const nativeLong=Math.max(renderer.domElement?.width||1440,renderer.domElement?.height||900);
+   const desired=reduced?512:frameAverage>38||renderCost>20?768:frameAverage>26||renderCost>12?1024:1440;
+   resolution=Math.min(desired,Math.max(reduced?512:768,nativeLong));
+   const w=aspect>=1?resolution:Math.max(192,Math.round(resolution*aspect)),h=aspect>=1?Math.max(192,Math.round(resolution/aspect)):resolution;
+   if(rt.width!==w||rt.height!==h){rt.setSize(w,h);uniforms.uMarbleTexel.value.set(1/w,1/h);uniforms.uMarbleReady.value=0}lastAspect=aspect;lastResize=now;
+  }
   mirror.position.copy(viewCamera.position);mirror.position.y=2*y-viewCamera.position.y;
   viewCamera.getWorldDirection(direction);direction.reflect(normal);
   up.set(0,1,0).applyQuaternion(viewCamera.quaternion).reflect(normal);mirror.up.copy(up);
@@ -1877,17 +1904,17 @@ function makeBasementMarbleReflection(y){
   floors.forEach(f=>f.visible=false);renderer.xr.enabled=false;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=false;
   try{
    renderer.setRenderTarget(rt);renderer.state.buffers.depth.setMask(true);renderer.clear();renderer.render(scene,mirror);
-   uniforms.uMarbleReady.value=1;last=now;dirty=false;lastLight=buildingLightLevel;lastAspect=aspect;lastFov=viewCamera.fov;previousPos.copy(viewCamera.position);previousQuat.copy(viewCamera.quaternion);
+   uniforms.uMarbleReady.value=1;last=now;dirty=false;
   }catch(error){failed=true;uniforms.uMarbleReady.value=0;console.warn('Gallery marble reflection unavailable',error)}
   finally{renderer.setRenderTarget(prior);renderer.xr.enabled=xr;renderer.shadowMap.autoUpdate=shadow;renderer.shadowMap.needsUpdate=shadowDirty;floors.forEach((f,i)=>f.visible=visibility[i]);renderCost=renderCost*.7+(performance.now()-t0)*.3}
  };
- return {uniforms,floors,refresh,invalidate,rt};
+ return {uniforms,floors,refresh,invalidate,sampleFrame,rt};
 }
 function basementGalleryFinishes(y,H){
  const plasterMap=amandaFinishTexture('assets/images/gallery-materials/amanda-plaster-v38.webp');
  const marbleMap=amandaFinishTexture('assets/images/gallery-materials/amanda-marble-v38.webp');
  const plaster=material(0xffffff,.91,0,{map:plasterMap,bumpMap:plasterMap,bumpScale:.035,envMapIntensity:.12,fog:false});
- const polished=new THREE.MeshPhysicalMaterial({color:0xffffff,map:marbleMap,roughness:.20,metalness:.025,clearcoat:.72,clearcoatRoughness:.18,envMapIntensity:.38,fog:false});
+ const polished=new THREE.MeshPhysicalMaterial({color:0xffffff,map:marbleMap,roughness:.37,metalness:.015,clearcoat:.28,clearcoatRoughness:.34,envMapIntensity:.25,fog:false});
  ugFloorLightUniform.value=buildingLightLevel;ugMarbleReflection=makeBasementMarbleReflection(y);
  polished.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,ugMarbleReflection.uniforms);
@@ -1895,17 +1922,18 @@ function basementGalleryFinishes(y,H){
   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vMarbleWorld; uniform sampler2D uMarbleReflection; uniform mat4 uMarbleMatrix; uniform float uMarbleReady; uniform vec2 uMarbleTexel;').replace('#include <opaque_fragment>',`
    vec4 reflectedCoord=uMarbleMatrix*vec4(vMarbleWorld,1.0);
    vec2 reflectedUV=reflectedCoord.xy/max(reflectedCoord.w,.001);
-   float inBounds=step(.0,reflectedUV.x)*step(reflectedUV.x,1.)*step(.0,reflectedUV.y)*step(reflectedUV.y,1.)*step(.001,reflectedCoord.w);
-   vec2 ruv=clamp(reflectedUV,vec2(.003),vec2(.997)),d=uMarbleTexel*1.25;
+   float inBounds=smoothstep(.0,.015,reflectedUV.x)*smoothstep(.0,.015,1.-reflectedUV.x)*smoothstep(.0,.015,reflectedUV.y)*smoothstep(.0,.015,1.-reflectedUV.y)*step(.001,reflectedCoord.w);
+   vec2 ruv=clamp(reflectedUV,vec2(.003),vec2(.997)),d=uMarbleTexel*1.9;
    vec3 reflected=texture2D(uMarbleReflection,ruv).rgb*.50;
    reflected+=.125*(texture2D(uMarbleReflection,ruv+vec2(d.x,0.)).rgb+texture2D(uMarbleReflection,ruv-vec2(d.x,0.)).rgb+texture2D(uMarbleReflection,ruv+vec2(0.,d.y)).rgb+texture2D(uMarbleReflection,ruv-vec2(0.,d.y)).rgb);
    vec3 floorEye=normalize(cameraPosition-vMarbleWorld);
-   float fresnel=.33+.43*pow(1.-clamp(floorEye.y,0.,1.),2.);
+   // Satin polished marble: retain its stone character, not a second mirror image.
+   float fresnel=.028+.12*pow(1.-clamp(floorEye.y,0.,1.),2.7);
    outgoingLight=mix(outgoingLight,reflected,fresnel*inBounds*uMarbleReady);
    #include <opaque_fragment>
   `);
  };
- polished.customProgramCacheKey=()=> 'elsewhere-marble-planar-reflection-v38';
+ polished.customProgramCacheKey=()=> 'elsewhere-satin-marble-planar-reflection-v40';
  return {plaster,polished};
 }
 function basementFinishUV(mesh,axis,scale){
@@ -1943,7 +1971,9 @@ function buildUnderground(){
   }
   // One partition per shared boundary. The former second skins extended into the exhibition and hid four artworks.
   wallSide('x',R.x0-.08,R.z0,R.z1,open.west);if(key!=='theatre')wallSide('x',R.x1+.08,R.z0,R.z1,open.east);
-  wallSide('z',R.z0-.08,R.x0,R.x1,open.north);if(key!=='extra')wallSide('z',R.z1+.08,R.x0,R.x1,open.south);
+  // Finish theatre walls behind the single shared plaster skin. Their end cap must not be coplanar with, or break through, the gallery-facing wall.
+  const endX=key==='theatre'?R.x1-.18:R.x1;
+  wallSide('z',R.z0-.08,R.x0,endX,open.north);if(key!=='extra')wallSide('z',R.z1+.08,R.x0,endX,open.south);
   return g;
  }
  const main=roomShell('underground',UG.main,plaster,floorMat,roof,{east:[3.35,6.05],west:[-2.1,2.1],north:[-4.7,.7]});
@@ -3050,7 +3080,7 @@ function frame(now){requestAnimationFrame(frame);if(!started||document.hidden||g
  if(guidedWalk)advanceGuidedWalk(dt);else if(artworkOrbit)advanceArtworkOrbit(dt);
  if(!gardenReturning&&!guidedWalk&&!artworkOrbit&&!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
- updateLift(now,dt);updateUgDoors(dt);const p=camera.position;setRoom(currentGalleryRoom());updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();saveGalleryVisit();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='meditation'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const inLift=!!liftTravel,wasLift=lastRenderLift;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;lastRenderLift=inLift;if(transition&&!inLift&&!wasLift){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly){pondReflection?.sampleFrame(elapsed);pondReflection?.refresh(camera)}scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);if(ug.below&&!inLift&&!escapeActive&&(room==='underground'||room==='extra'))ugMarbleReflection?.refresh(camera);renderer.render(scene,camera);if(gardenReturnPending)fadeGardenReturn();window.ElsewhereVision?.paint(renderer.domElement);if(!projectionOnly&&!ug.below&&!inLift)updateProjected();else if(ug.below||inLift)for(const a of projected)if(a.img.style.display!=='none')a.img.style.display='none'}
+ updateLift(now,dt);updateUgDoors(dt);const p=camera.position;setRoom(currentGalleryRoom());updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();saveGalleryVisit();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='meditation'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const inLift=!!liftTravel,wasLift=lastRenderLift;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;lastRenderLift=inLift;if(transition&&!inLift&&!wasLift){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly){pondReflection?.sampleFrame(elapsed);pondReflection?.refresh(camera)}scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);if(ug.below&&!inLift&&!escapeActive&&(room==='underground'||room==='extra')){ugMarbleReflection?.sampleFrame(elapsed);ugMarbleReflection?.refresh(camera)}renderer.render(scene,camera);if(gardenReturnPending)fadeGardenReturn();window.ElsewhereVision?.paint(renderer.domElement);if(!projectionOnly&&!ug.below&&!inLift)updateProjected();else if(ug.below||inLift)for(const a of projected)if(a.img.style.display!=='none')a.img.style.display='none'}
 }
 // Loading progress is driven by actual preparation phases and tracked assets.
 let galleryLoadingManager=null,loadingPercent=0,returningGallery=false;

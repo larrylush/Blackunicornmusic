@@ -39,7 +39,7 @@ function returnToGallery(force=false){
  if(host()){host().returnToGallery(view);return}
  const base=new URL('elsewhere-gallery.html',location.href);
  if(location.protocol==='file:')base.href='https://larrylush.github.io/Blackunicornmusic/elsewhere-gallery.html';
- base.searchParams.set('room','meditation-return');base.searchParams.set('build','39');base.searchParams.set('hour',clockHour.toFixed(5));base.searchParams.set('clock',clockMode);
+ base.searchParams.set('room','meditation-return');base.searchParams.set('build','40');base.searchParams.set('hour',clockHour.toFixed(5));base.searchParams.set('clock',clockMode);
  base.searchParams.set('gardenYaw',view.yaw.toFixed(2));base.searchParams.set('gardenPitch',view.pitch.toFixed(2));if(session)base.searchParams.set('gallerySession',session);
  location.href=base.href;
 }
