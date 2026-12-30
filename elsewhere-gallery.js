@@ -4,7 +4,7 @@ const visitKey='elsewhere-gallery-public-visit-v1';
 let lowRes=matchMedia('(pointer:coarse)').matches;
 try{const saved=localStorage.getItem('elsewhere-low-res');if(saved!==null)lowRes=saved==='1'}catch{}
 function syncLowRes(){const b=$('low-res');if(b){b.textContent='Mobile / Low Res: '+(lowRes?'On':'Off');b.setAttribute('aria-pressed',String(lowRes))}}
-function toggleLowRes(){lowRes=!lowRes;try{localStorage.setItem('elsewhere-low-res',lowRes?'1':'0')}catch{}syncLowRes();if(renderer)resize();if(pondReflection){pondReflection.uniforms.uLiveReflection.value=lowRes?0:1;pondReflection.invalidate()}}
+function toggleLowRes(){lowRes=!lowRes;try{localStorage.setItem('elsewhere-low-res',lowRes?'1':'0')}catch{}syncLowRes();if(renderer)resize();if(pondReflection){pondReflection.uniforms.uLiveReflection.value=0;pondReflection.invalidate()}}
 $('low-res').addEventListener('click',toggleLowRes);syncLowRes();
 // Wilf's official shop catalogue, snapshot 30 Dec 2026. Image pixels are from the
 // artist's own listings; perspective crops and traced outlines exclude photo backgrounds.
@@ -88,7 +88,7 @@ function openProducerDeck(){
   if(leavingForProducerDeck)return;
   leavingForProducerDeck=true;clearMovement();saveGalleryVisit(true);saveGalleryClock();
   const url=new URL('elsewhere-mps.html',location.href);
-  url.searchParams.set('build','38');if(gallerySession)url.searchParams.set('gallerySession',gallerySession);
+  url.searchParams.set('build','39');if(gallerySession)url.searchParams.set('gallerySession',gallerySession);
   // Release the preloaded garden and gallery GPU context before loading the large deck.
   started=false;try{if(gardenFrame){gardenFrame.remove();gardenFrame=null;gardenReady=false}}catch{}
   try{renderer?.dispose();renderer?.forceContextLoss()}catch{}
@@ -178,7 +178,7 @@ function planGuidedLeg(){const g=guidedWalk;if(!g||liftTravel)return;
 }
 const MEDITATION_GARDEN_CUT=false;
 let gardenFrame=null,gardenActive=false,gardenRequested=false,gardenReady=false,gardenReturning=false,gardenReturnPending=false;
-const MEDITATION_READY_RADIUS=11.5;
+const MEDITATION_READY_RADIUS=18.0;
 const GARDEN_RETURN={x:26,z:-78,heading:Math.PI-Math.atan2(26,78),pitch:4.5*Math.PI/180};
 function placeGardenReturn(view={}){
  const rawYaw=Number(view.yaw),rawPitch=Number(view.pitch),offset=Number.isFinite(rawYaw)?((rawYaw%360+360)%360)-180:0;
@@ -192,7 +192,7 @@ function placeGardenReturn(view={}){
 function warmMeditationGarden(){
  if(gardenFrame)return gardenFrame;
  const u=new URL('elsewhere-meditation-garden.html',location.href);
- u.searchParams.set('build','38');u.searchParams.set('embedded','1');
+ u.searchParams.set('build','39');u.searchParams.set('embedded','1');
  if(gallerySession)u.searchParams.set('gallerySession',gallerySession);
  gardenFrame=document.createElement('iframe');gardenFrame.id='meditation-viewer';gardenFrame.title='Elsewhere meditation garden';
  gardenFrame.allow='autoplay; fullscreen';gardenFrame.allowFullscreen=true;gardenFrame.tabIndex=-1;
@@ -206,7 +206,7 @@ function revealMeditationGarden(){
  saveGalleryClock();updateAmbience(0);updatePondAudio();
  gardenFrame.style.transition='none';gardenFrame.style.opacity='1';gardenFrame.style.pointerEvents='auto';gardenFrame.removeAttribute('aria-hidden');gardenFrame.tabIndex=0;
  gardenFrame.contentWindow.__gardenPlayer?.activate();if(!upstreamAudio)gardenFrame.contentWindow.__gardenPlayer?.setGain(null,1);gardenFrame.contentWindow.__garden?.setView(0,-10);
- gardenFrame.focus();$('meditation-seat').textContent='Sit by the pond';
+ gardenFrame.focus();$('meditation-seat').textContent='Sit by the pool';
 }
 function enterMeditationGarden(){
  if(gardenActive||gardenReturning)return;saveGalleryClock();gardenRequested=true;warmMeditationGarden();if(!gardenReady)gardenFrame?.contentWindow?.__garden?.retry?.();
@@ -233,7 +233,7 @@ function fadeGardenReturn(){
  if(!gardenReturnPending||!gardenFrame)return;
  gardenReturnPending=false;const f=gardenFrame,duration=matchMedia('(prefers-reduced-motion: reduce)').matches?80:750;
  f.style.transition='opacity '+duration+'ms ease-in-out';
- let finished=false;const finish=()=>{if(finished||!gardenReturning)return;finished=true;gardenReturning=false;f.style.pointerEvents='none';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.style.transition='none';clearMovement();window.focus();renderer?.domElement?.focus?.({preventScroll:true});};
+ let finished=false;const finish=()=>{if(finished||!gardenReturning)return;finished=true;gardenReturning=false;updateMeditationControl();f.style.pointerEvents='none';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.style.transition='none';clearMovement();window.focus();renderer?.domElement?.focus?.({preventScroll:true});};
  f.addEventListener('transitionend',finish,{once:true});setTimeout(finish,duration+160);
  // Set opacity after the destination frame has been submitted.
  requestAnimationFrame(()=>{if(gardenReturning)f.style.opacity='0'});
@@ -1191,7 +1191,8 @@ function buildEntranceSign(){
  const plate=makePlane(w,h,entranceSignMaterial,0,6.25,-27.43,Math.PI);plate.name='Elsewhere brushed steel entrance sign';plate.receiveShadow=true;plate.castShadow=true;plate.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:tex,alphaTest:.12});
 }
 
-function updateGarden(now){if(gardenWater)gardenWater.value=now*.001;updateGardenNature(now);const b=$('meditation-seat');if(b)b.hidden=!(level===0&&camera&&Math.hypot(camera.position.x,camera.position.z+81.4)<MEDITATION_READY_RADIUS&&!liftTravel&&!gardenReturning)}
+function updateMeditationControl(){const b=$('meditation-seat');if(!b)return;const p=camera?.position,near=p&&(Math.hypot(p.x,p.z+81.4)<MEDITATION_READY_RADIUS||Math.hypot(p.x-GARDEN_RETURN.x,p.z-GARDEN_RETURN.z)<13.5);b.hidden=!(level===0&&near&&!liftTravel&&!gardenReturning&&!gardenActive)}
+function updateGarden(now){if(gardenWater)gardenWater.value=now*.001;updateGardenNature(now);updateMeditationControl()}
 
 function marbleTexture(){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=1024;const c=canvas.getContext('2d'),im=c.createImageData(1024,1024),a=im.data;
@@ -2695,7 +2696,7 @@ function makeReflectingWater(geo,x,z,rx,rz){
  const waterY=.055;
  const rt=new THREE.WebGLRenderTarget(384,240,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true});
  const matrix=new THREE.Matrix4(),mirror=new THREE.PerspectiveCamera();
- const uniforms={uTime:{value:0},uDay:{value:daylight},uLiveReflection:{value:lowRes?0:1},uReflection:{value:rt.texture},uMatrix:{value:matrix}};
+ const uniforms={uTime:{value:0},uDay:{value:daylight},uLiveReflection:{value:0},uReflection:{value:rt.texture},uMatrix:{value:matrix}};
  const mat=new THREE.ShaderMaterial({uniforms,toneMapped:false,
  vertexShader:`uniform mat4 uMatrix;varying vec3 vWorld;varying vec4 vReflect;void main(){vWorld=(modelMatrix*vec4(position,1.)).xyz;vReflect=uMatrix*vec4(vWorld,1.);gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);}`,
  fragmentShader:`uniform float uTime;uniform float uDay;uniform float uLiveReflection;uniform sampler2D uReflection;varying vec3 vWorld;varying vec4 vReflect;
@@ -2703,24 +2704,35 @@ function makeReflectingWater(geo,x,z,rx,rz){
  vec3 n=normalize(vec3(.031*a+.010*c,1.,.026*b+.012*c));vec3 v=normalize(cameraPosition-vWorld);
  vec2 uv=vReflect.xy/max(.001,vReflect.w);uv+=vec2(.008*a+.003*c,.007*b-.003*c);
  vec3 refl=texture2D(uReflection,clamp(uv,vec2(.003),vec2(.997))).rgb;
+ float edge=smoothstep(.0,.018,uv.x)*smoothstep(.0,.018,uv.y)*smoothstep(.0,.018,1.-uv.x)*smoothstep(.0,.018,1.-uv.y)*step(.001,vReflect.w);
  float f=.27+.70*pow(1.-clamp(dot(n,v),0.,1.),4.);
  vec3 deep=mix(vec3(.007,.016,.028),vec3(.027,.115,.14),uDay);
- vec3 sky=mix(vec3(.019,.032,.054),vec3(.21,.35,.42),uDay);vec3 color=mix(deep,mix(sky,refl,uLiveReflection),f);color+=.006*uDay*(a+b);
+ vec3 sky=mix(vec3(.019,.032,.054),vec3(.21,.35,.42),uDay);vec3 color=mix(deep,mix(sky,refl,uLiveReflection*edge),f);color+=.006*uDay*(a+b);
  gl_FragColor=vec4(color,1.);
  #include <colorspace_fragment>
  }`});
  const pond=new THREE.Mesh(geo,mat);pond.rotation.x=-Math.PI/2;pond.scale.set(rx,rz,1);pond.position.set(x,waterY,z);scene.add(pond);gardenWater=uniforms.uTime;
  const normal=new THREE.Vector3(0,1,0),plane=new THREE.Plane(),clip=new THREE.Vector4(),q=new THREE.Vector4(),direction=new THREE.Vector3(),up=new THREE.Vector3(),target=new THREE.Vector3();
- const frustum=new THREE.Frustum(),viewProj=new THREE.Matrix4();let lastReflection=-1,previousPos=new THREE.Vector3(1e6,0,0),previousQuat=new THREE.Quaternion(),dirty=true,reflectionPrimed=false;
+ const frustum=new THREE.Frustum(),viewProj=new THREE.Matrix4();let lastReflection=-1,previousPos=new THREE.Vector3(1e6,0,0),previousQuat=new THREE.Quaternion(),dirty=true,reflectionCost=0,nextRetry=0,frameAverage=16.7,resolution=640,lastAspect=0,lastResize=0,insideView=false;
  const refresh=(viewCamera,force=false)=>{
-  if(lowRes)return;
-  if(!force&&(viewCamera.position.y<waterY||viewCamera.position.y>5||viewCamera.position.distanceTo(pond.position)>29)){reflectionPrimed=false;return;}
-  viewCamera.updateMatrixWorld(true);if(!force){frustum.setFromProjectionMatrix(viewProj.multiplyMatrices(viewCamera.projectionMatrix,viewCamera.matrixWorldInverse));if(!frustum.intersectsObject(pond)){reflectionPrimed=false;return;}}
-  const now=performance.now();const moved=previousPos.distanceToSquared(viewCamera.position)>.018||1-Math.abs(previousQuat.dot(viewCamera.quaternion))>.00008;
-  if(!force&&!dirty&&!moved)return;
-  if(!force&&lastReflection>=0&&now-lastReflection<350)return;
-  if(!force&&!reflectionPrimed&&(lastReflection<0||now-lastReflection>1800)){reflectionPrimed=true;markRenderBusy(320);return 'deferred';}
-  reflectionPrimed=false;const reflectionStart=performance.now();lastReflection=now;dirty=false;previousPos.copy(viewCamera.position);previousQuat.copy(viewCamera.quaternion);
+  // A desktop-only live mirror pass. Mobile/low-res retains analytic water.
+  if(lowRes||mobileVisitor){uniforms.uLiveReflection.value=0;dirty=true;insideView=false;return;}
+  if(!force&&(viewCamera.position.y<waterY||viewCamera.position.y>5||viewCamera.position.distanceTo(pond.position)>44)){uniforms.uLiveReflection.value=0;insideView=false;return;}
+  viewCamera.updateMatrixWorld(true);if(!force){frustum.setFromProjectionMatrix(viewProj.multiplyMatrices(viewCamera.projectionMatrix,viewCamera.matrixWorldInverse));if(!frustum.intersectsObject(pond)){uniforms.uLiveReflection.value=0;insideView=false;return;}}
+  const now=performance.now();if(now<nextRetry)return;
+  if(!insideView){dirty=true;insideView=true}
+  const moved=previousPos.distanceToSquared(viewCamera.position)>.0007||1-Math.abs(previousQuat.dot(viewCamera.quaternion))>.00001;
+  // Refresh while the water is visible, increasing cadence as the visitor moves.
+  // Limit reflection GPU/CPU cost dynamically; no skipped main-scene frames.
+  const interval=Math.min(250,Math.max(moved||dirty?42:100,reflectionCost*4,frameAverage>30?frameAverage*2.7:0));
+  if(!force&&lastReflection>=0&&now-lastReflection<interval)return;
+  const aspect=viewCamera.aspect||1;
+  if(now-lastResize>2200||aspect!==lastAspect||lastReflection<0){
+   const desired=frameAverage>36||reflectionCost>18?384:frameAverage>25||reflectionCost>9?512:640;
+   if(lastReflection<0||Math.abs(aspect-lastAspect)>.001||desired!==resolution){resolution=desired;const w=aspect>=1?resolution:Math.max(180,Math.round(resolution*aspect)),h=aspect>=1?Math.max(180,Math.round(resolution/aspect)):resolution;if(rt.width!==w||rt.height!==h){rt.setSize(w,h);uniforms.uLiveReflection.value=0;}lastAspect=aspect}
+   lastResize=now;
+  }
+  const reflectionStart=performance.now();lastReflection=now;dirty=false;previousPos.copy(viewCamera.position);previousQuat.copy(viewCamera.quaternion);
   mirror.position.copy(viewCamera.position);mirror.position.y=2*waterY-viewCamera.position.y;
   viewCamera.getWorldDirection(direction);direction.reflect(normal);
   up.set(0,1,0).applyQuaternion(viewCamera.quaternion).reflect(normal);mirror.up.copy(up);
@@ -2731,18 +2743,19 @@ function makeReflectingWater(geo,x,z,rx,rz){
   plane.setFromNormalAndCoplanarPoint(normal,pond.position).applyMatrix4(mirror.matrixWorldInverse);
   clip.set(plane.normal.x,plane.normal.y,plane.normal.z,plane.constant);const p=mirror.projectionMatrix.elements;
   q.set((Math.sign(clip.x)+p[8])/p[0],(Math.sign(clip.y)+p[9])/p[5],-1.,(1.+p[10])/p[14]);
-  clip.multiplyScalar(2./clip.dot(q));p[2]=clip.x;p[6]=clip.y;p[10]=clip.z+1.-.003;p[14]=clip.w;
+  const denom=clip.dot(q);if(Math.abs(denom)<.00001){uniforms.uLiveReflection.value=0;return}clip.multiplyScalar(2./denom);p[2]=clip.x;p[6]=clip.y;p[10]=clip.z+1.-.003;p[14]=clip.w;mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert();
   const prior=renderer.getRenderTarget(),shadow=renderer.shadowMap.autoUpdate,shadowDirty=renderer.shadowMap.needsUpdate,xr=renderer.xr.enabled;
   const atmosphericObjects=gardenNature?[gardenNature.fireflies,gardenNature.birds]:[],atmosphericVisibility=atmosphericObjects.map(o=>o.visible);
   for(const o of atmosphericObjects)o.visible=false;
   pond.visible=false;renderer.xr.enabled=false;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=false;mirror.layers.set(0);
-  try{renderer.setRenderTarget(rt);renderer.state.buffers.depth.setMask(true);renderer.clear();renderer.render(scene,mirror)}
-  finally{renderer.setRenderTarget(prior);renderer.xr.enabled=xr;renderer.shadowMap.autoUpdate=shadow;renderer.shadowMap.needsUpdate=shadowDirty;pond.visible=true;atmosphericObjects.forEach((o,i)=>o.visible=atmosphericVisibility[i]);if(!force&&performance.now()-reflectionStart>125)markRenderBusy(300)}
+  try{renderer.setRenderTarget(rt);renderer.state.buffers.depth.setMask(true);renderer.clear();renderer.render(scene,mirror);uniforms.uLiveReflection.value=1}
+  catch(e){uniforms.uLiveReflection.value=0;dirty=true;nextRetry=performance.now()+2400;console.warn('Pond reflection will retry:',e)}
+  finally{renderer.setRenderTarget(prior);renderer.xr.enabled=xr;renderer.shadowMap.autoUpdate=shadow;renderer.shadowMap.needsUpdate=shadowDirty;pond.visible=true;atmosphericObjects.forEach((o,i)=>o.visible=atmosphericVisibility[i]);reflectionCost=.75*reflectionCost+.25*(performance.now()-reflectionStart)}
  };
- pondReflection={pond,uniforms,target:rt,refresh,invalidate:()=>{dirty=true}};return pond;
+ pondReflection={pond,uniforms,target:rt,refresh,invalidate:()=>{dirty=true},sampleFrame:ms=>{if(ms>0&&ms<150)frameAverage=frameAverage*.92+ms*.08}};return pond;
 }
 // Warm the persistent render target before opening the gallery, not at the doorway.
-function warmPondReflection(){if(lowRes||!pondReflection)return;try{const view=camera.clone();view.position.set(0,1.68,-30.5);view.rotation.set(0,0,0);view.updateMatrixWorld(true);scene.updateMatrixWorld(true);pondReflection.refresh(view,true)}catch(e){console.warn('Pond reflection warm-up:',e)}}
+function warmPondReflection(){if(lowRes||mobileVisitor||!pondReflection)return;try{const view=camera.clone();view.position.set(0,1.68,-30.5);view.rotation.set(0,0,0);view.updateMatrixWorld(true);scene.updateMatrixWorld(true);pondReflection.refresh(view,true)}catch(e){console.warn('Pond reflection warm-up:',e)}}
 function initPondAudio(){
  const ctx=environmentAudio();if(!ctx)return;
  if(!pondGain)try{
@@ -2906,7 +2919,7 @@ function pick(x,y){if(dialog.open||!renderer)return;const rect=renderer.domEleme
 function controls(){
  const canvas=renderer.domElement;
  $('art-orbit').onclick=startArtworkOrbit;
- const sit=document.createElement('button');sit.className='pill';sit.id='meditation-seat';sit.textContent='Sit by the pond';sit.hidden=true;sit.style.cssText='position:fixed;left:50%;bottom:88px;transform:translateX(-50%);z-index:28';sit.onclick=enterMeditationGarden;document.body.append(sit);
+ const sit=document.createElement('button');sit.className='pill';sit.id='meditation-seat';sit.textContent='Sit by the pool';sit.hidden=true;sit.style.cssText='position:fixed;left:50%;bottom:88px;transform:translateX(-50%);z-index:28';sit.onclick=enterMeditationGarden;document.body.append(sit);
  $('guided-walk-cancel').onclick=()=>stopGuidedWalk();
  const saunaSelect=$('sauna-lighting'),setSaunaMood=e=>{saunaMood=['blue','green','amber','off'].includes(e.target.value)?e.target.value:'blue'};saunaSelect.addEventListener('change',setSaunaMood);saunaSelect.addEventListener('input',setSaunaMood);saunaSelect.addEventListener('pointerdown',clearMovement);
  $('building-light-slider').addEventListener('input',e=>setBuildingDimmer(e.target.value));
@@ -3037,7 +3050,7 @@ function frame(now){requestAnimationFrame(frame);if(!started||document.hidden||g
  if(guidedWalk)advanceGuidedWalk(dt);else if(artworkOrbit)advanceArtworkOrbit(dt);
  if(!gardenReturning&&!guidedWalk&&!artworkOrbit&&!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
- updateLift(now,dt);updateUgDoors(dt);const p=camera.position;setRoom(currentGalleryRoom());updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();saveGalleryVisit();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='meditation'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const inLift=!!liftTravel,wasLift=lastRenderLift;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;lastRenderLift=inLift;if(transition&&!inLift&&!wasLift){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly&&pondReflection?.refresh(camera)==='deferred')return;scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);if(ug.below&&!inLift&&!escapeActive&&(room==='underground'||room==='extra'))ugMarbleReflection?.refresh(camera);renderer.render(scene,camera);if(gardenReturnPending)fadeGardenReturn();window.ElsewhereVision?.paint(renderer.domElement);if(!projectionOnly&&!ug.below&&!inLift)updateProjected();else if(ug.below||inLift)for(const a of projected)if(a.img.style.display!=='none')a.img.style.display='none'}
+ updateLift(now,dt);updateUgDoors(dt);const p=camera.position;setRoom(currentGalleryRoom());updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();saveGalleryVisit();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='meditation'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const inLift=!!liftTravel,wasLift=lastRenderLift;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;lastRenderLift=inLift;if(transition&&!inLift&&!wasLift){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly){pondReflection?.sampleFrame(elapsed);pondReflection?.refresh(camera)}scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);if(ug.below&&!inLift&&!escapeActive&&(room==='underground'||room==='extra'))ugMarbleReflection?.refresh(camera);renderer.render(scene,camera);if(gardenReturnPending)fadeGardenReturn();window.ElsewhereVision?.paint(renderer.domElement);if(!projectionOnly&&!ug.below&&!inLift)updateProjected();else if(ug.below||inLift)for(const a of projected)if(a.img.style.display!=='none')a.img.style.display='none'}
 }
 // Loading progress is driven by actual preparation phases and tracked assets.
 let galleryLoadingManager=null,loadingPercent=0,returningGallery=false;
