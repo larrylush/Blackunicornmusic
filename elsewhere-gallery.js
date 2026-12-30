@@ -8,12 +8,12 @@ function toggleLowRes(){lowRes=!lowRes;try{localStorage.setItem('elsewhere-low-r
 $('low-res').addEventListener('click',toggleLowRes);syncLowRes();
 // Wilf's official shop catalogue, snapshot 30 Dec 2026. Image pixels are from the
 // artist's own listings; perspective crops and traced outlines exclude photo backgrounds.
-const shopArtwork=[{"id":"wilf-shop-2","title":"Hand in hand is the only way to land","dimensions":"55 x 55cm","artist":"Wilf Frost","price":"£360.00","available":true,"source":"https://www.wilfisms.com/product-page/hand-in-hand-is-the-only-way-to-land","verified":true,"src":"assets/images/wilf-shop/02-hand-in-hand-is-the-only-way-to-land.webp","ratio":0.99391},{"id":"wilf-shop-3","title":"Angels","dimensions":"60 x 80cm","artist":"Wilf Frost","price":null,"available":false,"source":"https://www.wilfisms.com/product-page/angels","verified":true,"src":"assets/images/wilf-shop/03-angels.webp","ratio":0.80737},{"id":"wilf-shop-4","title":"Flying high (large)","dimensions":"60 x 80cm","artist":"Wilf Frost","price":"£160.00","available":true,"source":"https://www.wilfisms.com/product-page/flying-high-large","verified":true,"src":"assets/images/wilf-shop/04-flying-high-large.webp","ratio":0.80909},{"id":"wilf-shop-5","title":"Happy in their skins","dimensions":"60 x 80cm","artist":"Wilf Frost","price":"£350.00","available":true,"source":"https://www.wilfisms.com/product-page/happy-in-their-skins","verified":true,"src":"assets/images/wilf-shop/05-happy-in-their-skins.webp","ratio":0.8},{"id":"wilf-shop-6","title":"Red shoes, red heart","dimensions":"100 x 70cm","artist":"Wilf Frost","price":"£650.00","available":true,"source":"https://www.wilfisms.com/product-page/red-shoes-red-heart","verified":true,"src":"assets/images/wilf-shop/06-red-shoes-red-heart.webp","ratio":0.71455},{"id":"wilf-shop-7","title":"Into the sea, you & me","dimensions":"30 x 30cm","artist":"Wilf Frost","price":"£95.00","available":true,"source":"https://www.wilfisms.com/product-page/into-the-sea-you-me","verified":true,"src":"assets/images/wilf-shop/07-into-the-sea-you-me.webp","ratio":0.98803},{"id":"wilf-shop-8","title":"Cat and cactus","dimensions":"30 x 30cm","artist":"Wilf Frost","price":null,"available":false,"source":"https://www.wilfisms.com/product-page/cat-and-cactus","verified":true,"src":"assets/images/wilf-shop/08-cat-and-cactus.webp","ratio":0.96694},{"id":"wilf-shop-9","title":"The man with the cactus fingers","dimensions":"30 x 30cm","artist":"Wilf Frost","price":"£140.00","available":true,"source":"https://www.wilfisms.com/product-page/the-man-with-the-cactus-fingers","verified":true,"src":"assets/images/wilf-shop/09-the-man-with-the-cactus-fingers.webp","ratio":0.64364},{"id":"wilf-shop-10","title":"Tattooed angel","dimensions":"40 x 60cm","artist":"Wilf Frost","price":null,"available":false,"source":"https://www.wilfisms.com/product-page/tattooed-angel","verified":true,"src":"assets/images/wilf-shop/10-tattooed-angel.webp","ratio":0.74837},{"id":"wilf-shop-11","title":"Happy in our skins","dimensions":"40 x 50cm","artist":"Wilf Frost","price":null,"available":false,"source":"https://www.wilfisms.com/product-page/happy-in-our-skins","verified":true,"src":"assets/images/wilf-shop/11-happy-in-our-skins.webp","ratio":0.55636},{"id":"wilf-shop-12","title":"Tree Hugger (large)","dimensions":"100 x 60cm","artist":"Wilf Frost","price":"£750.00","available":true,"source":"https://www.wilfisms.com/product-page/tree-hugger-large","verified":true,"src":"assets/images/wilf-shop/12-tree-hugger-large.webp","ratio":0.55636},{"id":"wilf-shop-13","title":"This city is mine","dimensions":"70 x 50cm","artist":"Wilf Frost","price":"£240.00","available":true,"source":"https://www.wilfisms.com/product-page/this-city-is-mine-1","verified":true,"src":"assets/images/wilf-shop/13-this-city-is-mine-1.webp","ratio":1.31691},{"id":"wilf-shop-14","title":"A mermaids tale","dimensions":"12 x 80cm","artist":"Wilf Frost","price":"£180.00","available":true,"source":"https://www.wilfisms.com/product-page/a-mermaids-tale","verified":true,"src":"assets/images/wilf-shop/14-a-mermaids-tale.webp","ratio":0.16818},{"id":"wilf-shop-15","title":"Gustav and his cat","dimensions":"12 x 80cm","artist":"Wilf Frost","price":"£180.00","available":true,"source":"https://www.wilfisms.com/product-page/gustav-and-his-cat","verified":true,"src":"assets/images/wilf-shop/15-gustav-and-his-cat.webp","ratio":0.17091},{"id":"wilf-shop-16","title":"Spindrift","dimensions":"98 x 16cm","artist":"Wilf Frost","price":"£200.00","available":true,"source":"https://www.wilfisms.com/product-page/spindrift","verified":true,"src":"assets/images/wilf-shop/16-spindrift.webp","ratio":0.16909,"poly":[[0.0473,0.0003],[0.2868,0.0003],[0.6024,0.0182],[0.6894,0.0497],[0.9724,0.0767],[0.9506,0.1712],[0.8962,0.2656],[0.918,0.3601],[0.9071,0.4905],[0.9288,0.6074],[0.9724,0.7289],[0.9724,0.8728],[0.9941,0.9402],[0.9833,0.9897],[0.7547,0.9987],[0.5371,0.9852],[0.3847,0.9672],[0.2215,0.9807],[0.1235,0.9537],[0.08,0.8638],[0.0365,0.7918],[0.0256,0.7019],[0.0256,0.6074],[0.0038,0.513],[0.0147,0.405],[0.0256,0.3106],[0.0147,0.2071],[0.0147,0.0992]]},{"id":"wilf-shop-17","title":"The big swim","dimensions":"50 x 70cm","artist":"Wilf Frost","price":"£240.00","available":true,"source":"https://www.wilfisms.com/product-page/the-big-swim","verified":true,"src":"assets/images/wilf-shop/17-the-big-swim.webp","ratio":0.77157},{"id":"wilf-shop-18","title":"From Turin to Catford","dimensions":"70 x 50cm","artist":"Wilf Frost","price":"£240.00","available":true,"source":"https://www.wilfisms.com/product-page/from-turin-to-catford","verified":true,"src":"assets/images/wilf-shop/18-from-turin-to-catford.webp","ratio":1.30351},{"id":"wilf-shop-19","title":"Flying high","dimensions":"40 x 50cm","artist":"Wilf Frost","price":"£240.00","available":true,"source":"https://www.wilfisms.com/product-page/flying-high","verified":true,"src":"assets/images/wilf-shop/19-flying-high.webp","ratio":0.81113},{"id":"wilf-shop-20","title":"Tree Hugger II","dimensions":"20 x 50cm","artist":"Wilf Frost","price":"£120.00","available":true,"source":"https://www.wilfisms.com/product-page/tree-hugger-ii","verified":true,"src":"assets/images/wilf-shop/20-tree-hugger-ii.webp","ratio":0.39836},{"id":"wilf-shop-21","title":"Tree Hugger","dimensions":"20 x 50cm","artist":"Wilf Frost","price":"£120.00","available":true,"source":"https://www.wilfisms.com/product-page/tree-hugger","verified":true,"src":"assets/images/wilf-shop/21-tree-hugger.webp","ratio":0.40373},{"id":"wilf-shop-22","title":"Heart Donor (starry night)","dimensions":"30 x 40cm","artist":"Wilf Frost","price":"£140.00","available":true,"source":"https://www.wilfisms.com/product-page/heart-donor-starry-night","verified":true,"src":"assets/images/wilf-shop/22-heart-donor-starry-night.webp","ratio":0.74323},{"id":"wilf-shop-23","title":"Owl","dimensions":"27 x 14 x 7cm","artist":"Wilf Frost","price":"£180.00","available":true,"source":"https://www.wilfisms.com/product-page/owl","verified":true,"src":"assets/images/wilf-shop/23-owl.webp","ratio":0.20727,"poly":[[0.0803,0.0444],[0.1928,0.0178],[0.3695,0],[0.5462,0.0044],[0.7229,0.0266],[0.8193,0.0755],[0.8353,0.1998],[0.8996,0.3641],[0.9478,0.5329],[0.9639,0.715],[0.996,0.9148],[0.9799,0.9903],[0.7068,0.9992],[0.3855,0.9903],[0.2249,0.9725],[0.1928,0.8926],[0.1446,0.7594],[0.0964,0.635],[0.0482,0.4929],[0.0161,0.3286],[0,0.2087],[0.0161,0.1155]],"sculpture":true},{"id":"wilf-shop-24","title":"Heart Donor (purple)","dimensions":"60 x 50cm","artist":"Wilf Frost","price":"£180.00","available":true,"source":"https://www.wilfisms.com/product-page/heart-donor-purple","verified":true,"src":"assets/images/wilf-shop/24-heart-donor-purple.webp","ratio":0.8391},{"id":"wilf-shop-25","title":"My feathered friend","dimensions":"60 x 70cm","artist":"Wilf Frost","price":"£350.00","available":true,"source":"https://www.wilfisms.com/product-page/my-feathered-friend","verified":true,"src":"assets/images/wilf-shop/25-my-feathered-friend.webp","ratio":0.85262},{"id":"wilf-shop-26","title":"Ikon II","dimensions":"15 x 40cm","artist":"Wilf Frost","price":"£120.00","available":true,"source":"https://www.wilfisms.com/product-page/ikon-ii","verified":true,"src":"assets/images/wilf-shop/26-ikon-ii.webp","ratio":0.55063,"poly":[[0.0016,0.0249],[0.042,0.0249],[0.0905,0.0012],[0.2926,0.0071],[0.5027,0.0012],[0.6886,0.0012],[0.8745,0.0071],[0.923,0.0843],[0.9553,0.1673],[0.9876,0.2801],[0.9957,0.4225],[0.9876,0.5945],[0.9876,0.7547],[0.9876,0.9862],[0.8502,0.998],[0.0501,0.998],[0.0339,0.7844],[0.0259,0.5767],[0.0097,0.3809],[0.0016,0.2267]]},{"id":"wilf-shop-27","title":"Jink","dimensions":"17 x 30cm","artist":"Wilf Frost","price":"£90.00","available":true,"source":"https://www.wilfisms.com/product-page/jink","verified":true,"src":"assets/images/wilf-shop/27-jink.webp","ratio":0.57,"poly":[[0.001,0.0108],[0.1491,0.0058],[0.4168,0.0007],[0.7017,0.0007],[0.9979,0.0007],[0.9979,0.1066],[0.9922,0.2276],[0.9865,0.3536],[0.9808,0.4746],[0.9751,0.6209],[0.9694,0.7469],[0.9637,0.8679],[0.958,0.9939],[0.7985,0.999],[0.5251,0.999],[0.2972,0.9889],[0.0807,0.9889],[0.0352,0.8477],[0.0238,0.6662],[0.0124,0.4898],[0.0067,0.3436],[0.001,0.1973]]},{"id":"wilf-shop-28","title":"Tide Beyond The Sand","dimensions":"12 x 180cm","artist":"Wilf Frost","price":"£250.00","available":true,"source":"https://www.wilfisms.com/product-page/tide-beyond-the-sand","verified":true,"src":"assets/images/wilf-shop/28-tide-beyond-the-sand.webp","ratio":0.06545,"poly":[[0.2398,0.013],[0.4214,0.0001],[0.7326,0.0044],[0.9142,0.013],[0.9661,0.0558],[0.979,0.163],[0.9661,0.2701],[0.9531,0.3859],[0.9272,0.4802],[0.9012,0.5787],[0.8882,0.6559],[0.9012,0.7373],[0.9012,0.8188],[0.8753,0.8831],[0.7845,0.9345],[0.6548,0.9773],[0.4992,0.9988],[0.0453,0.9988],[0.0064,0.9773],[0.0324,0.8959],[0.0713,0.8188],[0.0194,0.8059],[0.162,0.7373],[0.162,0.6302],[0.175,0.5145],[0.162,0.3987],[0.162,0.2873],[0.162,0.163],[0.2009,0.0816],[0.2139,0.0387]]},{"id":"wilf-shop-29","title":"Mr Botanical","dimensions":"30 x 40cm","artist":"Wilf Frost","price":"£140.00","available":true,"source":"https://www.wilfisms.com/product-page/mr-botanical","verified":true,"src":"assets/images/wilf-shop/29-mr-botanical.webp","ratio":1.37244},{"id":"wilf-shop-30","title":"Eye Feel Love","dimensions":"60 x 20cm","artist":"Wilf Frost","price":"£120.00","available":true,"source":"https://www.wilfisms.com/product-page/eye-feel-love","verified":true,"src":"assets/images/wilf-shop/30-eye-feel-love.webp","ratio":3.11615},{"id":"wilf-shop-31","title":"Rainbow Jumper","dimensions":"17 x 34cm","artist":"Wilf Frost","price":"£75.00","available":true,"source":"https://www.wilfisms.com/product-page/rainbow-jumper","verified":true,"src":"assets/images/wilf-shop/31-rainbow-jumper.webp","ratio":0.49184},{"id":"wilf-shop-32","title":"This City Is Mine","dimensions":"17 x 34cm","artist":"Wilf Frost","price":"£75.00","available":true,"source":"https://www.wilfisms.com/product-page/this-city-is-mine","verified":true,"src":"assets/images/wilf-shop/32-this-city-is-mine.webp","ratio":0.50302},{"id":"wilf-shop-33","title":"Ikon III","dimensions":"15 x 30cm","artist":"Wilf Frost","price":"£120.00","available":true,"source":"https://www.wilfisms.com/product-page/ikon-iii","verified":true,"src":"assets/images/wilf-shop/33-ikon-iii.webp","ratio":0.22818},{"id":"wilf-shop-34","title":"Bread of Heaven","dimensions":"21 x 40cm","artist":"Wilf Frost","price":"£140.00","available":true,"source":"https://www.wilfisms.com/product-page/bread-of-heaven","verified":true,"src":"assets/images/wilf-shop/34-bread-of-heaven.webp","ratio":0.55622,"poly":[[0,0.007],[0.0753,0.0209],[0.1694,0.0837],[0.2446,0.1605],[0.3481,0.2582],[0.3952,0.2512],[0.4328,0.1814],[0.3858,0.1116],[0.3858,0.0698],[0.4328,0.0209],[0.4987,0],[0.5551,0.007],[0.5927,0.0488],[0.6022,0.1047],[0.5739,0.1675],[0.5739,0.2372],[0.6304,0.2721],[0.7433,0.1814],[0.8374,0.0907],[0.922,0.0279],[0.9785,0.007],[0.9973,0.014],[0.9879,0.2093],[0.9879,0.4117],[0.9879,0.5931],[0.9879,0.8234],[0.9879,0.9839],[0.7245,0.9978],[0.3763,0.9978],[0.0376,0.9908],[0.0188,0.8094],[0.0188,0.5791],[0.0094,0.3628],[0,0.1675]]},{"id":"wilf-shop-35","title":"A Pocket Full of Posies","dimensions":"8 x 90cm","artist":"Wilf Frost","price":null,"available":false,"source":"https://www.wilfisms.com/product-page/a-pocket-full-of-posies","verified":true,"src":"assets/images/wilf-shop/35-a-pocket-full-of-posies.webp","ratio":0.08455,"poly":[[0.03,0.0138],[0.2591,0.0049],[0.7173,0.0004],[0.8891,0.0093],[0.9177,0.0541],[0.932,0.1705],[0.9177,0.3093],[0.9464,0.457],[0.9607,0.6048],[0.975,0.757],[0.9893,0.8868],[0.9893,0.9853],[0.8605,0.9987],[0.3307,0.9987],[0.1302,0.9808],[0.1159,0.8734],[0.1016,0.7525],[0.0873,0.6227],[0.073,0.466],[0.0443,0.3361],[0.03,0.2018],[0.0014,0.0944]]},{"id":"wilf-shop-36","title":"Give Me Your Answer Do","dimensions":"9 x 102cm","artist":"Wilf Frost","price":null,"available":false,"source":"https://www.wilfisms.com/product-page/give-me-your-answer-do","verified":true,"src":"assets/images/wilf-shop/36-give-me-your-answer-do.webp","ratio":0.09364,"poly":[[0.0181,0.0045],[0.3422,0.0045],[0.6788,0],[0.8658,0.0135],[0.9032,0.072],[0.9032,0.1575],[0.9156,0.2341],[0.953,0.3331],[0.978,0.4231],[0.9904,0.5401],[0.9904,0.6572],[0.9655,0.7607],[0.978,0.8732],[0.9904,0.9902],[0.8658,0.9992],[0.2051,0.9992],[0.043,0.9902],[0.043,0.8642],[0.043,0.7427],[0.0306,0.6211],[0.0306,0.4996],[0.0306,0.3736],[0.0056,0.2431],[0.0056,0.135],[0.0056,0.054]]}];
+const shopArtwork=[{"id":"wilf-shop-2","title":"Hand in hand is the only way to land","dimensions":"55 x 55cm","artist":"Wilf Frost","price":"£360.00","available":true,"source":"https://www.wilfisms.com/product-page/hand-in-hand-is-the-only-way-to-land","verified":true,"src":"assets/images/wilf-shop/02-hand-in-hand-is-the-only-way-to-land.webp","ratio":0.99391},{"id":"wilf-shop-3","title":"Angels","dimensions":"60 x 80cm","artist":"Wilf Frost","price":null,"available":false,"source":"https://www.wilfisms.com/product-page/angels","verified":true,"src":"assets/images/wilf-shop/03-angels.webp","ratio":0.80737},{"id":"wilf-shop-4","title":"Flying high (large)","dimensions":"60 x 80cm","artist":"Wilf Frost","price":"£160.00","available":true,"source":"https://www.wilfisms.com/product-page/flying-high-large","verified":true,"src":"assets/images/wilf-shop/04-flying-high-large.webp","ratio":0.80909},{"id":"wilf-shop-5","title":"Happy in their skins","dimensions":"60 x 80cm","artist":"Wilf Frost","price":"£350.00","available":true,"source":"https://www.wilfisms.com/product-page/happy-in-their-skins","verified":true,"src":"assets/images/wilf-shop/05-happy-in-their-skins.webp","ratio":0.8},{"id":"wilf-shop-6","title":"Red shoes, red heart","dimensions":"100 x 70cm","artist":"Wilf Frost","price":"£650.00","available":true,"source":"https://www.wilfisms.com/product-page/red-shoes-red-heart","verified":true,"src":"assets/images/wilf-shop/06-red-shoes-red-heart.webp","ratio":0.71455},{"id":"wilf-shop-7","title":"Into the sea, you & me","dimensions":"30 x 30cm","artist":"Wilf Frost","price":"£95.00","available":true,"source":"https://www.wilfisms.com/product-page/into-the-sea-you-me","verified":true,"src":"assets/images/wilf-shop/07-into-the-sea-you-me.webp","ratio":0.98803},{"id":"wilf-shop-8","title":"Cat and cactus","dimensions":"30 x 30cm","artist":"Wilf Frost","price":null,"available":false,"source":"https://www.wilfisms.com/product-page/cat-and-cactus","verified":true,"src":"assets/images/wilf-shop/08-cat-and-cactus.webp","ratio":0.96694},{"id":"wilf-shop-9","title":"The man with the cactus fingers","dimensions":"30 x 30cm","artist":"Wilf Frost","price":"£140.00","available":true,"source":"https://www.wilfisms.com/product-page/the-man-with-the-cactus-fingers","verified":true,"src":"assets/images/wilf-shop/09-the-man-with-the-cactus-fingers.webp","ratio":0.64364},{"id":"wilf-shop-10","title":"Tattooed angel","dimensions":"40 x 60cm","artist":"Wilf Frost","price":null,"available":false,"source":"https://www.wilfisms.com/product-page/tattooed-angel","verified":true,"src":"assets/images/wilf-shop/10-tattooed-angel.webp","ratio":0.74837},{"id":"wilf-shop-11","title":"Happy in our skins","dimensions":"40 x 50cm","artist":"Wilf Frost","price":null,"available":false,"source":"https://www.wilfisms.com/product-page/happy-in-our-skins","verified":true,"src":"assets/images/wilf-shop/11-happy-in-our-skins.webp","ratio":0.55636},{"id":"wilf-shop-12","title":"Tree Hugger (large)","dimensions":"100 x 60cm","artist":"Wilf Frost","price":"£750.00","available":true,"source":"https://www.wilfisms.com/product-page/tree-hugger-large","verified":true,"src":"assets/images/wilf-shop/12-tree-hugger-large.webp","ratio":0.55636},{"id":"wilf-shop-13","title":"This city is mine","dimensions":"70 x 50cm","artist":"Wilf Frost","price":"£240.00","available":true,"source":"https://www.wilfisms.com/product-page/this-city-is-mine-1","verified":true,"src":"assets/images/wilf-shop/13-this-city-is-mine-1.webp","ratio":1.31691},{"id":"wilf-shop-14","title":"A mermaids tale","dimensions":"12 x 80cm","artist":"Wilf Frost","price":"£180.00","available":true,"source":"https://www.wilfisms.com/product-page/a-mermaids-tale","verified":true,"src":"assets/images/wilf-shop/14-a-mermaids-tale-trim37.webp","ratio":0.16239},{"id":"wilf-shop-15","title":"Gustav and his cat","dimensions":"12 x 80cm","artist":"Wilf Frost","price":"£180.00","available":true,"source":"https://www.wilfisms.com/product-page/gustav-and-his-cat","verified":true,"src":"assets/images/wilf-shop/15-gustav-and-his-cat-trim37.webp","ratio":0.16499},{"id":"wilf-shop-16","title":"Spindrift","dimensions":"98 x 16cm","artist":"Wilf Frost","price":"£200.00","available":true,"source":"https://www.wilfisms.com/product-page/spindrift","verified":true,"src":"assets/images/wilf-shop/16-spindrift.webp","ratio":0.16909,"poly":[[0.0473,0.0003],[0.2868,0.0003],[0.6024,0.0182],[0.6894,0.0497],[0.9724,0.0767],[0.9506,0.1712],[0.8962,0.2656],[0.918,0.3601],[0.9071,0.4905],[0.9288,0.6074],[0.9724,0.7289],[0.9724,0.8728],[0.9941,0.9402],[0.9833,0.9897],[0.7547,0.9987],[0.5371,0.9852],[0.3847,0.9672],[0.2215,0.9807],[0.1235,0.9537],[0.08,0.8638],[0.0365,0.7918],[0.0256,0.7019],[0.0256,0.6074],[0.0038,0.513],[0.0147,0.405],[0.0256,0.3106],[0.0147,0.2071],[0.0147,0.0992]]},{"id":"wilf-shop-17","title":"The big swim","dimensions":"50 x 70cm","artist":"Wilf Frost","price":"£240.00","available":true,"source":"https://www.wilfisms.com/product-page/the-big-swim","verified":true,"src":"assets/images/wilf-shop/17-the-big-swim.webp","ratio":0.77157},{"id":"wilf-shop-18","title":"From Turin to Catford","dimensions":"70 x 50cm","artist":"Wilf Frost","price":"£240.00","available":true,"source":"https://www.wilfisms.com/product-page/from-turin-to-catford","verified":true,"src":"assets/images/wilf-shop/18-from-turin-to-catford.webp","ratio":1.30351},{"id":"wilf-shop-19","title":"Flying high","dimensions":"40 x 50cm","artist":"Wilf Frost","price":"£240.00","available":true,"source":"https://www.wilfisms.com/product-page/flying-high","verified":true,"src":"assets/images/wilf-shop/19-flying-high-trim37.webp","ratio":0.8107},{"id":"wilf-shop-20","title":"Tree Hugger II","dimensions":"20 x 50cm","artist":"Wilf Frost","price":"£120.00","available":true,"source":"https://www.wilfisms.com/product-page/tree-hugger-ii","verified":true,"src":"assets/images/wilf-shop/20-tree-hugger-ii-trim37.webp","ratio":0.39504},{"id":"wilf-shop-21","title":"Tree Hugger","dimensions":"20 x 50cm","artist":"Wilf Frost","price":"£120.00","available":true,"source":"https://www.wilfisms.com/product-page/tree-hugger","verified":true,"src":"assets/images/wilf-shop/21-tree-hugger-trim37.webp","ratio":0.4004},{"id":"wilf-shop-22","title":"Heart Donor (starry night)","dimensions":"30 x 40cm","artist":"Wilf Frost","price":"£140.00","available":true,"source":"https://www.wilfisms.com/product-page/heart-donor-starry-night","verified":true,"src":"assets/images/wilf-shop/22-heart-donor-starry-night-trim37.webp","ratio":0.72533},{"id":"wilf-shop-23","title":"Owl","dimensions":"27 x 14 x 7cm","artist":"Wilf Frost","price":"£180.00","available":true,"source":"https://www.wilfisms.com/product-page/owl","verified":true,"src":"assets/images/wilf-shop/23-owl.webp","ratio":0.20727,"poly":[[0.0803,0.0444],[0.1928,0.0178],[0.3695,0],[0.5462,0.0044],[0.7229,0.0266],[0.8193,0.0755],[0.8353,0.1998],[0.8996,0.3641],[0.9478,0.5329],[0.9639,0.715],[0.996,0.9148],[0.9799,0.9903],[0.7068,0.9992],[0.3855,0.9903],[0.2249,0.9725],[0.1928,0.8926],[0.1446,0.7594],[0.0964,0.635],[0.0482,0.4929],[0.0161,0.3286],[0,0.2087],[0.0161,0.1155]],"sculpture":true},{"id":"wilf-shop-24","title":"Heart Donor (purple)","dimensions":"60 x 50cm","artist":"Wilf Frost","price":"£180.00","available":true,"source":"https://www.wilfisms.com/product-page/heart-donor-purple","verified":true,"src":"assets/images/wilf-shop/24-heart-donor-purple-trim37.webp","ratio":0.82503},{"id":"wilf-shop-25","title":"My feathered friend","dimensions":"60 x 70cm","artist":"Wilf Frost","price":"£350.00","available":true,"source":"https://www.wilfisms.com/product-page/my-feathered-friend","verified":true,"src":"assets/images/wilf-shop/25-my-feathered-friend-trim37.webp","ratio":0.84583},{"id":"wilf-shop-26","title":"Ikon II","dimensions":"15 x 40cm","artist":"Wilf Frost","price":"£120.00","available":true,"source":"https://www.wilfisms.com/product-page/ikon-ii","verified":true,"src":"assets/images/wilf-shop/26-ikon-ii.webp","ratio":0.55063,"poly":[[0.0016,0.0249],[0.042,0.0249],[0.0905,0.0012],[0.2926,0.0071],[0.5027,0.0012],[0.6886,0.0012],[0.8745,0.0071],[0.923,0.0843],[0.9553,0.1673],[0.9876,0.2801],[0.9957,0.4225],[0.9876,0.5945],[0.9876,0.7547],[0.9876,0.9862],[0.8502,0.998],[0.0501,0.998],[0.0339,0.7844],[0.0259,0.5767],[0.0097,0.3809],[0.0016,0.2267]]},{"id":"wilf-shop-27","title":"Jink","dimensions":"17 x 30cm","artist":"Wilf Frost","price":"£90.00","available":true,"source":"https://www.wilfisms.com/product-page/jink","verified":true,"src":"assets/images/wilf-shop/27-jink.webp","ratio":0.57,"poly":[[0.001,0.0108],[0.1491,0.0058],[0.4168,0.0007],[0.7017,0.0007],[0.9979,0.0007],[0.9979,0.1066],[0.9922,0.2276],[0.9865,0.3536],[0.9808,0.4746],[0.9751,0.6209],[0.9694,0.7469],[0.9637,0.8679],[0.958,0.9939],[0.7985,0.999],[0.5251,0.999],[0.2972,0.9889],[0.0807,0.9889],[0.0352,0.8477],[0.0238,0.6662],[0.0124,0.4898],[0.0067,0.3436],[0.001,0.1973]]},{"id":"wilf-shop-28","title":"Tide Beyond The Sand","dimensions":"12 x 180cm","artist":"Wilf Frost","price":"£250.00","available":true,"source":"https://www.wilfisms.com/product-page/tide-beyond-the-sand","verified":true,"src":"assets/images/wilf-shop/28-tide-beyond-the-sand.webp","ratio":0.06545,"poly":[[0.2398,0.013],[0.4214,0.0001],[0.7326,0.0044],[0.9142,0.013],[0.9661,0.0558],[0.979,0.163],[0.9661,0.2701],[0.9531,0.3859],[0.9272,0.4802],[0.9012,0.5787],[0.8882,0.6559],[0.9012,0.7373],[0.9012,0.8188],[0.8753,0.8831],[0.7845,0.9345],[0.6548,0.9773],[0.4992,0.9988],[0.0453,0.9988],[0.0064,0.9773],[0.0324,0.8959],[0.0713,0.8188],[0.0194,0.8059],[0.162,0.7373],[0.162,0.6302],[0.175,0.5145],[0.162,0.3987],[0.162,0.2873],[0.162,0.163],[0.2009,0.0816],[0.2139,0.0387]]},{"id":"wilf-shop-29","title":"Mr Botanical","dimensions":"30 x 40cm","artist":"Wilf Frost","price":"£140.00","available":true,"source":"https://www.wilfisms.com/product-page/mr-botanical","verified":true,"src":"assets/images/wilf-shop/29-mr-botanical-trim37.webp","ratio":1.37103},{"id":"wilf-shop-30","title":"Eye Feel Love","dimensions":"60 x 20cm","artist":"Wilf Frost","price":"£120.00","available":true,"source":"https://www.wilfisms.com/product-page/eye-feel-love","verified":true,"src":"assets/images/wilf-shop/30-eye-feel-love.webp","ratio":3.11615},{"id":"wilf-shop-31","title":"Rainbow Jumper","dimensions":"17 x 34cm","artist":"Wilf Frost","price":"£75.00","available":true,"source":"https://www.wilfisms.com/product-page/rainbow-jumper","verified":true,"src":"assets/images/wilf-shop/31-rainbow-jumper-trim37.webp","ratio":0.48652},{"id":"wilf-shop-32","title":"This City Is Mine","dimensions":"17 x 34cm","artist":"Wilf Frost","price":"£75.00","available":true,"source":"https://www.wilfisms.com/product-page/this-city-is-mine","verified":true,"src":"assets/images/wilf-shop/32-this-city-is-mine-trim37.webp","ratio":0.49898},{"id":"wilf-shop-33","title":"Ikon III","dimensions":"15 x 30cm","artist":"Wilf Frost","price":"£120.00","available":true,"source":"https://www.wilfisms.com/product-page/ikon-iii","verified":true,"src":"assets/images/wilf-shop/33-ikon-iii-trim37.webp","ratio":0.22344},{"id":"wilf-shop-34","title":"Bread of Heaven","dimensions":"21 x 40cm","artist":"Wilf Frost","price":"£140.00","available":true,"source":"https://www.wilfisms.com/product-page/bread-of-heaven","verified":true,"src":"assets/images/wilf-shop/34-bread-of-heaven.webp","ratio":0.55622,"poly":[[0,0.007],[0.0753,0.0209],[0.1694,0.0837],[0.2446,0.1605],[0.3481,0.2582],[0.3952,0.2512],[0.4328,0.1814],[0.3858,0.1116],[0.3858,0.0698],[0.4328,0.0209],[0.4987,0],[0.5551,0.007],[0.5927,0.0488],[0.6022,0.1047],[0.5739,0.1675],[0.5739,0.2372],[0.6304,0.2721],[0.7433,0.1814],[0.8374,0.0907],[0.922,0.0279],[0.9785,0.007],[0.9973,0.014],[0.9879,0.2093],[0.9879,0.4117],[0.9879,0.5931],[0.9879,0.8234],[0.9879,0.9839],[0.7245,0.9978],[0.3763,0.9978],[0.0376,0.9908],[0.0188,0.8094],[0.0188,0.5791],[0.0094,0.3628],[0,0.1675]]},{"id":"wilf-shop-35","title":"A Pocket Full of Posies","dimensions":"8 x 90cm","artist":"Wilf Frost","price":null,"available":false,"source":"https://www.wilfisms.com/product-page/a-pocket-full-of-posies","verified":true,"src":"assets/images/wilf-shop/35-a-pocket-full-of-posies.webp","ratio":0.08455,"poly":[[0.03,0.0138],[0.2591,0.0049],[0.7173,0.0004],[0.8891,0.0093],[0.9177,0.0541],[0.932,0.1705],[0.9177,0.3093],[0.9464,0.457],[0.9607,0.6048],[0.975,0.757],[0.9893,0.8868],[0.9893,0.9853],[0.8605,0.9987],[0.3307,0.9987],[0.1302,0.9808],[0.1159,0.8734],[0.1016,0.7525],[0.0873,0.6227],[0.073,0.466],[0.0443,0.3361],[0.03,0.2018],[0.0014,0.0944]]},{"id":"wilf-shop-36","title":"Give Me Your Answer Do","dimensions":"9 x 102cm","artist":"Wilf Frost","price":null,"available":false,"source":"https://www.wilfisms.com/product-page/give-me-your-answer-do","verified":true,"src":"assets/images/wilf-shop/36-give-me-your-answer-do.webp","ratio":0.09364,"poly":[[0.0181,0.0045],[0.3422,0.0045],[0.6788,0],[0.8658,0.0135],[0.9032,0.072],[0.9032,0.1575],[0.9156,0.2341],[0.953,0.3331],[0.978,0.4231],[0.9904,0.5401],[0.9904,0.6572],[0.9655,0.7607],[0.978,0.8732],[0.9904,0.9902],[0.8658,0.9992],[0.2051,0.9992],[0.043,0.9902],[0.043,0.8642],[0.043,0.7427],[0.0306,0.6211],[0.0306,0.4996],[0.0306,0.3736],[0.0056,0.2431],[0.0056,0.135],[0.0056,0.054]]}];
 const art=shopArtwork.filter(item=>!item.sculpture);
 const owlArtwork=shopArtwork.find(item=>item.sculpture);
 const wilfById=n=>art.find(item=>item.id==='wilf-shop-'+n);
-const northArtwork=[2,3,4,5,6,7,8,9,10,11,12,13,17,18].map(wilfById);
-const westArtwork=[16,26,27,28,34,35,36].map(wilfById);
+const northArtwork=[2,5,6,7,8,9,10,11,12,13,17,18].map(wilfById);
+const westArtwork=[16,26,27,28,34,35,36,3,4].map(wilfById);
 const upperArtwork=[14,15,19,20,21,22,24,25,29,30,31,32,33].map(wilfById);
 // Keep both existing driftwood sculpture models exactly as built.
 const driftwoodExhibits=[
@@ -21,9 +21,9 @@ const driftwoodExhibits=[
  {id:'wilf-driftwood-number-5',artist:'Wilf Frost',title:'Number 5',verified:true,sculpture:true,notListed:true,src:'assets/images/wilf-driftwood-number-5.jpg',source:'https://www.wilfisms.com/painting-on-reclaimed-materials'}
 ];
 
-// Eight selected works from Linde's previous upstairs exhibition, now displayed downstairs.
-const lindeArt=[1,2,3,7,10,11,14,16].map((n,i)=>({id:'linde-'+n,artist:'Linde',title:'Work '+String(n).padStart(2,'0'),verified:false,linde:true,ratio:[1017,1013,1037,918,1046,1016,1041,1374][i]/1400,src:'assets/images/linde/linde-'+String(n).padStart(2,'0')+'.webp'}));
-const names={atrium:'Atrium',north:'Gallery I',west:'Gallery II',shop:'Gift shop',cinema:'Projection dome',garden:'Outside',meditation:'Meditation garden',sauna:'Sunleaf Sauna',upper:'Upper gallery',library:'The library',terrace:'Library terrace',stairs:'Spiral staircase',lift:'Elevator',underground:'Underground exhibition',extra:'Underground gallery II',theatre:'Black box theatre',escape:'Fire escape'};
+// Eight selected works for Amanda Frank's dedicated basement exhibition.
+const lindeArt=[1,2,3,7,10,11,14,16].map((n,i)=>({id:'linde-'+n,artist:'Amanda Frank',title:'Work '+String(n).padStart(2,'0'),verified:false,linde:true,ratio:[1017,1013,1037,918,1046,1016,1041,1374][i]/1400,src:'assets/images/linde/linde-'+String(n).padStart(2,'0')+'.webp'}));
+const names={atrium:'Atrium',north:'Gallery I',west:'Gallery II',shop:'Gift shop',cinema:'Projection dome',garden:'Outside',meditation:'Meditation garden',sauna:'Sunleaf Sauna',upper:'Upper gallery',library:'The library',terrace:'Library terrace',stairs:'Spiral staircase',lift:'Elevator',underground:'Amanda Frank · Exhibition',extra:'Underground gallery II',theatre:'Black box theatre',escape:'Fire escape'};
 const films=[{id:'Rp7op43eUYw',title:'Light Machine'},{id:'ObaIEBai33Q',title:'Chill Out Space – Celestial Vision'},{id:'crDyjXmDb28',title:'Departures'},{id:'b_eLcfwnf6Y',title:'Film 4'}];
 // Rear retreat: the existing sauna is turned to face back towards the dome.
 const SAUNA={x:10,z:62,half:2.08,y0:.10,y1:2.86,depth:3.85,doorX:-.94,doorW:1.08};
@@ -86,7 +86,7 @@ function openProducerDeck(){
   if(leavingForProducerDeck)return;
   leavingForProducerDeck=true;clearMovement();saveGalleryVisit(true);saveGalleryClock();
   const url=new URL('elsewhere-mps.html',location.href);
-  url.searchParams.set('build','35');if(gallerySession)url.searchParams.set('gallerySession',gallerySession);
+  url.searchParams.set('build','37');if(gallerySession)url.searchParams.set('gallerySession',gallerySession);
   // Release the preloaded garden and gallery GPU context before loading the large deck.
   started=false;try{if(gardenFrame){gardenFrame.remove();gardenFrame=null;gardenReady=false}}catch{}
   try{renderer?.dispose();renderer?.forceContextLoss()}catch{}
@@ -101,7 +101,7 @@ window.addEventListener('pageshow',e=>{if(e.persisted&&leavingForProducerDeck)lo
 function openFilm(film){
  const frame=el('div','film-player'),iframe=el('iframe');iframe.title=film.title;iframe.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';iframe.allowFullscreen=true;iframe.referrerPolicy='strict-origin-when-cross-origin';iframe.src='https://www.youtube-nocookie.com/embed/'+film.id+'?autoplay=1&rel=0&playsinline=1';frame.append(iframe);const controls=el('div','film-switch');for(const f of films){const b=el('button','pill',f.title);b.setAttribute('aria-pressed',String(f.id===film.id));b.onclick=()=>openFilm(f);controls.append(b)}const external=el('a','pill','Open on YouTube ↗');external.href='https://www.youtube.com/watch?v='+film.id;external.target='_blank';external.rel='noopener';external.onclick=()=>dialog.close();controls.append(external);const content=document.createDocumentFragment();content.append(frame,controls);showDialog(film.title,content);dialog.classList.add('film-view');if(!started)try{getAudioBridge()?.setGain(gallerySession,0)}catch{}
 }
-function fallback(){const content=el('div'),grid=el('div','fallback-grid');for(const item of [...art,owlArtwork,...driftwoodExhibits,...lindeArt]){const b=el('button'),img=el('img');img.src=item.src;img.alt=item.artist+' '+item.title;b.append(img,el('small',null,item.title));b.onclick=()=>inspect(item);grid.append(b)}const bio=el('button','pill','About Wilf Frost');bio.onclick=showWilfBio;content.append(el('p','muted','Wilf Frost and Linde — the exhibitions in still images.'),bio,grid);const shop=el('button','pill','Visit the gift shop');shop.onclick=()=>openShop();content.append(shop);showDialog('The exhibitions',content)}
+function fallback(){const content=el('div'),grid=el('div','fallback-grid');for(const item of [...art,owlArtwork,...driftwoodExhibits,...lindeArt]){const b=el('button'),img=el('img');img.src=item.src;img.alt=item.artist+' '+item.title;b.append(img,el('small',null,item.title));b.onclick=()=>inspect(item);grid.append(b)}const bio=el('button','pill','About Wilf Frost');bio.onclick=showWilfBio;content.append(el('p','muted','Wilf Frost and Amanda Frank — the exhibitions in still images.'),bio,grid);const shop=el('button','pill','Visit the gift shop');shop.onclick=()=>openShop();content.append(shop);showDialog('The exhibitions',content)}
 $('fallback-btn').onclick=fallback;for(let i=-1;i<3;i++){const b=$('floor-'+i);if(b)b.onclick=()=>liftCall(i)};$('dome-play').onclick=()=>{if(!domeSource||domeLoadError){openFilm(films[0]);return}if(domeVideo.ended)domeVideo.currentTime=0;if(domeVideo.paused)playDome();else domeVideo.pause();updateDomeUI()};$('fullscreen').onclick=()=>{try{if(document.fullscreenElement){document.exitFullscreen()?.catch(()=>{})}else{document.documentElement.requestFullscreen?.()?.catch(()=>{})}}catch{}};document.addEventListener('fullscreenchange',()=>{$('fullscreen').textContent=document.fullscreenElement?'Minimise ⤡':'Fullscreen ⤢'});
 function setRoom(n){syncRoomURL(n);if(n===room&&$('room-name').textContent===names[n])return;room=n;$('room-name').textContent=names[n];if($('mobile-room-name'))$('mobile-room-name').textContent=names[n];document.querySelectorAll('[data-room]').forEach(x=>x.setAttribute('aria-current',String(x.dataset.room===n)))}
 function showGuideStatus(text,active=false){
@@ -190,7 +190,7 @@ function placeGardenReturn(view={}){
 function warmMeditationGarden(){
  if(gardenFrame)return gardenFrame;
  const u=new URL('elsewhere-meditation-garden.html',location.href);
- u.searchParams.set('build','35');u.searchParams.set('embedded','1');
+ u.searchParams.set('build','37');u.searchParams.set('embedded','1');
  if(gallerySession)u.searchParams.set('gallerySession',gallerySession);
  gardenFrame=document.createElement('iframe');gardenFrame.id='meditation-viewer';gardenFrame.title='Elsewhere meditation garden';
  gardenFrame.allow='autoplay; fullscreen';gardenFrame.allowFullscreen=true;gardenFrame.tabIndex=-1;
@@ -434,11 +434,11 @@ function shapeArtwork(item,parent,w,h,depth,z=0){
  exhibitionTexture(item,t=>{frontMat.map=t;frontMat.needsUpdate=true},()=>frontMat.color.set(0x53615a));
  return body;
 }
-function artFrame(item,x,z,rot,floorOffset=0){
+function artFrame(item,x,z,rot,floorOffset=0,parent=scene){
  if(!item)throw new Error('Unassigned exhibition artwork');
- const upper=floorOffset>0,roomName=upper?'upper':x<-10?'west':'north',y=(upper?2.45:2.55)+floorOffset;
- const g=new THREE.Group();g.name=item.title;g.position.set(x,y,z);g.rotation.y=rot;scene.add(g);
- artworkOrbits.push({x,z,y,rot,level:upper?1:0,room:roomName,kind:'wall',near:upper?3.7:5.0,min:upper?1.65:2.35,max:upper?2.55:3.75,arc:upper?.42:.50,title:item.title});
+ const upper=floorOffset>0,basement=floorOffset<0,roomName=basement?'underground':upper?'upper':x<-10?'west':'north',y=(upper?2.45:basement?2.35:2.55)+floorOffset;
+ const g=new THREE.Group();g.name=item.title;g.position.set(x,y,z);g.rotation.y=rot;parent.add(g);
+ artworkOrbits.push({x,z,y,rot,level:basement?-1:upper?1:0,room:roomName,kind:'wall',near:upper?3.7:5.0,min:upper?1.65:2.35,max:upper?2.55:3.75,arc:upper?.42:.50,title:item.title});
  const ratio=item.ratio||.75,maxW=upper?2.08:2.42,maxH=upper?2.12:2.42;
  const h=Math.min(maxH,maxW/ratio),w=h*ratio;
  const woodPiece=item.poly||[14,15,20,21,30,31,32,33].some(n=>item.id==='wilf-shop-'+n);
@@ -459,14 +459,36 @@ function exhibitionWallWash(x,z,rot){
  const target=new THREE.Vector3(x,2.55,z),n=new THREE.Vector3(Math.sin(rot),0,Math.cos(rot));
  const l=new THREE.SpotLight(0xffedda,52,13,Math.PI/3,.9,2);l.position.copy(target).addScaledVector(n,3.8);l.position.y=6.9;l.target.position.copy(target);scene.add(l,l.target);
 }
+// The same weathered timber back is shared by the rounded sculpture models.
+let sharedDriftwoodBack=null;
+function sculptureWoodBack(){
+ if(sharedDriftwoodBack)return sharedDriftwoodBack;
+ const backUniform={value:wood.map};sharedDriftwoodBack=backUniform;
+ textureLoader.load('assets/images/gallery-materials/driftwood-color.jpg',t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;backUniform.value=t;renderer.shadowMap.needsUpdate=true});
+ return backUniform;
+}
+function owlCrossSections(item){
+ const pw=item.ratio*1000,ph=1000,p=item.poly.map(([x,y])=>[x*pw,y*ph]);
+ const top=Math.min(...p.map(v=>v[1]))+.8,bottom=Math.max(...p.map(v=>v[1]))-.8,rows=[];
+ for(let i=0;i<=100;i++){
+  const y=top+(bottom-top)*i/100,hits=[];
+  for(let k=0;k<p.length;k++){
+   const a=p[k],b=p[(k+1)%p.length];
+   if((a[1]<=y&&b[1]>y)||(b[1]<=y&&a[1]>y))hits.push(a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1]));
+  }
+  if(hits.length>=2){const l=Math.min(...hits),r=Math.max(...hits);if(r-l>.1)rows.push([y,l,r])}
+ }
+ return {photoSize:[pw,ph],profile:rows};
+}
 function buildOwl(){
- const item=owlArtwork,x=-23.0,z=2.7,pedestal=.88,base=.96,h=.66,w=h*item.ratio,depth=.17;
+ const item=owlArtwork,x=-23.0,z=2.7,pedestal=.88,base=.94,h=.66,depth=.17;
  const baseMat=material(0x35584d,.79,0,{envMapIntensity:0}),cap=material(0x29483f,.94,0,{envMapIntensity:0});
  floorShadow(x,z,1.35,1.35);
  box(.84,pedestal,.84,x,pedestal/2,z,baseMat,{collide:true});
  box(.86,.06,.86,x,pedestal+.03,z,cap);
- const root=new THREE.Group();root.position.set(x,base+h/2,z-depth/2);scene.add(root);
- shapeArtwork(item,root,w,h,depth);
+ const {photoSize,profile}=owlCrossSections(item);
+ const tex=exhibitionTexture(item,()=>{renderer.shadowMap.needsUpdate=true});
+ driftwoodModel(item,photoSize,profile,depth,.08,x,z,0,base,tex,sculptureWoodBack(),h);
  artworkPlaque(item,scene,x,.69,z+.447,.71,.22,0,.026,item.artist+' · '+item.price);
  artworkOrbits.push({x,z,y:base+h*.55,level:0,room:'west',kind:'round',near:4.7,min:1.55,max:2.35,title:item.title});
  const l=new THREE.SpotLight(0xfff4e8,16,6,Math.PI/7,.8,2);l.userData.sculptureAccent=true;l.position.set(x+1.1,3.55,z+1.2);l.target.position.set(x,base+h/2,z);scene.add(l,l.target);
@@ -475,9 +497,9 @@ function buildOwl(){
 // becomes a rounded wooden cross-section, with a closed back, edges and ends.
 // Closed, continuously curved cross-sections with a natural driftwood reverse.
 // Both the silhouette and the front UVs come from the artist photographs.
-function driftwoodModel(item,photoSize,profile,depth,woodOffset,x,z,rotation,baseY,texture,backUniform){
+function driftwoodModel(item,photoSize,profile,depth,woodOffset,x,z,rotation,baseY,texture,backUniform,displayHeight=.80){
  const g=new THREE.Group();g.position.set(x,baseY,z);g.rotation.y=rotation;scene.add(g);
- const [pw,ph]=photoSize,top=profile[0][0],bottom=profile.at(-1)[0],height=.80,scale=height/(bottom-top);
+ const [pw,ph]=photoSize,top=profile[0][0],bottom=profile.at(-1)[0],height=displayHeight,scale=height/(bottom-top);
  const centre=(Math.min(...profile.map(r=>r[1]))+Math.max(...profile.map(r=>r[2])))/2;
  const segments=40;
  // Interpolate intermediate cross-sections to avoid a stair-stepped contour.
@@ -548,8 +570,7 @@ function buildWilfDriftwood(){
  const matteCap=material(0x29483f,.94,0,{envMapIntensity:0});
  cylinder(radius,radius-.015,.025,.8275,matteCap);
  walls.push({mesh:body,cx:x,cz:z,radius,x0:x-radius,x1:x+radius,z0:z-radius,z1:z+radius});
- const backUniform={value:wood.map}; // preloaded timber is a temporary/failure fallback
- textureLoader.load('assets/images/gallery-materials/driftwood-color.jpg',t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;backUniform.value=t;renderer.shadowMap.needsUpdate=true});
+ const backUniform=sculptureWoodBack();
  const photo=driftwoodExhibits.map(item=>{
   const t=textureLoader.load(item.src,()=>{renderer.shadowMap.needsUpdate=true});
   t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
@@ -1782,17 +1803,54 @@ function updateEscapeElevation(x,z){
  }else{escapeActive=false;camera.position.y=-LEVEL+1.68}
 }
 function basementRoom(x,z){if(escapeActive||inRect(x,z,UG.stair))return 'escape';if(x<-12)return 'theatre';if(z<-7)return 'extra';return 'underground'}
+// Gallery-specific plaster and a softly polished mineral slab. The theatre
+// and fire escape keep all of their existing materials.
+const ugFloorLightUniform={value:.25};
+function basementGalleryFinishes(y,H){
+ const c=document.createElement('canvas');c.width=c.height=128;
+ const ctx=c.getContext('2d'),image=ctx.createImageData(128,128);let seed=9873;
+ for(let i=0;i<image.data.length;i+=4){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const shade=122+(seed>>>28);image.data[i]=image.data[i+1]=image.data[i+2]=shade;image.data[i+3]=255}
+ ctx.putImageData(image,0,0);
+ const grain=new THREE.CanvasTexture(c);grain.wrapS=grain.wrapT=THREE.RepeatWrapping;grain.repeat.set(5,5);
+ const plaster=material(0xebe8df,.94,0,{envMapIntensity:.12,fog:false,bumpMap:grain,bumpScale:.003});
+ const polished=new THREE.MeshPhysicalMaterial({color:0xb8b8b2,roughness:.31,metalness:.035,clearcoat:.52,clearcoatRoughness:.29,envMapIntensity:.63,fog:false});
+ // Soft, viewer-dependent ceiling-strip reflections without a second scene render.
+ ugFloorLightUniform.value=buildingLightLevel;
+ polished.onBeforeCompile=shader=>{
+  shader.uniforms.uGalleryFloorLight=ugFloorLightUniform;
+  shader.uniforms.uGalleryCeiling={value:y+H-.02};
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGalleryFloorWorld;').replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvGalleryFloorWorld=(modelMatrix*vec4(transformed,1.0)).xyz;');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vGalleryFloorWorld; uniform float uGalleryFloorLight; uniform float uGalleryCeiling;').replace('#include <opaque_fragment>',`
+   vec3 floorEye=normalize(cameraPosition-vGalleryFloorWorld);
+   vec3 reflectedRay=reflect(-floorEye,vec3(0.,1.,0.));
+   float rDist=(uGalleryCeiling-vGalleryFloorWorld.y)/max(reflectedRay.y,.001);
+   vec2 rPoint=vGalleryFloorWorld.xz+reflectedRay.xz*rDist;
+   float stripDist=100.;
+   for(int i=0;i<4;i++){stripDist=min(stripDist,abs(rPoint.x-(-9.4+4.5*float(i))));}
+   float blur=.18+.018*min(rDist,22.);
+   float strip=exp(-pow(stripDist/blur,2.0));
+   float roomZ=max(smoothstep(-18.2,-17.65,rPoint.y)*(1.-smoothstep(-8.35,-7.8,rPoint.y)),smoothstep(-6.2,-5.65,rPoint.y)*(1.-smoothstep(7.65,8.2,rPoint.y)));
+   float fresnel=.16+.64*pow(1.-clamp(floorEye.y,0.,1.),2.);
+   float reflectedLight=strip*roomZ*fresnel*clamp(uGalleryFloorLight,0.,1.)*.58;
+   outgoingLight+=vec3(.94,.88,.77)*reflectedLight;
+   #include <opaque_fragment>
+  `);
+ };
+ polished.customProgramCacheKey=()=> 'elsewhere-polished-gallery-strip-reflection-v37';
+ return {plaster,polished};
+}
 function buildUnderground(){
  const root=new THREE.Group(),y=-LEVEL,H=5.7;
  const mat=(c)=>material(c,.91,0,{envMapIntensity:0,fog:false});
- const pale=concreteClone(wall);pale.envMapIntensity=0;pale.roughness=.94;pale.fog=false;const floorMat=mat(0xa6a7a1),roof=mat(0xd0cec6),black=mat(0x171719),blackFloor=mat(0x2a292c),acoustic=mat(0x252528),rig=mat(0x343338),steel=mat(0x41494b);
+ const pale=concreteClone(wall);pale.envMapIntensity=0;pale.roughness=.94;pale.fog=false;
+ const {plaster,polished:floorMat}=basementGalleryFinishes(y,H),roof=mat(0xd0cec6),black=mat(0x171719),blackFloor=mat(0x2a292c),acoustic=mat(0x252528),rig=mat(0x343338),steel=mat(0x41494b);
  const add=(parent,w,h,d,x,Y,z,m)=>box(w,h,d,x,Y,z,m,{parent,shadow:false});
 
  function roomShell(key,R,m,f,c,open={}){
   const g=new THREE.Group();root.add(g);ugRooms[key]=g;const w=R.x1-R.x0,d=R.z1-R.z0,cx=(R.x0+R.x1)/2,cz=(R.z0+R.z1)/2;
   add(g,w,.16,d,cx,y-.08,cz,f);add(g,w,.20,d,cx,y+H+.10,cz,c);
   function wallSide(axis,pos,lo,hi,gap){
-   const emit=(a,b,Y,h)=>{if(b-a<.001)return;axis==='x'?add(g,.16,h,b-a,pos,Y,(a+b)/2,m):add(g,b-a,h,.16,(a+b)/2,Y,pos,m)};
+   const emit=(a,b,Y,h)=>{if(b-a<.001)return;const mesh=axis==='x'?add(g,.16,h,b-a,pos,Y,(a+b)/2,m):add(g,b-a,h,.16,(a+b)/2,Y,pos,m);targets.push(mesh)};
    if(!gap){emit(lo,hi,y+H/2,H);return}
    emit(lo,gap[0],y+H/2,H);emit(gap[1],hi,y+H/2,H);emit(gap[0],gap[1],y+(H+3.4)/2,H-3.4);
   }
@@ -1800,8 +1858,8 @@ function buildUnderground(){
   wallSide('z',R.z0-.08,R.x0,R.x1,open.north);wallSide('z',R.z1+.08,R.x0,R.x1,open.south);
   return g;
  }
- const main=roomShell('underground',UG.main,pale,floorMat,roof,{east:[3.35,6.05],west:[-2.1,2.1],north:[-4.7,.7]});
- const extra=roomShell('extra',UG.extra,pale,floorMat,roof,{south:[-4.7,.7]});
+ const main=roomShell('underground',UG.main,plaster,floorMat,roof,{east:[3.35,6.05],west:[-2.1,2.1],north:[-4.7,.7]});
+ const extra=roomShell('extra',UG.extra,plaster,floorMat,roof,{south:[-4.7,.7]});
  const theatre=roomShell('theatre',UG.theatre,black,blackFloor,black,{east:[-2.1,2.1],north:[UG.stair.x0,UG.stair.x1]});
  const strip=new THREE.MeshBasicMaterial({color:0xf5ebd6,toneMapped:false});
  // Dark lining on the theatre-facing side of the shared exhibition wall.
@@ -1809,13 +1867,17 @@ function buildUnderground(){
  add(theatre,.055,H-3.4,4.2,-12.20,y+(H+3.4)/2,0,black);
  // Full-height framed doors, closed until approached.
  const theatreExit=makeUgDoor(root,{x:-12.08,z:0,y,width:4.2,height:3.4,rot:Math.PI/2,doorMat:black,frameMat:rig,barMat:steel});
- const extraExit=makeUgDoor(root,{x:-2,z:-7.08,y,width:5.4,height:3.4,doorMat:pale,frameMat:rig,barMat:steel});
+ const extraExit=makeUgDoor(root,{x:-2,z:-7.08,y,width:5.4,height:3.4,doorMat:plaster,frameMat:rig,barMat:steel});
  for(const [g,R] of [[main,UG.main],[extra,UG.extra]]){
   for(let x=R.x0+2.6;x<R.x1-1;x+=4.5)add(g,.16,.035,R.z1-R.z0-1.6,x,y+H-.02,(R.z0+R.z1)/2,strip);
  }
  mountUgDoorSign(theatreExit,['THEATRE','LIVE SPACE'],1);
  mountUgDoorSign(extraExit,['GALLERY II','EXHIBITIONS'],1);
- mountUgDoorSign(extraExit,['MAIN EXHIBITION','THEATRE · ELEVATOR'],-1);
+ mountUgDoorSign(extraExit,['AMANDA FRANK','THEATRE · ELEVATOR'],-1);
+ // Amanda Frank's eight works are mounted within the main basement room, clear of the portal, lift and technical door openings.
+ const amandaSlots=[[-11.95,-5.05,Math.PI/2],[-11.95,5.55,Math.PI/2],[7.20,-4.40,-Math.PI/2],[7.20,-.35,-Math.PI/2],[-8.50,-6.94,0],[4.05,-6.94,0],[-8.65,8.94,Math.PI],[3.05,8.94,Math.PI]];
+ amandaSlots.forEach(([x,z,r],i)=>artFrame(lindeArt[i],x,z,r,y,main));
+ makePlane(5.2,.95,new THREE.MeshBasicMaterial({map:textTexture(['Amanda Frank','Exhibition']),transparent:true,depthWrite:false,toneMapped:false}),0,y+4.40,8.94,Math.PI,main);
  // Locked technical door: flat steel leaf in an uninterrupted collision wall.
  add(main,2.1,2.65,.10,-4,y+1.325,8.91,steel);
  add(main,.12,.12,.12,-3.22,y+1.12,8.82,rig);
@@ -1833,7 +1895,7 @@ function buildUnderground(){
  }
  ugFill=new THREE.HemisphereLight(0xe9edff,0xa4a09a,1.45);root.add(ugFill);
  ugTheatreFill=new THREE.HemisphereLight(0xd6d9e8,0x49454c,.8);theatre.add(ugTheatreFill);
- mountUgDoorSign(theatreExit,['EXIT','MAIN EXHIBITION · ELEVATOR'],-1,2.8,true);
+ mountUgDoorSign(theatreExit,['EXIT','AMANDA FRANK · ELEVATOR'],-1,2.8,true);
  // The escape is a long level passage followed by a steeper flight.
  const d=UG.stair,st=new THREE.Group();root.add(st);ugRooms.escape=st;
  const count=42,run=(d.flightEnd-d.z0)/count,rise=LEVEL/count,cx=(d.x0+d.x1)/2,sw=d.x1-d.x0;
@@ -2498,6 +2560,7 @@ function updateLightVisibility(){
  updateLibraryLighting();
 }
 function applyBuildingLights(){
+ ugFloorLightUniform.value=buildingLightLevel;
  if(entranceSignMaterial)entranceSignMaterial.emissiveIntensity=.20*nightAmount*buildingLightLevel;
  for(const sign of roomSignLighting){sign.mat.emissiveIntensity=(.13+.24*nightAmount)*buildingLightLevel;sign.glow.opacity=(.25+.49*nightAmount)*buildingLightLevel}
  for(const [light,base] of interiorLights){
@@ -2630,17 +2693,14 @@ function build(){
 
  // Gallery I: larger rectangular works, with clear wall and portal spacing.
  const northSlots=[
-  [-7.1,-26.91,0],[-4.0,-26.91,0],[4.0,-26.91,0],[7.1,-26.91,0],
+  [-6.65,-26.91,0],[6.65,-26.91,0],
   ...[-24,-20,-16,-12].map(z=>[-9.91,z,Math.PI/2]),
   ...[-24,-20,-16,-12].map(z=>[9.91,z,-Math.PI/2]),
   [-7.3,-9.19,Math.PI],[7.3,-9.19,Math.PI]
  ];
  northSlots.forEach(([x,z,r],i)=>artFrame(northArtwork[i],x,z,r));
- // Gallery II: eight selected Linde works form one continuous exhibition,
- // with Wilf's reclaimed timber works and sculptures on the opposite walls.
- const lindeSlots=[...[-27,-23.5,-20,-16.5,-13].map(x=>[x,-8.91,0]),...[-6,-3,0].map(z=>[-29.91,z,Math.PI/2])];
- lindeSlots.forEach(([x,z,r],i)=>artFrame(lindeArt[i],x,z,r));
- const woodSlots=[...[-27,-23.5,-20,-16.5,-13].map(x=>[x,8.91,Math.PI]),... [3,6].map(z=>[-29.91,z,Math.PI/2])];
+ // Gallery II: reclaimed timber and sculptures. The two works moved away from the front entrance hang on the north wall.
+ const woodSlots=[...[-27,-23.5,-20,-16.5,-13].map(x=>[x,8.91,Math.PI]),...[3,6].map(z=>[-29.91,z,Math.PI/2]),[-24,-8.91,0],[-16,-8.91,0]];
  woodSlots.forEach(([x,z,r],i)=>artFrame(westArtwork[i],x,z,r));
  buildWilfDriftwood();buildWilfBioSign();buildOwl();
  for(const [x,z,r] of [[-9.91,-18,Math.PI/2],[9.91,-18,-Math.PI/2],[0,-26.91,0],[-20,-8.91,0],[-20,8.91,Math.PI]])exhibitionWallWash(x,z,r);
@@ -2819,7 +2879,7 @@ function currentGalleryRoom(){
  return liftTravel?'lift':stairProgress!==null?'stairs':level===-1?basementRoom(p.x,p.z):level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':isSaunaArea(p.x,p.z)?'sauna':p.z<-77?'meditation':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium';
 }
 // Stable room deep links; transient lift/stair states retain the last room URL.
-const roomSlugs={atrium:'atrium',north:'gallery-1',west:'gallery-2',shop:'gift-shop',cinema:'projection-dome',garden:'gardens',meditation:'meditation-garden',sauna:'sunleaf-sauna',upper:'upper-gallery',library:'library',terrace:'library-terrace',underground:'underground-exhibition',extra:'underground-gallery-2',theatre:'black-box-theatre',escape:'fire-escape'};
+const roomSlugs={atrium:'atrium',north:'gallery-1',west:'gallery-2',shop:'gift-shop',cinema:'projection-dome',garden:'gardens',meditation:'meditation-garden',sauna:'sunleaf-sauna',upper:'upper-gallery',library:'library',terrace:'library-terrace',underground:'amanda-frank-exhibition',extra:'underground-gallery-2',theatre:'black-box-theatre',escape:'fire-escape'};
 function syncRoomURL(n){
  const slug=roomSlugs[n];if(!slug)return;
  try{const u=new URL(location.href);if(u.searchParams.get('room')===slug)return;u.searchParams.set('room',slug);history.replaceState(history.state,'',u)}catch{}
@@ -2828,7 +2888,7 @@ function restoreRoomLink(){
  const slug=new URL(location.href).searchParams.get('room');
  if(slug==='meditation-return'){const q=new URL(location.href).searchParams;placeGardenReturn({yaw:q.get('gardenYaw')??180,pitch:q.get('gardenPitch')??0});return true;}
  if(slug==='entrance'){level=0;escapeActive=false;const [x,z]=places.garden;camera.position.set(x,1.68+terrainHeight(x,z),z);yaw=Math.PI;pitch=0;camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);return true;}
- const n=slug==='linde-gallery'?'upper':Object.keys(roomSlugs).find(k=>roomSlugs[k]===slug);if(!n)return false;
+ const n=(slug==='linde-gallery'||slug==='underground-exhibition')?'underground':Object.keys(roomSlugs).find(k=>roomSlugs[k]===slug);if(!n)return false;
  const d=n==='terrace'?{floor:2,point:[9.8*1.1*Math.cos(TERRACE_A),8.75*1.1*Math.sin(TERRACE_A),-TERRACE_A]}:n==='escape'?{floor:-1,point:[(UG.stair.x0+UG.stair.x1)/2,UG.stair.z1-2,0]}:guideDestination(n);
  if(!d)return false;
  const [x,z,heading]=d.point;level=d.floor;escapeActive=false;
