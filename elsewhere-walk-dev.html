@@ -621,7 +621,7 @@ function enterGallery(e){
  if(galleryWindow&&!galleryWindow.closed){galleryWindow.focus();return}
  if(galleryFrame){galleryFrame.focus();return}
  galleryToken=crypto.randomUUID?.()||String(Date.now())+'-'+Math.random().toString(36).slice(2);
- const url=new URL('elsewhere-gallery-walk-dev.html',location.href);url.searchParams.set('build','33');url.searchParams.set('gallerySession',galleryToken);
+ const url=new URL('elsewhere-gallery-walk-dev.html',location.href);url.searchParams.set('build','19');url.searchParams.set('gallerySession',galleryToken);
  galleryMusicStarted=!audio.paused&&!audio.ended;galleryGain=1;applyGalleryGain();visualSettings(false);
  // If a popup is blocked, the immersive fullscreen iframe retains exactly the same player.
  try{galleryWindow=window.open(url.href,'ElsewhereGallery','popup=yes,width='+screen.availWidth+',height='+screen.availHeight+',left='+(screen.availLeft||0)+',top='+(screen.availTop||0)+',resizable=yes,scrollbars=no')}catch{}
@@ -645,7 +645,7 @@ refreshCloudTracks().finally(()=>{
 setInterval(refreshCloudTracks,60000);
 })();
 </script>
-<script src="elsewhere-vision-dev.js?v=3"></script>
+<script src="elsewhere-vision-dev.js?v=4"></script>
 </body>
 </html>
 
