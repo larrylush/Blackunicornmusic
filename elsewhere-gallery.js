@@ -78,7 +78,7 @@ function openProducerDeck(){
   if(leavingForProducerDeck)return;
   leavingForProducerDeck=true;clearMovement();saveGalleryVisit(true);saveGalleryClock();
   const url=new URL('elsewhere-mps.html',location.href);
-  url.searchParams.set('build','34');if(gallerySession)url.searchParams.set('gallerySession',gallerySession);
+  url.searchParams.set('build','35');if(gallerySession)url.searchParams.set('gallerySession',gallerySession);
   // Release the preloaded garden and gallery GPU context before loading the large deck.
   started=false;try{if(gardenFrame){gardenFrame.remove();gardenFrame=null;gardenReady=false}}catch{}
   try{renderer?.dispose();renderer?.forceContextLoss()}catch{}
@@ -167,11 +167,22 @@ function planGuidedLeg(){const g=guidedWalk;if(!g||liftTravel)return;
  setGuidePath(g,'walk',{x:g.point[0],z:g.point[1]},'Walking to '+names[g.name]);
 }
 const MEDITATION_GARDEN_CUT=false;
-let gardenFrame=null,gardenActive=false,gardenRequested=false,gardenReady=false;
+let gardenFrame=null,gardenActive=false,gardenRequested=false,gardenReady=false,gardenReturning=false,gardenReturnPending=false;
+const MEDITATION_READY_RADIUS=11.5;
+const GARDEN_RETURN={x:26,z:-78,heading:Math.PI-Math.atan2(26,78),pitch:4.5*Math.PI/180};
+function placeGardenReturn(view={}){
+ const rawYaw=Number(view.yaw),rawPitch=Number(view.pitch),offset=Number.isFinite(rawYaw)?((rawYaw%360+360)%360)-180:0;
+ level=0;escapeActive=false;seated=null;
+ camera.position.set(GARDEN_RETURN.x,1.68+terrainHeight(GARDEN_RETURN.x,GARDEN_RETURN.z),GARDEN_RETURN.z);
+ yaw=GARDEN_RETURN.heading-THREE.MathUtils.clamp(offset,-38,38)*Math.PI/180;
+ pitch=GARDEN_RETURN.pitch+THREE.MathUtils.clamp(Number.isFinite(rawPitch)?rawPitch:0,-30,30)*Math.PI/180;
+ fovTransition=null;fovDomeZone=false;setCameraFov(2*Math.atan(1/Math.max(.1,camera.aspect))*180/Math.PI);
+ camera.rotation.set(pitch,yaw,0,'YXZ');
+}
 function warmMeditationGarden(){
  if(gardenFrame)return gardenFrame;
  const u=new URL('elsewhere-meditation-garden.html',location.href);
- u.searchParams.set('build','34');u.searchParams.set('embedded','1');
+ u.searchParams.set('build','35');u.searchParams.set('embedded','1');
  if(gallerySession)u.searchParams.set('gallerySession',gallerySession);
  gardenFrame=document.createElement('iframe');gardenFrame.id='meditation-viewer';gardenFrame.title='Elsewhere meditation garden';
  gardenFrame.allow='autoplay; fullscreen';gardenFrame.allowFullscreen=true;gardenFrame.tabIndex=-1;
@@ -183,27 +194,40 @@ function revealMeditationGarden(){
  if(!gardenRequested||!gardenReady)return;
  gardenRequested=false;gardenActive=true;clearMovement();guidedWalk=null;artworkOrbit=null;
  saveGalleryClock();updateAmbience(0);updatePondAudio();
- gardenFrame.style.opacity='1';gardenFrame.style.pointerEvents='auto';gardenFrame.removeAttribute('aria-hidden');gardenFrame.tabIndex=0;
+ gardenFrame.style.transition='none';gardenFrame.style.opacity='1';gardenFrame.style.pointerEvents='auto';gardenFrame.removeAttribute('aria-hidden');gardenFrame.tabIndex=0;
  gardenFrame.contentWindow.__gardenPlayer?.activate();if(!upstreamAudio)gardenFrame.contentWindow.__gardenPlayer?.setGain(null,1);gardenFrame.contentWindow.__garden?.setView(0,-10);
  gardenFrame.focus();$('meditation-seat').textContent='Sit by the pond';
 }
 function enterMeditationGarden(){
- if(gardenActive)return;saveGalleryClock();gardenRequested=true;warmMeditationGarden();if(!gardenReady)gardenFrame?.contentWindow?.__garden?.retry?.();
+ if(gardenActive||gardenReturning)return;saveGalleryClock();gardenRequested=true;warmMeditationGarden();if(!gardenReady)gardenFrame?.contentWindow?.__garden?.retry?.();
  if(gardenReady)revealMeditationGarden();else $('meditation-seat').textContent='Preparing pond…';
 }
 window.__gardenHost={
- isActive:()=>gardenActive,
+ isActive:()=>gardenActive||gardenReturning,
  ready(){gardenReady=true;revealMeditationGarden()},
  failed(){gardenReady=false;if(gardenRequested){gardenRequested=false;$('meditation-seat').textContent='Retry pond'}},
- returnToGallery(){
-  gardenRequested=false;gardenActive=false;clearMovement();guidedWalk=null;artworkOrbit=null;seated=null;
-  if(document.fullscreenElement===gardenFrame)document.exitFullscreen?.().catch(()=>{});gardenFrame.style.opacity='0';gardenFrame.style.pointerEvents='none';gardenFrame.setAttribute('aria-hidden','true');gardenFrame.tabIndex=-1;
-  // Return to the meditation viewpoint, facing the gallery rather than the entrance.
-  const [x,z]=places.meditation;level=0;escapeActive=false;camera.position.set(x,1.68+terrainHeight(x,z),z);
-  yaw=Math.PI;pitch=0;camera.rotation.set(pitch,yaw,0,'YXZ');lastGalleryGain=-1;
-  prepareGalleryView(performance.now());updateAmbience(0);updatePondAudio();pondReflection?.invalidate();saveGalleryVisit(true);window.focus();
+ async returnToGallery(view={}){
+  if(!gardenActive||gardenReturning||!gardenFrame)return;
+  gardenRequested=false;gardenReturning=true;clearMovement();guidedWalk=null;artworkOrbit=null;seated=null;
+  if(document.fullscreenElement===gardenFrame)try{await document.exitFullscreen()}catch{}
+  // Reposition while the panorama still covers the screen. Resume the 3D
+  // renderer, then fade only after a genuine frame has been rendered.
+  placeGardenReturn(view);gardenActive=false;gardenReturnPending=true;lastGalleryGain=-1;
+  prepareGalleryView(performance.now());updateAmbience(0);updatePondAudio();pondReflection?.invalidate();saveGalleryVisit(true);
+  // If the GPU context is interrupted, reveal the gallery recovery screen rather than trapping the visitor.
+  setTimeout(()=>{if(gardenReturnPending&&!started)fadeGardenReturn()},3500);
  }
+
 };
+function fadeGardenReturn(){
+ if(!gardenReturnPending||!gardenFrame)return;
+ gardenReturnPending=false;const f=gardenFrame,duration=matchMedia('(prefers-reduced-motion: reduce)').matches?80:750;
+ f.style.transition='opacity '+duration+'ms ease-in-out';
+ let finished=false;const finish=()=>{if(finished||!gardenReturning)return;finished=true;gardenReturning=false;f.style.pointerEvents='none';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.style.transition='none';clearMovement();window.focus();renderer?.domElement?.focus?.({preventScroll:true});};
+ f.addEventListener('transitionend',finish,{once:true});setTimeout(finish,duration+160);
+ // Set opacity after the destination frame has been submitted.
+ requestAnimationFrame(()=>{if(gardenReturning)f.style.opacity='0'});
+}
 window.__galleryMusic={
  bridge:()=>getAudioBridge(),token:()=>gallerySession,prepare:()=>warmMeditationGarden(),
  toggle(){const b=getAudioBridge();if(b)b.togglePlayback(gallerySession);else {warmMeditationGarden();gardenFrame.addEventListener('load',()=>gardenFrame.contentWindow.__gardenPlayer?.togglePlayback(),{once:true})}}
@@ -255,7 +279,7 @@ for(const b of document.querySelectorAll('[data-move]')){
  for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,e=>releaseTouch(e.pointerId));
  b.addEventListener('contextmenu',e=>e.preventDefault());
 }
-function inputKey(e,down){if(dialog.open||!started)return;if(down&&e.target?.closest?.('select,input'))return;const k=e.key.toLowerCase();if(k==='escape'&&down&&guidedWalk){stopGuidedWalk();e.preventDefault();return}if(k==='escape'&&down&&artworkOrbit){stopArtworkOrbit();e.preventDefault();return}if(k==='escape'&&down&&seated){standUp();return}const map={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};if(k==='e'&&down&&!e.repeat){pick(renderer.domElement.clientWidth/2,renderer.domElement.clientHeight/2);return}const v=map[k]||k;if('wasd'.includes(v)&&v.length===1){e.preventDefault();if(down){stopArtworkOrbit();stopGuidedWalk()}down?keys.add(v):keys.delete(v)}}
+function inputKey(e,down){if(dialog.open||!started||gardenReturning)return;if(down&&e.target?.closest?.('select,input'))return;const k=e.key.toLowerCase();if(k==='escape'&&down&&guidedWalk){stopGuidedWalk();e.preventDefault();return}if(k==='escape'&&down&&artworkOrbit){stopArtworkOrbit();e.preventDefault();return}if(k==='escape'&&down&&seated){standUp();return}const map={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};if(k==='e'&&down&&!e.repeat){pick(renderer.domElement.clientWidth/2,renderer.domElement.clientHeight/2);return}const v=map[k]||k;if('wasd'.includes(v)&&v.length===1){e.preventDefault();if(down){stopArtworkOrbit();stopGuidedWalk()}down?keys.add(v):keys.delete(v)}}
 window.addEventListener('keydown',e=>inputKey(e,true));window.addEventListener('keyup',e=>inputKey(e,false));
 function material(color,roughness=.72,metalness=0,extra={}){return new THREE.MeshStandardMaterial({color,roughness,metalness,...extra})}
 let stone,wall,ceiling,wood,metal,glass,panel,plinth,softShadow,darkWall,darkFloor,amber,archStone;
@@ -720,7 +744,7 @@ function meadowTexture(){
 let gardenPathOrder=0;
 const gardenPhotoReady={value:0};
 function gardenPath(points,width,mat,closed=false){
- const pathOrder=gardenPathOrder++,pathLift=.028+pathOrder*.006;
+ const pathOrder=gardenPathOrder++,pathLift=.045+pathOrder*.026;
  const curve=new THREE.CatmullRomCurve3(points.map(([x,z])=>new THREE.Vector3(x,0,z)),closed);const n=Math.max(32,Math.ceil(curve.getLength()/.48)),columns=6,vs=[],uv=[],edge=[],idx=[];
  for(let i=0;i<=n;i++){const u=i/n,p=curve.getPointAt(u),t=curve.getTangentAt(u),w=width*(.96+.04*Math.sin(u*Math.PI*12)+.02*Math.sin(u*Math.PI*23));
   for(let j=0;j<=columns;j++){const d=j/columns*2-1,x=p.x+t.z*w*.5*d,z=p.z-t.x*w*.5*d;vs.push(x,terrainHeight(x,z)+pathLift,z);uv.push(x/2.4,z/2.4);edge.push(d);
@@ -1084,7 +1108,7 @@ function buildEntranceSign(){
  const plate=makePlane(w,h,entranceSignMaterial,0,6.25,-27.43,Math.PI);plate.name='Elsewhere brushed steel entrance sign';plate.receiveShadow=true;plate.castShadow=true;plate.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:tex,alphaTest:.12});
 }
 
-function updateGarden(now){if(gardenWater)gardenWater.value=now*.001;updateGardenNature(now);const b=$('meditation-seat');if(b)b.hidden=!(level===0&&camera&&Math.hypot(camera.position.x,camera.position.z+81.4)<2.1&&!liftTravel)}
+function updateGarden(now){if(gardenWater)gardenWater.value=now*.001;updateGardenNature(now);const b=$('meditation-seat');if(b)b.hidden=!(level===0&&camera&&Math.hypot(camera.position.x,camera.position.z+81.4)<MEDITATION_READY_RADIUS&&!liftTravel&&!gardenReturning)}
 
 function marbleTexture(){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=1024;const c=canvas.getContext('2d'),im=c.createImageData(1024,1024),a=im.data;
@@ -1935,29 +1959,34 @@ function buildWorld(){
  // A single terrain mesh uses 1m resolution around walkable grounds, and
  // broad outer skirts beyond the walkable boundary where the lawn fades out.
  const xs=[-109,-80,...Array.from({length:109},(_,i)=>i-54),80,109],zs=[-116,...Array.from({length:169},(_,i)=>i-114),80,102],verts=[],uv=[],indices=[];
- for(const z of zs)for(const x of xs){verts.push(x,terrainHeight(x,z)-.055,z);uv.push((x+109)/218,(z+116)/218)}
+ for(const z of zs)for(const x of xs){verts.push(x,terrainHeight(x,z)-.08,z);uv.push((x+109)/218,(z+116)/218)}
  // Keep both the lift and the descending fire escape clear of the terrain.
  // Subdivide only cells overlapping an opening, retaining the original mesh
  // everywhere else, including the garden over the buried stair corridor.
- const openings=[liftShaft,{x0:UG.stair.x0,x1:UG.stair.x1,z0:UG.stair.z0,z1:exitSouth()}];
- const terrainVertex=(x,z)=>{const k=verts.length/3;verts.push(x,terrainHeight(x,z)-.055,z);uv.push((x+109)/218,(z+116)/218);return k};
+ const openings=[liftShaft,{x0:UG.stair.x0,x1:UG.stair.x1,z0:UG.stair.z0,z1:exitSouth()},
+  // Remove lawn beneath the stone cross-shaped building and its door sill.
+  {x0:-10,x1:10,z0:-27,z1:9},{x0:-30,x1:30,z0:-9,z1:9},{x0:-2.52,x1:2.52,z0:-28,z1:-27}];
+ const terrainVertex=(x,z)=>{const k=verts.length/3;verts.push(x,terrainHeight(x,z)-.08,z);uv.push((x+109)/218,(z+116)/218);return k};
  for(let j=0;j<zs.length-1;j++)for(let i=0;i<xs.length-1;i++){
   const x0=xs[i],x1=xs[i+1],z0=zs[j],z1=zs[j+1];
-  const shaft=openings.find(o=>x1>o.x0&&x0<o.x1&&z1>o.z0&&z0<o.z1);
-  if(!shaft){
+  const cuts=openings.filter(o=>x1>o.x0&&x0<o.x1&&z1>o.z0&&z0<o.z1);
+  if(!cuts.length){
    const a=j*xs.length+i,b=a+1,c=a+xs.length,d=c+1;indices.push(a,c,b,b,c,d);continue;
   }
-  const xc=[x0,...[shaft.x0,shaft.x1].filter(x=>x>x0&&x<x1),x1],zc=[z0,...[shaft.z0,shaft.z1].filter(z=>z>z0&&z<z1),z1];
+  const split=(a,b,values)=>[a,...new Set(values.filter(v=>v>a&&v<b)),b].sort((a,b)=>a-b);
+  const xc=split(x0,x1,cuts.flatMap(o=>[o.x0,o.x1])),zc=split(z0,z1,cuts.flatMap(o=>[o.z0,o.z1]));
   for(let m=0;m<zc.length-1;m++)for(let n=0;n<xc.length-1;n++){
    const l=xc[n],r=xc[n+1],f=zc[m],b=zc[m+1],x=(l+r)/2,z=(f+b)/2;
-   if(x>shaft.x0&&x<shaft.x1&&z>shaft.z0&&z<shaft.z1)continue;
+   if(cuts.some(o=>x>o.x0&&x<o.x1&&z>o.z0&&z<o.z1))continue;
    const a=terrainVertex(l,f),c=terrainVertex(l,b),d=terrainVertex(r,b),q=terrainVertex(r,f);indices.push(a,c,q,q,c,d);
   }
  }
  const groundGeo=new THREE.BufferGeometry();groundGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));groundGeo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));groundGeo.setIndex(indices);groundGeo.computeVertexNormals();groundGeo.computeBoundingSphere();const ground=new THREE.Mesh(groundGeo,lawn);ground.name='Gently contoured garden landscape';ground.receiveShadow=true;scene.add(ground);
- const pathMat=material(0xffffff,.86,0,{map:gardenGroundTexture('gravel'),side:THREE.DoubleSide});
+ const pathMat=material(0xffffff,.86,0,{map:gardenGroundTexture('gravel'),side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+ floorPlane(5.04,1,0,-.006,-27.5,stone);
  // A continuous, walkable courtyard circuit surrounds the actual museum footprint.
- gardenPath([[0,-32],[-21,-30],[-38,-15],[-35,-2],[-37,9],[-29,19],[-17,34],[0,38],[16,34],[24,22],[39,9],[39,-15],[22,-30],[0,-32],[-6.2,-35],[-8.8,-44],[-6.2,-51.3],[0,-54.3],[6.2,-51.3],[8.8,-44],[6.2,-35]],2.7,pathMat,true);
+ gardenPath([[0,-32],[-21,-30],[-38,-15],[-35,-2],[-37,9],[-29,19],[-17,34],[0,38],[16,34],[24,22],[39,9],[39,-15],[22,-30]],2.7,pathMat,true);
+ gardenPath([[0,-32],[-6.2,-35],[-8.8,-44],[-6.2,-51.3],[0,-54.3],[6.2,-51.3],[8.8,-44],[6.2,-35]],2.7,pathMat,true);
  // No path to the meditation area: walk naturally across the lawn.
  setupSky();
  // The distant forest is the photograph. Leave the lawn open and let
@@ -2736,7 +2765,7 @@ function syncRoomURL(n){
 }
 function restoreRoomLink(){
  const slug=new URL(location.href).searchParams.get('room');
- if(slug==='meditation-return'){const [x,z]=places.meditation;level=0;escapeActive=false;camera.position.set(x,1.68+terrainHeight(x,z),z);yaw=Math.PI;pitch=0;camera.rotation.set(pitch,yaw,0,'YXZ');return true;}
+ if(slug==='meditation-return'){const q=new URL(location.href).searchParams;placeGardenReturn({yaw:q.get('gardenYaw')??180,pitch:q.get('gardenPitch')??0});return true;}
  if(slug==='entrance'){level=0;escapeActive=false;const [x,z]=places.garden;camera.position.set(x,1.68+terrainHeight(x,z),z);yaw=Math.PI;pitch=0;camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);return true;}
  const n=Object.keys(roomSlugs).find(k=>roomSlugs[k]===slug);if(!n)return false;
  const d=n==='terrace'?{floor:2,point:[9.8*1.1*Math.cos(TERRACE_A),8.75*1.1*Math.sin(TERRACE_A),-TERRACE_A]}:n==='escape'?{floor:-1,point:[(UG.stair.x0+UG.stair.x1)/2,UG.stair.z1-2,0]}:guideDestination(n);
@@ -2785,9 +2814,9 @@ function updateRenderBusy(now){const el=$('render-busy');if(el&&!el.hidden&&now>
 function frame(now){requestAnimationFrame(frame);if(!started||document.hidden||gardenActive){last=now;return}const elapsed=now-(last||now),dt=Math.min(.05,elapsed/1000);last=now;if(elapsed>180&&elapsed<3500&&!dialog.open&&!liftTravel&&!lastRenderLift)markRenderBusy(300);updateRenderBusy(now);
  if(guideStatusUntil&&now>=guideStatusUntil){guideStatusUntil=0;showGuideStatus('');guideStatusUntil=0}
  if(guidedWalk)advanceGuidedWalk(dt);else if(artworkOrbit)advanceArtworkOrbit(dt);
- if(!guidedWalk&&!artworkOrbit&&!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
+ if(!gardenReturning&&!guidedWalk&&!artworkOrbit&&!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
- updateLift(now,dt);updateUgDoors(dt);const p=camera.position;setRoom(currentGalleryRoom());updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();saveGalleryVisit();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='meditation'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const inLift=!!liftTravel,wasLift=lastRenderLift;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;lastRenderLift=inLift;if(transition&&!inLift&&!wasLift){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly&&pondReflection?.refresh(camera)==='deferred')return;scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);renderer.render(scene,camera);window.ElsewhereVision?.paint(renderer.domElement);if(!projectionOnly&&!ug.below&&!inLift)updateProjected();else if(ug.below||inLift)for(const a of projected)if(a.img.style.display!=='none')a.img.style.display='none'}
+ updateLift(now,dt);updateUgDoors(dt);const p=camera.position;setRoom(currentGalleryRoom());updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();saveGalleryVisit();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='meditation'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const inLift=!!liftTravel,wasLift=lastRenderLift;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;lastRenderLift=inLift;if(transition&&!inLift&&!wasLift){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly&&pondReflection?.refresh(camera)==='deferred')return;scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);renderer.render(scene,camera);if(gardenReturnPending)fadeGardenReturn();window.ElsewhereVision?.paint(renderer.domElement);if(!projectionOnly&&!ug.below&&!inLift)updateProjected();else if(ug.below||inLift)for(const a of projected)if(a.img.style.display!=='none')a.img.style.display='none'}
 }
 // Loading progress is driven by actual preparation phases and tracked assets.
 let galleryLoadingManager=null,loadingPercent=0,returningGallery=false;
