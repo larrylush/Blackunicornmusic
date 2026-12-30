@@ -88,7 +88,7 @@ function openProducerDeck(){
   if(leavingForProducerDeck)return;
   leavingForProducerDeck=true;clearMovement();saveGalleryVisit(true);saveGalleryClock();
   const url=new URL('elsewhere-mps.html',location.href);
-  url.searchParams.set('build','40');if(gallerySession)url.searchParams.set('gallerySession',gallerySession);
+  url.searchParams.set('build','41');if(gallerySession)url.searchParams.set('gallerySession',gallerySession);
   // Release the preloaded garden and gallery GPU context before loading the large deck.
   started=false;try{if(gardenFrame){gardenFrame.remove();gardenFrame=null;gardenReady=false}}catch{}
   try{renderer?.dispose();renderer?.forceContextLoss()}catch{}
@@ -186,13 +186,13 @@ function placeGardenReturn(view={}){
  camera.position.set(GARDEN_RETURN.x,1.68+terrainHeight(GARDEN_RETURN.x,GARDEN_RETURN.z),GARDEN_RETURN.z);
  yaw=GARDEN_RETURN.heading-THREE.MathUtils.clamp(offset,-38,38)*Math.PI/180;
  pitch=GARDEN_RETURN.pitch+THREE.MathUtils.clamp(Number.isFinite(rawPitch)?rawPitch:0,-30,30)*Math.PI/180;
- fovTransition=null;fovDomeZone=false;setCameraFov(2*Math.atan(1/Math.max(.1,camera.aspect))*180/Math.PI);
+ fovTransition=null;fovDomeZone=false;visionFovBlend=window.ElsewhereVision?.active()?1:0;setCameraFov(2*Math.atan(1/Math.max(.1,camera.aspect))*180/Math.PI);
  camera.rotation.set(pitch,yaw,0,'YXZ');
 }
 function warmMeditationGarden(){
  if(gardenFrame)return gardenFrame;
  const u=new URL('elsewhere-meditation-garden.html',location.href);
- u.searchParams.set('build','40');u.searchParams.set('embedded','1');
+ u.searchParams.set('build','41');u.searchParams.set('embedded','1');
  if(gallerySession)u.searchParams.set('gallerySession',gallerySession);
  gardenFrame=document.createElement('iframe');gardenFrame.id='meditation-viewer';gardenFrame.title='Elsewhere meditation garden';
  gardenFrame.allow='autoplay; fullscreen';gardenFrame.allowFullscreen=true;gardenFrame.tabIndex=-1;
@@ -2993,12 +2993,15 @@ function controls(){
 
 }
 const quality='standard';
-let fovDomeZone=false,fovTransition=null;
-function setCameraFov(value){value=THREE.MathUtils.clamp(value,45,90);camera.fov=value;camera.updateProjectionMatrix();$('fov-slider').value=String(Math.round(value));$('fov-value').textContent=Math.round(value)+'°'}
+let fovDomeZone=false,fovTransition=null,normalCameraFov=Number($('fov-slider').value)||60,visionFovBlend=window.ElsewhereVision?.active()?1:0;
+function applyCameraFov(){const u=visionFovBlend*visionFovBlend*(3-2*visionFovBlend),fov=normalCameraFov+(120-normalCameraFov)*u;if(Math.abs(camera.fov-fov)>.0005){camera.fov=fov;camera.updateProjectionMatrix()}const label=Math.round(fov)+'°';if($('fov-value').textContent!==label)$('fov-value').textContent=label;}
+function setCameraFov(value){normalCameraFov=THREE.MathUtils.clamp(value,45,90);$('fov-slider').value=String(Math.round(normalCameraFov));applyCameraFov()}
 function updateCameraFov(dt){
  const inside=!level&&!liftTravel&&stairProgress===null&&isDome(camera.position.x,camera.position.z);
- if(inside!==fovDomeZone){fovDomeZone=inside;fovTransition={from:camera.fov,to:inside?90:60,elapsed:0}}
+ if(inside!==fovDomeZone){fovDomeZone=inside;fovTransition={from:normalCameraFov,to:inside?90:60,elapsed:0}}
  if(fovTransition){const t=fovTransition;t.elapsed+=dt;const u=Math.min(1,t.elapsed/.8);setCameraFov(t.from+(t.to-t.from)*u*u*(3-2*u));if(u===1)fovTransition=null}
+ // The virtual vision overrides the active camera in every room, including the dome.
+ const target=window.ElsewhereVision?.active()?1:0,step=Math.max(0,dt)/.65;visionFovBlend=target?Math.min(1,visionFovBlend+step):Math.max(0,visionFovBlend-step);applyCameraFov();
 }
 function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;renderer.setPixelRatio(lowRes?Math.min(window.devicePixelRatio||1,.75,Math.sqrt(620000/(w*h))):Math.min(window.devicePixelRatio||1,1.5,Math.sqrt(3600000/(w*h))));renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
 let last=0,renderBusyUntil=0,lastRenderMask=null,lastRenderZone=null,lastRenderLift=false;
@@ -3010,7 +3013,7 @@ function saveGalleryVisit(force=false){
  if(!mobileVisitor||!started||!camera)return;
  const now=performance.now();if(!force&&now-lastVisitWrite<1000)return;lastVisitWrite=now;
  const p=camera.position;
- const data={floor:level,x:p.x,y:p.y,z:p.z,yaw,pitch,fov:camera.fov,room,seat:!!seated,escape:escapeActive,
+ const data={floor:level,x:p.x,y:p.y,z:p.z,yaw,pitch,fov:normalCameraFov,room,seat:!!seated,escape:escapeActive,
   lift:liftTravel?{from:liftTravel.from,to:liftTravel.to,elapsed:liftTravel.elapsed,startX:liftTravel.startX,startZ:liftTravel.startZ}:null};
  const json=JSON.stringify(data);if(json===lastVisitJSON)return;
  try{localStorage.setItem(visitKey,json);lastVisitJSON=json}catch{}
