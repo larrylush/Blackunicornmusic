@@ -62,15 +62,17 @@
    sceneCtx.setTransform(1,0,0,1,0,0);sceneCtx.globalCompositeOperation='source-over';sceneCtx.filter='none';
    sceneCtx.drawImage(source,0,0,w,h);if(life)sceneCtx.drawImage(life,0,0,w,h);
    const shortest=Math.min(w,h);
-   const strength=shortest*(.012+.019*(.5+.5*Math.sin(t*.19+.9*Math.sin(t*.047))));
-   const angle=t*.11+.9*Math.sin(t*.063);
+   // Independent slow depth and angle modulation, with no sudden transitions.
+   const depth=.5+.5*Math.sin(t*.093+1.25*Math.sin(t*.027));
+   const strength=shortest*(.008+.047*depth);
+   const angle=t*.075+1.55*Math.sin(t*.052)+.43*Math.sin(t*.173);
    const dx=Math.cos(angle)*strength,dy=Math.sin(angle)*strength;
-   const breathing=shortest*.004*Math.sin(t*.13);
+   const breathing=shortest*.009*Math.sin(t*.13);
    // Three independently refracted colour channels, no mirrored or repeated image.
    const channels=[
-    ['#ff0000',dx,dy,1.022+.008*Math.sin(t*.09)],
+    ['#ff0000',dx,dy,1.012+.028*depth+.008*Math.sin(t*.09)],
     ['#00ff00',-.18*dx,.22*dy,1.010],
-    ['#0000ff',-dx*.90+breathing,-dy*.90,1.028+.009*Math.cos(t*.11)]
+    ['#0000ff',-dx*.90+breathing,-dy*.90,1.014+.036*depth+.009*Math.cos(t*.11)]
    ];
    ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.filter='none';
    ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);
