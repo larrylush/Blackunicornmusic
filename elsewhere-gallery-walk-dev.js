@@ -179,7 +179,7 @@ function planGuidedLeg(){const g=guidedWalk;if(!g||liftTravel)return;
  setGuidePath(g,'walk',{x:g.point[0],z:g.point[1]},'Walking to '+names[g.name]);
 }
 const MEDITATION_GARDEN_CUT=false;
-let gardenFrame=null,gardenActive=false,gardenRequested=false,gardenReady=false,gardenReturning=false,gardenReturnPending=false;
+let gardenFrame=null,gardenActive=false,gardenRequested=false,gardenReady=false,gardenReturning=false,gardenReturnPending=false,gardenPrewarmRequested=false,gardenPrefetchRequested=false,gardenWarmAttempted=false,gardenLoadTimer=null,gardenCancelButton=null;
 const MEDITATION_READY_RADIUS=18.0;
 const GARDEN_RETURN={x:26,z:-78,heading:Math.PI-Math.atan2(26,78),pitch:4.5*Math.PI/180};
 function placeGardenReturn(view={}){
@@ -194,16 +194,44 @@ function placeGardenReturn(view={}){
 function warmMeditationGarden(){
  if(gardenFrame)return gardenFrame;
  const u=new URL('elsewhere-meditation-garden-dev.html',location.href);
- u.searchParams.set('build','46');u.searchParams.set('embedded','1');u.searchParams.set('deferGraphics','1');
+ u.searchParams.set('build','48');u.searchParams.set('embedded','1');u.searchParams.set('deferGraphics','1');
  if(gallerySession)u.searchParams.set('gallerySession',gallerySession);
  gardenFrame=document.createElement('iframe');gardenFrame.id='meditation-viewer';gardenFrame.title='Elsewhere meditation garden';
  gardenFrame.allow='autoplay; fullscreen';gardenFrame.allowFullscreen=true;gardenFrame.tabIndex=-1;
  gardenFrame.setAttribute('aria-hidden','true');
  gardenFrame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:10000;opacity:0;pointer-events:none;background:#101914;';
+ gardenFrame.addEventListener('load',()=>{
+  try{
+   if(gardenRequested||gardenPrewarmRequested)gardenFrame.contentWindow.__garden?.startGraphics?.();
+   else if(gardenPrefetchRequested)gardenFrame.contentWindow.__garden?.prefetchGraphics?.();
+  }catch(error){console.warn('Meditation garden startup:',error)}
+ });
  gardenFrame.src=u.href;document.body.append(gardenFrame);return gardenFrame;
+}
+function requestGardenGraphics(){
+ const frame=warmMeditationGarden();
+ try{frame.contentWindow.__garden?.startGraphics?.()}catch(error){console.warn('Meditation garden startup:',error)}
+}
+function hideGardenCancel(){if(gardenCancelButton)gardenCancelButton.hidden=true}
+function showGardenCancel(){
+ if(!gardenCancelButton){const b=document.createElement('button');b.type='button';b.className='pill';b.textContent='Back to gallery';b.style.cssText='position:fixed;left:50%;bottom:32px;transform:translateX(-50%);z-index:10001;pointer-events:auto;background:#13201c;color:white';b.onclick=()=>{try{gardenFrame?.contentWindow?.__garden?.cancelGraphics?.()}catch{}gardenEntryFailed('Entry cancelled')};document.body.append(b);gardenCancelButton=b}
+ gardenCancelButton.hidden=false;
+}
+function gardenEntryFailed(reason){
+ hideGardenCancel();
+ if(gardenLoadTimer!==null){clearTimeout(gardenLoadTimer);gardenLoadTimer=null}
+ gardenReady=false;gardenPrewarmRequested=false;
+ if(gardenRequested){
+  console.warn('Meditation garden:',reason||'Graphics startup failed');
+  gardenRequested=false;clearMovement();
+  if(gardenFrame){gardenFrame.style.opacity='0';gardenFrame.style.pointerEvents='none'}
+  if($('meditation-seat'))$('meditation-seat').textContent='Retry pond';
+ }
 }
 function revealMeditationGarden(){
  if(!gardenRequested||!gardenReady)return;
+ hideGardenCancel();
+ if(gardenLoadTimer!==null){clearTimeout(gardenLoadTimer);gardenLoadTimer=null}
  gardenRequested=false;gardenActive=true;clearMovement();guidedWalk=null;artworkOrbit=null;
  saveGalleryClock();updateAmbience(0);updatePondAudio();
  gardenFrame.style.transition='none';gardenFrame.style.opacity='1';gardenFrame.style.pointerEvents='auto';gardenFrame.removeAttribute('aria-hidden');gardenFrame.tabIndex=0;
@@ -211,14 +239,27 @@ function revealMeditationGarden(){
  gardenFrame.focus();$('meditation-seat').textContent='Sit by the pool';
 }
 function enterMeditationGarden(){
- if(gardenActive||gardenReturning)return;saveGalleryClock();gardenRequested=true;warmMeditationGarden();if(!gardenReady)gardenFrame?.contentWindow?.__garden?.retry?.();
- if(gardenReady)revealMeditationGarden();else $('meditation-seat').textContent='Preparing pond…';
+ if(gardenActive||gardenReturning||gardenRequested)return;
+ saveGalleryClock();gardenRequested=true;clearMovement();guidedWalk=null;artworkOrbit=null;
+ const frame=warmMeditationGarden();
+ if(gardenReady){revealMeditationGarden();return}
+ // Make the loading iframe visible so its first animation frame cannot be
+ // deferred simply because it is transparent. The gallery pauses drawing
+ // while the requested pond is loading; its audio bridge remains resident.
+ frame.style.transition='none';frame.style.opacity='1';frame.style.pointerEvents='none';showGardenCancel();
+ $('meditation-seat').textContent='Preparing pond…';
+ requestGardenGraphics();
+ gardenLoadTimer=setTimeout(()=>{
+  if(!gardenRequested)return;
+  try{frame.contentWindow.__garden?.cancelGraphics?.()}catch{}
+  gardenEntryFailed('Loading timed out; retry available');
+ },90000);
 }
 window.__gardenHost={
  isActive:()=>gardenActive||gardenReturning,
- wantsGraphics:()=>gardenRequested||gardenActive||gardenReturning,
+ wantsGraphics:()=>gardenRequested||gardenPrewarmRequested||gardenActive||gardenReturning,
  ready(){gardenReady=true;revealMeditationGarden()},
- failed(){gardenReady=false;if(gardenRequested){gardenRequested=false;$('meditation-seat').textContent='Retry pond'}},
+ failed(reason){gardenEntryFailed(reason)},
  async returnToGallery(view={}){
   if(!gardenActive||gardenReturning||!gardenFrame)return;
   gardenRequested=false;gardenReturning=true;clearMovement();guidedWalk=null;artworkOrbit=null;seated=null;
@@ -292,7 +333,12 @@ for(const b of document.querySelectorAll('[data-move]')){
  for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,e=>releaseTouch(e.pointerId));
  b.addEventListener('contextmenu',e=>e.preventDefault());
 }
-function inputKey(e,down){if(dialog.open||!started||gardenReturning)return;if(down&&e.target?.closest?.('select,input'))return;const k=e.key.toLowerCase();if(k==='escape'&&down&&guidedWalk){stopGuidedWalk();e.preventDefault();return}if(k==='escape'&&down&&artworkOrbit){stopArtworkOrbit();e.preventDefault();return}if(k==='escape'&&down&&seated){standUp();return}const map={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};if(k==='e'&&down&&!e.repeat){pick(renderer.domElement.clientWidth/2,renderer.domElement.clientHeight/2);return}const v=map[k]||k;if('wasd'.includes(v)&&v.length===1){e.preventDefault();if(down){stopArtworkOrbit();stopGuidedWalk()}down?keys.add(v):keys.delete(v)}}
+function inputKey(e,down){if(dialog.open||!started||gardenReturning)return;const k=e.key.toLowerCase();
+ if(down&&!e.repeat&&(k==='?'||e.code==='Slash'&&e.shiftKey)&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+  const t=e.target,typing=t?.isContentEditable||t?.tagName==='TEXTAREA'||t?.tagName==='INPUT'&&!['range','checkbox','radio','button'].includes(t.type);
+  if(!typing){e.preventDefault();showPerfOverlay();return}
+ }
+ if(k==='escape'&&down&&gardenRequested){try{gardenFrame?.contentWindow?.__garden?.cancelGraphics?.()}catch{}gardenEntryFailed('Entry cancelled');e.preventDefault();return}if(down&&e.target?.closest?.('select,input'))return;if(k==='escape'&&down&&guidedWalk){stopGuidedWalk();e.preventDefault();return}if(k==='escape'&&down&&artworkOrbit){stopArtworkOrbit();e.preventDefault();return}if(k==='escape'&&down&&seated){standUp();return}const map={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};if(k==='e'&&down&&!e.repeat){pick(renderer.domElement.clientWidth/2,renderer.domElement.clientHeight/2);return}const v=map[k]||k;if('wasd'.includes(v)&&v.length===1){e.preventDefault();if(down){stopArtworkOrbit();stopGuidedWalk()}down?keys.add(v):keys.delete(v)}}
 window.addEventListener('keydown',e=>inputKey(e,true));window.addEventListener('keyup',e=>inputKey(e,false));
 function material(color,roughness=.72,metalness=0,extra={}){return new THREE.MeshStandardMaterial({color,roughness,metalness,...extra})}
 let stone,wall,ceiling,wood,metal,glass,panel,plinth,softShadow,darkWall,darkFloor,amber,archStone;
@@ -1265,7 +1311,17 @@ function buildEntranceSign(){
  const plate=makePlane(w,h,entranceSignMaterial,0,6.25,-27.43,Math.PI);plate.name='Elsewhere brushed steel entrance sign';plate.receiveShadow=true;plate.castShadow=true;plate.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:tex,alphaTest:.12});
 }
 
-function updateMeditationControl(){const b=$('meditation-seat');if(!b)return;const p=camera?.position,near=p&&(Math.hypot(p.x,p.z+81.4)<MEDITATION_READY_RADIUS||Math.hypot(p.x-GARDEN_RETURN.x,p.z-GARDEN_RETURN.z)<13.5);b.hidden=!(level===0&&near&&!liftTravel&&!gardenReturning&&!gardenActive)}
+function updateMeditationControl(){
+ const b=$('meditation-seat');if(!b)return;const p=camera?.position,near=p&&(Math.hypot(p.x,p.z+81.4)<MEDITATION_READY_RADIUS||Math.hypot(p.x-GARDEN_RETURN.x,p.z-GARDEN_RETURN.z)<13.5);
+ b.hidden=!(level===0&&near&&!liftTravel&&!gardenReturning&&!gardenActive);
+ // On the approach, warm only network bytes on mobile, or graphics on
+ // desktop. No panorama allocation while walking around the building.
+ if(!gardenWarmAttempted&&level===0&&!liftTravel&&p&&(Math.hypot(p.x,p.z+81.4)<27||Math.hypot(p.x-GARDEN_RETURN.x,p.z-GARDEN_RETURN.z)<22)){
+  gardenWarmAttempted=true;
+  if(mobileVisitor||lowRes){gardenPrefetchRequested=true;const f=warmMeditationGarden();try{f.contentWindow.__garden?.prefetchGraphics?.()}catch{}}
+  else {gardenPrewarmRequested=true;requestGardenGraphics()}
+ }
+}
 function updateGarden(now){if(gardenWater)gardenWater.value=now*.001;updateGardenNature(now);updateMeditationControl()}
 
 function marbleTexture(){
@@ -1952,10 +2008,8 @@ function makeBasementMarbleReflection(y){
   viewCamera.updateMatrixWorld(true);frustum.setFromProjectionMatrix(viewProj.multiplyMatrices(viewCamera.projectionMatrix,viewCamera.matrixWorldInverse));
   if(!force&&!floors.some(f=>f.visible&&frustum.intersectsObject(f)))return;
   const now=performance.now(),aspect=viewCamera.aspect||1,reduced=lowRes||mobileVisitor;
-  // Keep the gallery reflection live; use a smaller, rate-limited pass at
-  // lift/theatre entrances and during sustained frame pressure.
-  const interval=budget?Math.max(80,renderCost*4):reduced?Math.max(50,renderCost*3):frameAverage>30?Math.max(34,renderCost*2.5):0;
-  if(!force&&!dirty&&last>=0&&now-last<interval)return;
+  // Refresh from the current camera on EVERY visible main-scene frame.
+  // Resolution may adapt on slow devices, but never throttle the cadence.
   if(now-lastResize>1800||lastAspect!==aspect||last===-1||dirty){
    const nativeLong=Math.max(renderer.domElement?.width||1440,renderer.domElement?.height||900);
    const desired=budget?(reduced?384:768):reduced?512:frameAverage>38||renderCost>20?768:frameAverage>26||renderCost>12?1024:1440;
@@ -2930,7 +2984,7 @@ function addNightLighting(){
   const glow=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),glowMat);glow.position.set(x,.77,z);scene.add(glow)
  }
 }
-let activeLightLevel='',libraryDimmerOverride=null,buildingLightLevel=.25,readingLampOn=true,sunBaseIntensity=0;
+let activeLightLevel='',libraryDimmerOverride=null,buildingLightLevel=.25,readingLampOn=true,sunBaseIntensity=0,sculptureFade=0;
 try{const saved=localStorage.getItem('elsewhere-ambient-light-v1');if(saved!==null&&Number.isFinite(Number(saved)))buildingLightLevel=Math.max(0,Math.min(1,Number(saved)))}catch{}
 function syncBuildingDimmer(){const value=Math.round(buildingLightLevel*100),input=$('building-light-slider'),output=$('building-light-value');if(input)input.value=String(value);if(output)output.textContent=value+'%'}
 function syncReadingLamp(){const b=$('reading-lamp');if(!b)return;const hidden=level!==2||!!liftTravel||room==='terrace';if(b.hidden!==hidden)b.hidden=hidden;const label=readingLampOn?'Reading lamp on':'Reading lamp off';if(b.textContent!==label){b.textContent=label;b.setAttribute('aria-pressed',String(readingLampOn))}}
@@ -2972,16 +3026,42 @@ function updateLibraryLighting(){
  if(sunLight)sunLight.intensity=sunBaseIntensity;
  if(glass)glass.emissiveIntensity=.20*nightAmount*master*lightFactor;
 }
+function sculptureLightTarget(){
+ if(liftVisibleFloor()!==0)return 0;
+ if(!leanGalleryLighting||room==='west')return 1;
+ if(room!=='atrium')return 0;
+ // Start well before the Gallery II arch, reaching full brightness before
+ // the visitor crosses the threshold. No hard cutoff at the doorway.
+ const p=camera.position;
+ return (1-THREE.MathUtils.smoothstep(p.x,-7.5,-1))*(1-THREE.MathUtils.smoothstep(Math.abs(p.z),4,8));
+}
+function updateSculptureLighting(dt,snap=false){
+ const target=sculptureLightTarget(),old=sculptureFade;
+ if(snap||liftVisibleFloor()!==0||!leanGalleryLighting)sculptureFade=target;
+ else {
+  const delta=target-old,step=Math.max(0,dt)*1.3;
+  sculptureFade=Math.abs(delta)<=step?target:old+Math.sign(delta)*step;
+ }
+ let changed=Math.abs(old-sculptureFade)>.000001;
+ for(const [l,base] of interiorLights){
+  if(!l.userData.sculptureAccent)continue;
+  const visible=liftVisibleFloor()===0&&sculptureFade>.0001;
+  if(l.visible!==visible){l.visible=visible;changed=true}
+  const intensity=base*sculptureFade;if(l.intensity!==intensity){l.intensity=intensity;changed=true}
+ }
+ if(changed)syncArchitecturalFixtures();
+}
 function updateLightVisibility(){
  // Keep each landing lit exactly as it is when visited on foot. Switch the light
  // bank only in the enclosed part of the shaft, not while a doorway is visible.
  const activeFloor=liftVisibleFloor(),floorVisible=f=>f===activeFloor;
- const p=camera.position,westPeek=room==='west'||room==='atrium'&&p.x<-4.5&&Math.abs(p.z)<4.0;
+ const p=camera.position;
  const exteriorAllowed=!leanGalleryLighting||['garden','terrace','sauna','meditation','library','escape'].includes(room)||room==='north'&&p.z<-21&&Math.abs(p.x)<6;
- const key=activeFloor+'|'+(nightAmount>.015)+'|'+(daylight>.015)+'|'+(libraryOverheadLevel()>.001)+'|'+room+'|'+westPeek+'|'+exteriorAllowed+'|'+buildingLightLevel+'|'+readingLampOn;if(activeLightLevel===key)return;activeLightLevel=key;
+ const key=activeFloor+'|'+(nightAmount>.015)+'|'+(daylight>.015)+'|'+(libraryOverheadLevel()>.001)+'|'+room+'|'+exteriorAllowed+'|'+buildingLightLevel+'|'+readingLampOn;if(activeLightLevel===key)return;activeLightLevel=key;
  for(const [l] of interiorLights){
   if(l.parent===liftCabin){l.visible=true;continue}
-  if(l.userData.noLiveLight||leanGalleryLighting&&l.userData.sculptureAccent&&!westPeek){l.visible=false;continue}
+  if(l.userData.noLiveLight){l.visible=false;continue}
+  if(l.userData.sculptureAccent){l.visible=floorVisible(0)&&sculptureFade>.0001;continue}
   const pos=l.getWorldPosition(new THREE.Vector3()),floor=l.userData.fixtureFloor??(pos.y>=LEVEL*2-.5?2:pos.y>=LEVEL-.5?1:0);
   l.visible=floorVisible(floor)&&(!(l.userData.muralAccent||l.userData.rackAccent)||room==='shop')&&(l.userData.sculptureAccent||l.userData.libraryReadingLamp?(!l.userData.libraryReadingLamp||readingLampOn):buildingLightLevel>.001)&&(l.userData.libraryOverhead?libraryOverheadLevel()>.001:(!l.userData.libraryDaylight||daylight>.015));
  }
@@ -2997,7 +3077,8 @@ function applyBuildingLights(){
  if(entranceSignMaterial)entranceSignMaterial.emissiveIntensity=.20*nightAmount*buildingLightLevel;
  for(const sign of roomSignLighting){sign.mat.emissiveIntensity=(.13+.24*nightAmount)*buildingLightLevel;sign.glow.opacity=(.25+.49*nightAmount)*buildingLightLevel}
  for(const [light,base] of interiorLights){
-  if(light.parent===liftCabin||light.userData.sculptureAccent){light.intensity=base;continue}
+  if(light.parent===liftCabin){light.intensity=base;continue}
+  if(light.userData.sculptureAccent){light.intensity=base*sculptureFade;continue}
   if(light.userData.libraryReadingLamp){light.intensity=readingLampOn?base*(.94+nightAmount*.62):0;light.visible=level===2&&readingLampOn;continue}
   const factor=light.userData.libraryOverhead?.94*libraryOverheadLevel():light.userData.libraryDaylight?.94*libraryDayFactor():.94+nightAmount*.25;
   light.intensity=base*factor*buildingLightLevel;
@@ -3311,11 +3392,23 @@ function updateCameraFov(dt){
 }
 function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;renderer.setPixelRatio(lowRes?Math.min(window.devicePixelRatio||1,.75,Math.sqrt(620000/(w*h))):Math.min(window.devicePixelRatio||1,mobileVisitor?1:1.5,Math.sqrt((mobileVisitor?1100000:3600000)/(w*h))));renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
 let last=0,renderBusyUntil=0,lastRenderMask=null,lastRenderZone=null,lastRenderLift=false;
-const perfDebug=new URLSearchParams(location.search).get('perf')==='1';let perfNode=null,perfAvg=16.7,perfLast=0,perfLosses=0;
+// Hidden during a normal visit. The explicit perf=1 URL remains pinned for
+// mobile testing; pressing ? on a normal visit shows the overlay for five seconds.
+const perfPinned=new URLSearchParams(location.search).get('perf')==='1';let perfNode=null,perfAvg=16.7,perfLast=-Infinity,perfLosses=0,perfUntil=0,perfTimer=null;
+function showPerfOverlay(){
+ const now=performance.now();perfUntil=now+5000;perfLast=-Infinity;
+ if(perfTimer!==null)clearTimeout(perfTimer);
+ updatePerfOverlay(now,0);
+ perfTimer=setTimeout(()=>{if(!perfPinned&&perfNode)perfNode.hidden=true;perfTimer=null},5000);
+}
 function updatePerfOverlay(now,elapsed){
- if(!perfDebug)return;if(elapsed>0&&elapsed<1000)perfAvg=perfAvg*.9+elapsed*.1;
+ // Keep the frame average accurate even while the overlay is hidden, but do
+ // no scene traversal or DOM work unless it is actually on screen.
+ if(elapsed>0&&elapsed<1000)perfAvg=perfAvg*.9+elapsed*.1;
+ if(!perfPinned&&now>=perfUntil){if(perfNode&&!perfNode.hidden)perfNode.hidden=true;return}
  if(now-perfLast<500)return;perfLast=now;
  if(!perfNode){perfNode=document.createElement('div');perfNode.style.cssText='position:fixed;left:8px;top:66px;z-index:10001;padding:6px 9px;background:#131b1cdd;color:white;font:11px monospace;white-space:pre;pointer-events:none;border-radius:4px';document.body.append(perfNode)}
+ perfNode.hidden=false;
  const i=renderer.info;let spots=0,points=0;scene.traverseVisible(o=>{if(!camera.layers.test(o.layers))return;if(o.isSpotLight)spots++;if(o.isPointLight)points++});perfNode.textContent=Math.round(1000/perfAvg)+' fps | '+i.render.calls+' draws | '+Math.round(i.render.triangles/1000)+'k tris\n'+i.memory.textures+' textures | '+i.memory.geometries+' geometries | '+perfLosses+' context losses\n'+spots+' spots | '+points+' points | '+(leanGalleryLighting?'lean':'original')+' / '+muralMode;
 }
 // Store a lightweight checkpoint, not textures or GPU state. Keeping the page
@@ -3383,7 +3476,7 @@ function restoreGalleryVisit(){
  return true;
 }
 function prepareGalleryView(now){
- setRoom(currentGalleryRoom());updateLift(now,0);updateUgDoors(1);updateSlidingDoors(1);updateSunleaf(1);updateSeatUI();syncReadingLamp();updateLightVisibility();
+ setRoom(currentGalleryRoom());updateLift(now,0);updateUgDoors(1);updateSlidingDoors(1);updateSunleaf(1);updateSeatUI();syncReadingLamp();updateLightVisibility();updateSculptureLighting(0,true);
  const ug=updateUnderground(),p=camera.position;camera.layers.set(ug.below?3:0);
  if(ug.needed&&(ug.nearExit||escapeActive)){camera.layers.enable(3);if(escapeActive&&p.y>-1.8)camera.layers.enable(0)}
  scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);camera.updateMatrixWorld(true);
@@ -3391,12 +3484,12 @@ function prepareGalleryView(now){
 // Non-modal, composited indicator. Announce real long frames and give the browser a paint before known heavy transitions.
 function markRenderBusy(ms=300){if(!started||document.hidden)return;renderBusyUntil=Math.max(renderBusyUntil,performance.now()+ms);const el=$('render-busy');if(el&&el.hidden)el.hidden=false;}
 function updateRenderBusy(now){const el=$('render-busy');if(el&&!el.hidden&&now>=renderBusyUntil)el.hidden=true;}
-function frame(now){requestAnimationFrame(frame);if(!started||document.hidden||gardenActive){last=now;return}const elapsed=now-(last||now),dt=Math.min(.05,elapsed/1000);last=now;if(elapsed>180&&elapsed<3500&&!dialog.open&&!liftTravel&&!lastRenderLift)markRenderBusy(300);updateRenderBusy(now);
+function frame(now){requestAnimationFrame(frame);if(!started||document.hidden||gardenActive||gardenRequested){last=now;return}const elapsed=now-(last||now),dt=Math.min(.05,elapsed/1000);last=now;if(elapsed>180&&elapsed<3500&&!dialog.open&&!liftTravel&&!lastRenderLift)markRenderBusy(300);updateRenderBusy(now);
  if(guideStatusUntil&&now>=guideStatusUntil){guideStatusUntil=0;showGuideStatus('');guideStatusUntil=0}
  if(guidedWalk)advanceGuidedWalk(dt);else if(artworkOrbit)advanceArtworkOrbit(dt);
  if(!gardenReturning&&!guidedWalk&&!artworkOrbit&&!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
- updateLift(now,liftTravel?Math.min(.2,elapsed/1000):dt);updateUgDoors(dt);const p=camera.position;setRoom(currentGalleryRoom());updateShopAssets();updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();saveGalleryVisit();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='meditation'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const inLift=!!liftTravel,wasLift=lastRenderLift;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;lastRenderLift=inLift;if(transition&&!inLift&&!wasLift){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly){pondReflection?.sampleFrame(elapsed);pondReflection?.refresh(camera)}scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);if(ug.below&&!escapeActive&&(room==='underground'||room==='extra'||inLift||room==='lift'||(room==='theatre'&&ugDoors.some(d=>Math.abs(d.x+12.08)<.2&&d.open>.015)))){ugMarbleReflection?.sampleFrame(elapsed);if(!inLift||Math.abs(camera.position.y+LEVEL-1.68)<1.25)ugMarbleReflection?.refresh(camera,false,inLift||room==='lift'||room==='theatre')}renderer.render(scene,camera);updatePerfOverlay(now,elapsed);if(gardenReturnPending)fadeGardenReturn();window.ElsewhereVision?.paint(renderer.domElement);if(!projectionOnly&&!ug.below&&!inLift)updateProjected();else if(ug.below||inLift)for(const a of projected)if(a.img.style.display!=='none')a.img.style.display='none'}
+ updateLift(now,liftTravel?Math.min(.2,elapsed/1000):dt);updateUgDoors(dt);const p=camera.position;setRoom(currentGalleryRoom());updateShopAssets();updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();updateSculptureLighting(dt);saveGalleryVisit();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='meditation'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const inLift=!!liftTravel,wasLift=lastRenderLift;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;lastRenderLift=inLift;if(transition&&!inLift&&!wasLift){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly){pondReflection?.sampleFrame(elapsed);pondReflection?.refresh(camera)}scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);if(ug.below&&!escapeActive&&(room==='underground'||room==='extra'||inLift||room==='lift'||(room==='theatre'&&ugDoors.some(d=>Math.abs(d.x+12.08)<.2&&d.open>.015)))){ugMarbleReflection?.sampleFrame(elapsed);ugMarbleReflection?.refresh(camera,false,inLift||room==='lift'||room==='theatre')}renderer.render(scene,camera);updatePerfOverlay(now,elapsed);if(gardenReturnPending)fadeGardenReturn();window.ElsewhereVision?.paint(renderer.domElement);if(!projectionOnly&&!ug.below&&!inLift)updateProjected();else if(ug.below||inLift)for(const a of projected)if(a.img.style.display!=='none')a.img.style.display='none'}
 }
 // Loading progress is driven by actual preparation phases and tracked assets.
 let galleryLoadingManager=null,loadingPercent=0,returningGallery=false;
