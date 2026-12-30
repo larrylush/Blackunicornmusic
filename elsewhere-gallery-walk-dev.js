@@ -3407,7 +3407,8 @@ function updateCameraFov(dt){
  // The virtual vision overrides the active camera in every room, including the dome.
  const target=window.ElsewhereVision?.active()?1:0,step=Math.max(0,dt)/.65;visionFovBlend=target?Math.min(1,visionFovBlend+step):Math.max(0,visionFovBlend-step);applyCameraFov();
 }
-function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;renderer.setPixelRatio(lowRes?Math.min(window.devicePixelRatio||1,.75,Math.sqrt(620000/(w*h))):Math.min(window.devicePixelRatio||1,mobileVisitor?1:1.5,Math.sqrt((mobileVisitor?1100000:3600000)/(w*h))));renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
+// Build 50: match the public canvas resolution; low-res remains available independently.
+function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;renderer.setPixelRatio(lowRes?Math.min(window.devicePixelRatio||1,.75,Math.sqrt(620000/(w*h))):Math.min(window.devicePixelRatio||1,1.5,Math.sqrt(3600000/(w*h))));renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
 let last=0,renderBusyUntil=0,lastRenderMask=null,lastRenderZone=null,lastRenderLift=false;
 // Hidden during a normal visit. The explicit perf=1 URL remains pinned for
 // mobile testing; pressing ? on a normal visit shows the overlay for five seconds.
@@ -3426,7 +3427,7 @@ function updatePerfOverlay(now,elapsed){
  if(now-perfLast<500)return;perfLast=now;
  if(!perfNode){perfNode=document.createElement('div');perfNode.style.cssText='position:fixed;left:8px;top:66px;z-index:10001;padding:6px 9px;background:#131b1cdd;color:white;font:11px monospace;white-space:pre;pointer-events:none;border-radius:4px';document.body.append(perfNode)}
  perfNode.hidden=false;
- const i=renderer.info;let spots=0,points=0;scene.traverseVisible(o=>{if(!camera.layers.test(o.layers))return;if(o.isSpotLight)spots++;if(o.isPointLight)points++});perfNode.textContent=Math.round(1000/perfAvg)+' fps | '+i.render.calls+' draws | '+Math.round(i.render.triangles/1000)+'k tris\n'+i.memory.textures+' textures | '+i.memory.geometries+' geometries | '+perfLosses+' context losses\n'+spots+' spots | '+points+' points | '+(leanGalleryLighting?'lean':'original')+' / '+muralMode;
+ const i=renderer.info;let spots=0,points=0;scene.traverseVisible(o=>{if(!camera.layers.test(o.layers))return;if(o.isSpotLight)spots++;if(o.isPointLight)points++});perfNode.textContent=Math.round(1000/perfAvg)+' fps | '+i.render.calls+' draws | '+Math.round(i.render.triangles/1000)+'k tris\n'+i.memory.textures+' textures | '+i.memory.geometries+' geometries | '+perfLosses+' context losses\n'+spots+' spots | '+points+' points | '+(leanGalleryLighting?'lean':'original')+' / '+muralMode+'\n'+renderer.domElement.width+'×'+renderer.domElement.height+' render | '+renderer.getPixelRatio().toFixed(2)+' DPR | '+(lowRes?'low-res':'normal');
 }
 // Store a lightweight checkpoint, not textures or GPU state. Keeping the page
 // resident preserves the live scene; an OS-evicted tab can reconstruct its view.
@@ -3528,7 +3529,7 @@ async function start(){
   galleryProgress(5,'Starting the gallery…');
   try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js')}catch{THREE=await import('https://unpkg.com/three@0.160.1/build/three.module.js')}
   galleryProgress(12,'Loading the shop catalogue…');await getProducts();
-  renderer=new THREE.WebGLRenderer({antialias:!mobileVisitor,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
+  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
   const manager=new THREE.LoadingManager();galleryLoadingManager=manager;let assetErrors=0,resolveAssets;const assetsReady=new Promise(r=>resolveAssets=r);
   manager.onProgress=(_url,loaded,total)=>galleryProgress(32+52*loaded/Math.max(1,total),'Loading artwork and materials…');
   manager.onError=()=>assetErrors++;manager.onLoad=()=>resolveAssets();
