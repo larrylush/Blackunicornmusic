@@ -334,7 +334,7 @@ function wallAt(x,z,w,d,mat=wall){return box(w,7.4,d,x,3.7,z,mat,{collide:true})
 function horizontal(z,x0,x1,gap=0){if(!gap)return wallAt((x0+x1)/2,z,x1-x0,.30);const mid=(x0+x1)/2;wallAt((x0+mid-gap/2)/2,z,mid-gap/2-x0,.30);wallAt((mid+gap/2+x1)/2,z,x1-mid-gap/2,.30);box(gap,2.1,.30,mid,6.35,z,wall)}
 function vertical(x,z0,z1,gap=0){if(!gap)return wallAt(x,(z0+z1)/2,.30,z1-z0);const mid=(z0+z1)/2;wallAt(x,(z0+mid-gap/2)/2,.30,mid-gap/2-z0);wallAt(x,(mid+gap/2+z1)/2,.30,z1-mid-gap/2);box(.30,2.1,gap,x,6.35,mid,wall)}
 function makePlane(w,h,mat,x,y,z,rot=0,parent=scene){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);m.position.set(x,y,z);m.rotation.y=rot;parent.add(m);return m}
-function lightAt(x,z,power=85){const l=new THREE.PointLight(0xffedcd,power,20,2);l.position.set(x,6.45,z);scene.add(l)}
+function lightAt(x,z,power=85){const l=new THREE.PointLight(0xffedcd,power,20,2);l.position.set(x,6.45,z);l.userData.ceilingFill=true;scene.add(l)}
 function tube(points,radius,mat,parent=scene){const curve=new THREE.CatmullRomCurve3(points);const m=new THREE.Mesh(new THREE.TubeGeometry(curve,Math.min(48,Math.max(14,Math.ceil(curve.getLength()/0.85))),radius,radius>.13?8:6,false),mat);m.castShadow=false;m.receiveShadow=true;parent.add(m);return m}
 function vaultSurface(x,z,w,d,a,b,mat){const v=[],ind=[],uv=[],n=96;for(let i=0;i<=n;i++){const t=a+(b-a)*i/n;for(const end of [-1,1]){v.push(x+w*.5*Math.cos(t),7.18+2.55*Math.sin(t),z+end*d*.5);uv.push(i/n*w*.66,(end+1)/2*d*.42)}if(i<n){const k=i*2;ind.push(k,k+1,k+2,k+1,k+3,k+2)}}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(ind);geo.computeVertexNormals();const m=new THREE.Mesh(geo,mat);m.receiveShadow=true;m.castShadow=mat!==panel;scene.add(m);return m}
 function overhead(x,z,w,d,dark=false){
@@ -471,7 +471,7 @@ function artFrame(item,x,z,rot,floorOffset=0,parent=scene){
 // Art fronts use one unlit colour-accurate texture each; no per-piece light pass.
 function exhibitionWallWash(x,z,rot){
  const target=new THREE.Vector3(x,2.55,z),n=new THREE.Vector3(Math.sin(rot),0,Math.cos(rot));
- const l=new THREE.SpotLight(0xffedda,52,13,Math.PI/3,.9,2);l.position.copy(target).addScaledVector(n,3.8);l.position.y=6.9;l.target.position.copy(target);scene.add(l,l.target);
+ const l=new THREE.SpotLight(0xffedda,52,13,Math.PI/3,.9,2);l.userData.wallWash=true;l.position.copy(target).addScaledVector(n,3.8);l.position.y=6.9;l.target.position.copy(target);scene.add(l,l.target);
 }
 // The same weathered timber back is shared by the rounded sculpture models.
 let sharedDriftwoodBack=null;
@@ -643,31 +643,69 @@ function updateProjected(){
   const ax=B[0]-A[0]+g*B[0],bx=D[0]-A[0]+j*D[0],ay=B[1]-A[1]+g*B[1],by=D[1]-A[1]+j*D[1];const matrix=[ax/100,ay/100,0,g/100,bx/100,by/100,0,j/100,0,0,1,0,A[0],A[1],0,1];if(matrix.some(n=>!Number.isFinite(n))){hide();continue}img.style.display='block';img.style.zIndex=String(1000-Math.round(distance*20));img.style.transform='matrix3d('+matrix.join(',')+')';
  }
 }
+// Performance comparison flags: original restores Build 46's full lighting
+// bank; mural=original isolates the old live mural spots, mural=off omits its image.
+const lightingParams=new URLSearchParams(location.search),leanGalleryLighting=lightingParams.get('lighting')!=='original';
+const muralMode=['original','off','baked'].includes(lightingParams.get('mural'))?lightingParams.get('mural'):(leanGalleryLighting?'baked':'original');
+let muralPlane=null,muralBakedColors=null;
 function buildQuietmanMural(){
  const left=10.15,right=30,w=right-left,h=9.73,x=(left+right)/2,z=8.985;
- const m=material(0xffffff,.94,0,{envMapIntensity:0});
- // A continuous surface follows the barrel vault all the way to its apex.
- // World-space vertical UVs keep lettering straight rather than bending it.
- const vertices=[],uvs=[],indices=[],n=128,a0=Math.acos((left-20)/10);
+ // Baked mode has one colour texture, no live light or shadow calculations.
+ const baked=muralMode!=='original',m=baked?new THREE.MeshBasicMaterial({color:0xffffff,vertexColors:true}):material(0xffffff,.94,0,{envMapIntensity:0});
+ // Preserve the full continuous mural geometry and its world-space artwork UVs.
+ // Baked mode adds a small vertex grid to interpolate the static pools of light.
+ const vertices=[],uvs=[],indices=[],n=baked?64:128,rows=baked?16:1,a0=Math.acos((left-20)/10);
  for(let i=0;i<=n;i++){
   const a=a0*(1-i/n),xx=20+10*Math.cos(a),top=7.18+2.55*Math.sin(a),u=(right-xx)/w;
-  vertices.push(xx,0,z,xx,top,z);uvs.push(u,0,u,top/h);
-  if(i<n){const k=i*2;indices.push(k,k+1,k+2,k+1,k+3,k+2)}
+  for(let j=0;j<=rows;j++){const yy=top*j/rows;vertices.push(xx,yy,z);uvs.push(u,yy/h)}
+  if(i<n)for(let j=0;j<rows;j++){const k=i*(rows+1)+j,next=k+rows+1;indices.push(k,k+1,next,k+1,next+1,next)}
  }
- const plane=surface(vertices,indices,m,uvs,false);plane.visible=false;
- textureLoader.load('assets/images/gallery-materials/quietman-mural.jpg',t=>{
-  limitSceneTexture(t,mobileVisitor||lowRes?2048:4096);
-  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());
-  const imageRatio=t.image.width/t.image.height,wallRatio=w/h;
-  // Preserve the artwork's proportions and crop evenly about QUIETMAN.
-  const rx=Math.min(1,wallRatio/imageRatio),ry=Math.min(1,imageRatio/wallRatio);
-  t.repeat.set(rx,ry);t.offset.set((1-rx)/2,(1-ry)/2);m.map=t;m.needsUpdate=true;plane.visible=true;
- },undefined,()=>{plane.visible=false});
+ const plane=surface(vertices,indices,m,uvs,false);muralPlane=plane;plane.visible=false;plane.receiveShadow=!baked;
+ if(baked)plane.geometry.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(vertices.length),3));
+ if(muralMode!=='off'){
+  const source=baked&&(mobileVisitor||lowRes)?'assets/images/elsewhere-dev/quietman-mural-1536.webp':'assets/images/gallery-materials/quietman-mural.jpg';
+  textureLoader.load(source,t=>{
+   limitSceneTexture(t,baked&&(mobileVisitor||lowRes)?1536:mobileVisitor||lowRes?2048:4096);
+   t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(baked?4:16,renderer.capabilities.getMaxAnisotropy());
+   const imageRatio=t.image.width/t.image.height,wallRatio=w/h;
+   const rx=Math.min(1,wallRatio/imageRatio),ry=Math.min(1,imageRatio/wallRatio);
+   t.repeat.set(rx,ry);t.offset.set((1-rx)/2,(1-ry)/2);m.map=t;m.needsUpdate=true;plane.visible=true;
+  },undefined,()=>{plane.visible=false});
+ }
+ // Retain original wash emitters as reference data for the one-time bake.
  for(const lx of [14.5,20,25.5]){
   const l=new THREE.SpotLight(0xfff6eb,36,13,.70,.85,2);l.position.set(lx,6.45,5.25);l.target.position.set(lx,3.55,z);l.userData.muralAccent=true;scene.add(l,l.target);
  }
  for(const lx of [16,24]){const l=new THREE.SpotLight(0xfff6eb,22,12,.64,.85,2);l.position.set(lx,6.55,4.5);l.target.position.set(lx,7.9,z);l.userData.muralAccent=true;scene.add(l,l.target)}
  artworkOrbits.push({x,z,y:4.35,rot:Math.PI,level:0,room:'shop',kind:'wall',near:9,min:4.5,max:7.3,arc:.50,title:'QUIETMAN mural'});
+}
+function bakeQuietmanWash(){
+ if(!muralPlane||muralMode!=='baked')return;
+ const geo=muralPlane.geometry,p=geo.attributes.position,colors=geo.attributes.color;
+ // Approximate the original Lambert diffuse response once on the flat wall.
+ // Include unchanged general illumination, ignoring distant/disabled room spots.
+ const lamps=interiorLights.filter(([l])=>l.parent===scene&&(l.userData.muralAccent||(!l.userData.noLiveLight&&!l.userData.sculptureAccent&&(l.userData.fixtureFloor??(l.position.y>=LEVEL*2-.5?2:l.position.y>=LEVEL-.5?1:0))===0))).map(([l,power])=>({l,power,axis:l.isSpotLight?l.target.position.clone().sub(l.position).normalize():null}));
+ for(let i=0;i<p.count;i++){
+  let r=0,g=0,b=0;
+  for(const {l,power,axis} of lamps){
+   const dx=l.position.x-p.getX(i),dy=l.position.y-p.getY(i),dz=l.position.z-p.getZ(i),d=Math.hypot(dx,dy,dz);
+   if(d<.05||dz>=0||(l.distance>0&&d>=l.distance))continue;
+   const cone=axis?THREE.MathUtils.smoothstep(-(axis.x*dx+axis.y*dy+axis.z*dz)/d,Math.cos(l.angle),Math.cos(l.angle*(1-l.penumbra))):1;
+   const range=l.distance>0?Math.pow(1-Math.pow(d/l.distance,4),2):1;
+   const gain=power*cone*range*(-dz/d)/(Math.PI*Math.max(.01,Math.pow(d,l.decay)));
+   r+=l.color.r*gain;g+=l.color.g*gain;b+=l.color.b*gain;
+  }
+  colors.setXYZ(i,r,g,b);
+ }
+ muralBakedColors=colors.array.slice();syncQuietmanWash();
+}
+function syncQuietmanWash(){
+ if(!muralBakedColors||!muralPlane)return;
+ // Only update the small vertex-colour buffer when time/dimmer changes.
+ // The main render uses Three's stock, inexpensive unlit texture shader.
+ const attr=muralPlane.geometry.attributes.color,fill=(.32+.46*daylight)*buildingLightLevel,wash=(.94+.25*nightAmount)*buildingLightLevel;
+ for(let i=0;i<attr.array.length;i++)attr.array[i]=fill+muralBakedColors[i]*wash;
+ attr.needsUpdate=true;
 }
 function buShelfTexture(title,detail,width,height){
  // Match the physical panel aspect ratio, so letters are rendered at their
@@ -2097,6 +2135,10 @@ function updateUnderground(){
  if(needed){ensureUnderground();const r=nearExit?'escape':basementRoom(p.x,p.z);const connected=level===-1||!!liftTravel;
   ugRooms.underground.visible=connected;ugRooms.extra.visible=connected;ugRooms.theatre.visible=connected||(r==='escape'&&p.z>UG.stair.z1-6);// Preload the fire escape corridor before the theatre entrance opens; the shared door itself always persists.
   const approachingTheatre=r==='underground'&&Math.hypot(p.x+12.08,p.z)<6.0;
+  if(leanGalleryLighting){
+   const theatreLit=r==='theatre'||approachingTheatre||ugDoors.some(d=>Math.abs(d.x+12.08)<.2&&d.open>.015);
+   for(const {light} of ugTheatreLights)light.visible=theatreLit&&ugMode!=='blackout'&&buildingLightLevel>.001;
+  }
   ugRooms.escape.visible=connected||r==='escape'||nearExit||r==='theatre'||approachingTheatre;ugFill.visible=liftVisibleFloor()===-1||nearExit;ugFill.intensity=r==='theatre'?(ugMode==='blackout'?.035:ugMode==='show'?.30:.85)*buildingLightLevel:1.45*buildingLightLevel;}
  else if(undergroundRoot?.parent===scene)scene.remove(undergroundRoot);
  const control=$('theatre-controls');if(control){const hide=!(level===-1&&basementRoom(p.x,p.z)==='theatre'&&!liftTravel);if(control.hidden!==hide)control.hidden=hide;}
@@ -2661,7 +2703,7 @@ function prepareArchitecturalMounts(){
  const ribMounts=[];
  for(const entry of interiorLights){
   const [light,base]=entry;
-  if(light.userData.libraryReadingLamp||light.userData.saunaLight||light.parent!==scene&&light.parent!==liftCabin)continue;
+  if(light.userData.libraryReadingLamp||light.userData.saunaLight||light.userData.noLiveLight&&!light.userData.muralAccent||light.parent!==scene&&light.parent!==liftCabin)continue;
   if(light.userData.libraryDaylight&&!light.userData.libraryOverhead)continue;
   const p=light.position.clone(),lift=light.parent===liftCabin;
   const floor=light.userData.fixtureFloor??(lift?0:p.y>=LEVEL*2-.5?2:p.y>=LEVEL-.5?1:0);
@@ -2777,7 +2819,7 @@ function buildArchitecturalFixtures(){
   along(group,green,.17,.018,p.clone().addScaledVector(down,.079),up);
  }
  for(const [light,base] of interiorLights){
-  const mount=architecturalMounts.get(light);if(!mount)continue;
+  const mount=architecturalMounts.get(light);if(!mount||light.userData.noLiveLight)continue;
   const {anchor,zone,scale}=mount,p=light.position.clone();
   const axis=light.isSpotLight?light.target.position.clone().sub(p).normalize():down.clone();
   const key=zone+(light.userData.sculptureAccent?'-sculpture':light.userData.muralAccent||light.userData.rackAccent?'-art':'');
@@ -2847,10 +2889,34 @@ function syncArchitecturalFixtures(){
  }
 }
 
+function consolidateGroundLighting(){
+ // Keep all individual sculpture accents and the existing atrium/library/lift.
+ // Other ground-floor rooms use one broad ceiling emitter rather than pairs
+ // of point lights plus wall/rack spot banks.
+ if(leanGalleryLighting){
+  const pairs=new Map();
+  for(const entry of interiorLights){
+   const [l]=entry;if(l.userData.ceilingFill){
+    const p=l.position,key=p.x<-10?'west':p.x>10?'shop':p.z<-9?'north':null;
+    if(key){if(!pairs.has(key))pairs.set(key,[]);pairs.get(key).push(entry)}
+   }
+   if(l.userData.wallWash||l.userData.rackAccent)l.userData.noLiveLight=true;
+  }
+  for(const list of pairs.values()){
+   if(list.length<2)continue;
+   const [first]=list[0],sum=list.reduce((a,[,power])=>a+power,0);
+   first.position.z=list.reduce((a,[l])=>a+l.position.z,0)/list.length;
+   list[0][1]=sum*.90;first.intensity=list[0][1];first.distance=25;
+   for(const [l] of list.slice(1))l.userData.noLiveLight=true;
+  }
+ }
+ if(muralMode!=='original')for(const [l] of interiorLights)if(l.userData.muralAccent)l.userData.noLiveLight=true;
+ for(const [l] of interiorLights)if(l.userData.noLiveLight)l.visible=false;
+}
 function addNightLighting(){
- // Retain original exhibit/architectural lights and use them more strongly after sunset.
+ // Retain the original bank as a diagnostic option, with the lean mode default.
  scene.traverse(o=>{if((o.isPointLight||o.isSpotLight)&&!o.userData.saunaLight)interiorLights.push([o,o.intensity])});
- prepareArchitecturalMounts();buildArchitecturalFixtures();
+ consolidateGroundLighting();prepareArchitecturalMounts();bakeQuietmanWash();buildArchitecturalFixtures();
  const points=[[-31.6,-5,-29.6,-3],[-31.6,5,-29.6,3],[31.6,-5,29.6,-3],[31.6,5,29.6,3],[-12,-20,-9.6,-20],[12,-20,9.6,-20],[-6.5,-29,-6,-26.8],[6.5,-29,6,-26.8],[-12,21,-9.2,21],[12,21,9.2,21],[0,34,0,30.5]];
  const fixtureMat=material(0x393e3d,.46,.25);const glowMat=new THREE.MeshBasicMaterial({color:0xffe6b5});glowMat.userData.nightFixture=true;
  for(const [x,z,tx,tz] of points){const l=new THREE.SpotLight(0xffdca2,0,19,Math.PI/4,.88,1.6);l.position.set(x,.32,z);l.target.position.set(tx,6.1,tz);scene.add(l,l.target);exteriorLights.push([l,115]);
@@ -2910,16 +2976,19 @@ function updateLightVisibility(){
  // Keep each landing lit exactly as it is when visited on foot. Switch the light
  // bank only in the enclosed part of the shaft, not while a doorway is visible.
  const activeFloor=liftVisibleFloor(),floorVisible=f=>f===activeFloor;
- const key=activeFloor+'|'+(nightAmount>.015)+'|'+(daylight>.015)+'|'+(libraryOverheadLevel()>.001)+'|'+(room==='shop')+'|'+(room==='garden'||room==='terrace')+'|'+buildingLightLevel+'|'+readingLampOn;if(activeLightLevel===key)return;activeLightLevel=key;
+ const p=camera.position,westPeek=room==='west'||room==='atrium'&&p.x<-4.5&&Math.abs(p.z)<4.0;
+ const exteriorAllowed=!leanGalleryLighting||['garden','terrace','sauna','meditation','library','escape'].includes(room)||room==='north'&&p.z<-21&&Math.abs(p.x)<6;
+ const key=activeFloor+'|'+(nightAmount>.015)+'|'+(daylight>.015)+'|'+(libraryOverheadLevel()>.001)+'|'+room+'|'+westPeek+'|'+exteriorAllowed+'|'+buildingLightLevel+'|'+readingLampOn;if(activeLightLevel===key)return;activeLightLevel=key;
  for(const [l] of interiorLights){
   if(l.parent===liftCabin){l.visible=true;continue}
+  if(l.userData.noLiveLight||leanGalleryLighting&&l.userData.sculptureAccent&&!westPeek){l.visible=false;continue}
   const pos=l.getWorldPosition(new THREE.Vector3()),floor=l.userData.fixtureFloor??(pos.y>=LEVEL*2-.5?2:pos.y>=LEVEL-.5?1:0);
   l.visible=floorVisible(floor)&&(!(l.userData.muralAccent||l.userData.rackAccent)||room==='shop')&&(l.userData.sculptureAccent||l.userData.libraryReadingLamp?(!l.userData.libraryReadingLamp||readingLampOn):buildingLightLevel>.001)&&(l.userData.libraryOverhead?libraryOverheadLevel()>.001:(!l.userData.libraryDaylight||daylight>.015));
  }
- // Fixed exterior bank, never room/proximity triggered. At daytime its power is zero.
- // Select the four main facade washes and two garden entrance washes.
+ // Keep the facade bank outdoors and before the entrance opens. Do not spend
+ // its light-loop cost inside opaque exhibition rooms.
  // The front entrance pair (indices 6 and 7) must not disappear behind the side-bank cap.
- for(let i=0;i<exteriorLights.length;i++)exteriorLights[i][0].visible=activeFloor>=0&&nightAmount>.015&&(i<8);
+ for(let i=0;i<exteriorLights.length;i++)exteriorLights[i][0].visible=activeFloor>=0&&nightAmount>.015&&(i<8)&&exteriorAllowed&&(!leanGalleryLighting||buildingLightLevel>.001);
  syncArchitecturalFixtures();
  updateLibraryLighting();
 }
@@ -2936,7 +3005,7 @@ function applyBuildingLights(){
  for(let i=0;i<exteriorLights.length;i++){const [light,base]=exteriorLights[i];light.intensity=base*nightAmount*.55*buildingLightLevel}
  if(panel)panel.color.setRGB(.86+.10*daylight,.76+.12*daylight,.62+.15*daylight).multiplyScalar(buildingLightLevel);
  if(amber)amber.color.setRGB(1,.65+.16*daylight,.31+.24*daylight).multiplyScalar(buildingLightLevel);
- syncArchitecturalFixtures();
+ syncArchitecturalFixtures();syncQuietmanWash();
 }
 function setTimeOfDay(hour){
  dayHour=((Number(hour)%24)+24)%24;const theta=(dayHour-6)/24*Math.PI*2,alt=Math.sin(theta);
@@ -3247,7 +3316,7 @@ function updatePerfOverlay(now,elapsed){
  if(!perfDebug)return;if(elapsed>0&&elapsed<1000)perfAvg=perfAvg*.9+elapsed*.1;
  if(now-perfLast<500)return;perfLast=now;
  if(!perfNode){perfNode=document.createElement('div');perfNode.style.cssText='position:fixed;left:8px;top:66px;z-index:10001;padding:6px 9px;background:#131b1cdd;color:white;font:11px monospace;white-space:pre;pointer-events:none;border-radius:4px';document.body.append(perfNode)}
- const i=renderer.info;perfNode.textContent=Math.round(1000/perfAvg)+' fps | '+i.render.calls+' draws | '+Math.round(i.render.triangles/1000)+'k tris\n'+i.memory.textures+' textures | '+i.memory.geometries+' geometries | '+perfLosses+' context losses';
+ const i=renderer.info;let spots=0,points=0;scene.traverseVisible(o=>{if(!camera.layers.test(o.layers))return;if(o.isSpotLight)spots++;if(o.isPointLight)points++});perfNode.textContent=Math.round(1000/perfAvg)+' fps | '+i.render.calls+' draws | '+Math.round(i.render.triangles/1000)+'k tris\n'+i.memory.textures+' textures | '+i.memory.geometries+' geometries | '+perfLosses+' context losses\n'+spots+' spots | '+points+' points | '+(leanGalleryLighting?'lean':'original')+' / '+muralMode;
 }
 // Store a lightweight checkpoint, not textures or GPU state. Keeping the page
 // resident preserves the live scene; an OS-evicted tab can reconstruct its view.
