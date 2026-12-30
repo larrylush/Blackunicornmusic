@@ -594,8 +594,11 @@ function buildWilfDriftwood(){
   const a=Math.PI/2+i*2*Math.PI/3,dx=Math.sin(a),dz=Math.cos(a),r=.232;
   driftwoodModel(item,size,profile,depth,woodOffset,x+dx*r,z+dz*r,a,baseY,tex,backUniform);
   const label=artworkPlaque(item,scene,x+dx*.382,.846,z+dz*.382,.23,.075,a,.012,'Wilf Frost');label.rotateX(-Math.PI/2);
-  const light=new THREE.SpotLight(0xfff4e8,16,6,Math.PI/7,.8,2);light.userData.sculptureAccent=true;light.position.set(x+dx*1.35,3.55,z+dz*1.35);light.target.position.set(x+dx*r,1.20,z+dz*r);scene.add(light,light.target);
+  // The sculpture group shares a single chandelier accent rather than three separate spots.
  });
+ const chandelier=new THREE.SpotLight(0xfff4e8,265,17,Math.PI/10,.86,2);
+ chandelier.userData.sculptureAccent=true;chandelier.userData.galleryChandelier=true;chandelier.userData.fixtureFloor=0;
+ chandelier.position.set(x,8.35,1);chandelier.target.position.set(x,1.20,z);scene.add(chandelier,chandelier.target);
 }
 
 function shopDisplay(x,z,rot,title,subtitle,filter){
@@ -2617,14 +2620,71 @@ function woodlandSkyline(){
  },undefined,()=>console.warn('Woodland alpha plate unavailable; retaining original forest backdrop'));
 }
 
-// BUILD 43 DEV: physical green-glass / opal architectural luminaires.
-// All meshes are shadow-free and batched by room and dimmer bank.
-// Existing lights retain their original positions, targets, powers and culling.
-const architecturalFixtureBanks=[];
+// BUILD 44 DEV: compact rib-mounted gallery spots, a single chandelier and brass lift detail.
+const architecturalFixtureBanks=[],architecturalMounts=new Map();
+function prepareArchitecturalMounts(){
+ for(const entry of interiorLights){
+  const [light,base]=entry;
+  if(light.userData.libraryReadingLamp||light.userData.saunaLight||light.parent!==scene&&light.parent!==liftCabin)continue;
+  if(light.userData.libraryDaylight&&!light.userData.libraryOverhead)continue;
+  const p=light.position.clone(),lift=light.parent===liftCabin;
+  const floor=light.userData.fixtureFloor??(lift?0:p.y>=LEVEL*2-.5?2:p.y>=LEVEL-.5?1:0);
+  let anchor,zone,scale=lift?.72:1;
+  if(lift){zone='lift';anchor=new THREE.Vector3(p.x,2.89,p.z)}
+  else if(light.userData.galleryChandelier){zone='west-chandelier';anchor=new THREE.Vector3(p.x,9.51,p.z)}
+  else if(floor===2){
+   zone='library';
+   const radial=Math.hypot(p.x/9.8,p.z/8.75);
+   const angle=Math.round(Math.atan2(p.z/8.75,p.x/9.8)/(Math.PI/8))*(Math.PI/8);
+   anchor=new THREE.Vector3(9.8*radial*Math.cos(angle),LEVEL*2+3.68+6.6*Math.sqrt(Math.max(0,1-radial*radial))-.07,8.75*radial*Math.sin(angle));
+  }else if(floor===1){zone='upper';anchor=new THREE.Vector3(p.x,LEVEL*2-.46,p.z)}
+  else if(Math.abs(p.x)<10&&p.z>=-9&&p.z<=9){
+   zone='atrium';anchor=new THREE.Vector3(p.x,LEVEL-.46,p.z);
+  }else{
+   const center=p.x<-10?-20:p.x>10?20:0;
+   zone=center<0?'west':center>0?'shop':'north';
+   const relative=(p.x-center)/9.84,roomZ=center===0?-18:0;
+   const ribZ=roomZ-8+4.5*Math.max(0,Math.min(3,Math.round((p.z-roomZ+8)/4.5)));
+   anchor=new THREE.Vector3(p.x,7.10+2.48*Math.sqrt(Math.max(0,1-relative*relative))-.07,ribZ);
+  }
+  if(!lift&&zone!=='atrium'&&!light.userData.galleryChandelier){
+   // Move the emitter itself, not just its visible housing. Keep the rear cap
+   // directly beneath the rib and retain a short (18 cm) mounting knuckle.
+   const reference=light.isSpotLight?light.target.position.clone():new THREE.Vector3(p.x,floor*LEVEL+1.65,p.z);
+   const bracket=anchor.clone().add(new THREE.Vector3(0,-.18,0));
+   const aim=light.isSpotLight?reference.clone().sub(bracket).normalize():new THREE.Vector3(0,-1,0);
+   const raised=bracket.clone().addScaledVector(aim,.25);
+   const originalDistance=Math.max(.5,p.distanceTo(reference)),newDistance=raised.distanceTo(reference);
+   // Inverse-square attenuation needs compensation for the higher mounting.
+   // Keep the existing daylight/dimmer/room banks and aim at the original targets.
+   const gain=Math.max(.75,Math.min(5,(newDistance/originalDistance)**2));
+   entry[1]=base*gain;light.intensity=entry[1];
+   if(light.distance>0)light.distance=Math.max(light.distance,Math.min(24,newDistance*1.85));
+   light.position.copy(raised);light.userData.fixtureFloor=floor;
+  }
+  architecturalMounts.set(light,{anchor,zone,scale});
+ }
+}
+function liftBrushedBrass(){
+ const c=document.createElement('canvas');c.width=256;c.height=128;
+ const ctx=c.getContext('2d'),im=ctx.createImageData(c.width,c.height);let seed=71;
+ const rand=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+ for(let y=0;y<c.height;y++){
+  const grain=(rand()-.5)*27;
+  for(let x=0;x<c.width;x++){
+   const v=197+grain+(rand()-.5)*8+6*Math.sin(x*.027+y*.085),i=(y*c.width+x)*4;
+   im.data[i]=v;im.data[i+1]=v;im.data[i+2]=v;im.data[i+3]=255;
+  }
+ }
+ ctx.putImageData(im,0,0);
+ const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+ const bump=new THREE.CanvasTexture(c);
+ return material(0xc9a464,.40,.82,{map,bumpMap:bump,bumpScale:.0018,envMapIntensity:.65});
+}
 function buildArchitecturalFixtures(){
  if(new URLSearchParams(location.search).get('fixtures')==='off')return;
  const banks=new Map(),up=new THREE.Vector3(0,1,0),down=new THREE.Vector3(0,-1,0);
- const frame=material(0x394342,.42,.76,{envMapIntensity:.35});
+ const frame=material(0x394342,.42,.76,{envMapIntensity:.35}),brass=liftBrushedBrass();
  function bankFor(key,parent,light,base){
   if(banks.has(key))return banks.get(key);
   const group=new THREE.Group();group.name='Green glass architectural fittings: '+key;parent.add(group);
@@ -2640,49 +2700,54 @@ function buildArchitecturalFixtures(){
  function along(group,mat,radius,length,center,axis,radius2=radius){
   return mountedPart(group,new THREE.CylinderGeometry(radius,radius2,length,12),mat,center,axis);
  }
- function support(group,a,b){
+ function support(group,a,b,mat=frame,r=.022){
   const d=b.clone().sub(a),len=d.length();if(len<.025)return;
-  along(group,frame,.022,len,a.clone().addScaledVector(d,.5),d.normalize());
+  along(group,mat,r,len,a.clone().addScaledVector(d,.5),d.normalize());
+ }
+ function horizontalRing(group,mat,center,radius,tubeRadius){
+  const geo=new THREE.TorusGeometry(radius,tubeRadius,6,48);geo.rotateX(-Math.PI/2);
+  return mountedPart(group,geo,mat,center,up);
+ }
+ function buildGalleryChandelier(group,opal,green,p,anchor){
+  // A single contemporary Art Deco-style chandelier, suspended from the central roof rib.
+  // Eight opal lanterns are geometry only; one original-style spotlight illuminates the plinth.
+  const hub=p.clone().addScaledVector(up,.17);
+  along(group,frame,.17,.08,anchor.clone().addScaledVector(down,.045),up);
+  support(group,hub.clone().addScaledVector(up,.05),anchor,frame,.055);
+  along(group,frame,.22,.16,hub,up);
+  horizontalRing(group,frame,hub,1.12,.038);
+  horizontalRing(group,frame,hub.clone().addScaledVector(up,.25),.68,.026);
+  for(let i=0;i<8;i++){
+   const a=i*Math.PI/4,radial=new THREE.Vector3(Math.cos(a),0,Math.sin(a));
+   const rim=hub.clone().addScaledVector(radial,1.12);
+   const inner=hub.clone().addScaledVector(radial,.68).addScaledVector(up,.25);
+   support(group,hub,inner,frame,.025);support(group,inner,rim,frame,.023);
+   along(group,opal,.115,.22,rim.clone().addScaledVector(down,.105),up);
+   along(group,frame,.132,.045,rim.clone().addScaledVector(up,.025),up);
+   along(group,frame,.132,.045,rim.clone().addScaledVector(down,.235),up);
+   along(group,green,.107,.018,rim.clone().addScaledVector(down,.263),up);
+  }
+  // The actual emitter sits inside the central opal/green downward diffuser.
+  along(group,opal,.18,.18,p.clone().addScaledVector(up,.045),up);
+  along(group,frame,.195,.035,p.clone().addScaledVector(down,.055),up);
+  along(group,green,.17,.018,p.clone().addScaledVector(down,.079),up);
  }
  for(const [light,base] of interiorLights){
-  if(light.userData.libraryReadingLamp||light.userData.saunaLight||light.parent!==scene&&light.parent!==liftCabin)continue;
-  // The terrace point is exterior; stage PARs, reading lamp and sauna already have housings.
-  if(light.userData.libraryDaylight&&!light.userData.libraryOverhead)continue;
-  const p=light.position.clone(),lift=light.parent===liftCabin;
+  const mount=architecturalMounts.get(light);if(!mount)continue;
+  const {anchor,zone,scale}=mount,p=light.position.clone();
   const axis=light.isSpotLight?light.target.position.clone().sub(p).normalize():down.clone();
-  const floor=lift?0:p.y>=LEVEL*2-.5?2:p.y>=LEVEL-.5?1:0;
-  let anchor,zone,scale=lift?.72:1;
-  if(lift){zone='lift';anchor=new THREE.Vector3(p.x,2.89,p.z)}
-  else if(floor===2){
-   zone='library';
-   // Attach pendants to a real dome rib, not to the transparent glazing.
-   const radial=Math.hypot(p.x/9.8,p.z/8.75);
-   const angle=Math.round(Math.atan2(p.z/8.75,p.x/9.8)/(Math.PI/8))*(Math.PI/8);
-   anchor=new THREE.Vector3(9.8*radial*Math.cos(angle),LEVEL*2+3.68+6.6*Math.sqrt(Math.max(0,1-radial*radial)),8.75*radial*Math.sin(angle));
-  }else if(floor===1){zone='upper';anchor=new THREE.Vector3(p.x,LEVEL*2-.46,p.z)}
-  else if(Math.abs(p.x)<10&&p.z>=-9&&p.z<=9){
-   zone='atrium';anchor=new THREE.Vector3(p.x,LEVEL-.46,p.z);
-  }else{
-   const center=p.x<-10?-20:p.x>10?20:0;
-   zone=center<0?'west':center>0?'shop':'north';
-   const relative=(p.x-center)/9.84,roomZ=center===0?-18:0;
-   const ribZ=roomZ-8+4.5*Math.max(0,Math.min(3,Math.round((p.z-roomZ+8)/4.5)));
-   anchor=new THREE.Vector3(p.x,7.10+2.48*Math.sqrt(Math.max(0,1-relative*relative))-.07,ribZ);
-  }
   const key=zone+(light.userData.sculptureAccent?'-sculpture':light.userData.muralAccent||light.userData.rackAccent?'-art':'');
   const {group,opal,green}=bankFor(key,light.parent,light,base);
-  const at=t=>p.clone().addScaledVector(axis,t*scale);
-  // Opal sidewall, green front lens, two substantial dark steel collars.
+  if(light.userData.galleryChandelier){buildGalleryChandelier(group,opal,green,p,anchor);continue}
+  const trim=zone==='lift'?brass:frame,at=t=>p.clone().addScaledVector(axis,t*scale);
   along(group,opal,.144*scale,.18*scale,at(-.135),axis);
-  along(group,frame,.155*scale,.052*scale,at(-.245),axis,.148*scale);
-  along(group,frame,.160*scale,.04*scale,at(-.035),axis);
+  along(group,trim,.155*scale,.052*scale,at(-.245),axis,.148*scale);
+  along(group,trim,.160*scale,.04*scale,at(-.035),axis);
   along(group,green,.133*scale,.018*scale,at(-.008),axis);
-  // A steel retaining rim surrounding the green glass (open centre).
-  const rim=new THREE.TorusGeometry(.144*scale,.012*scale,5,16);
-  rim.rotateX(-Math.PI/2);mountedPart(group,rim,frame,at(.004),axis);
-  // A narrow suspension and flush ceiling rose; both end on actual structure.
-  support(group,at(-.245),anchor);
-  along(group,frame,.10*scale,.045*scale,anchor.clone().addScaledVector(up,-.018),up);
+  const rim=new THREE.TorusGeometry(.144*scale,.012*scale,6,24);
+  rim.rotateX(-Math.PI/2);mountedPart(group,rim,trim,at(.004),axis);
+  support(group,at(-.245),anchor,trim);
+  along(group,trim,.10*scale,.045*scale,anchor.clone().addScaledVector(up,-.018),up);
  }
  for(const {group} of banks.values()){
   batchFurniture(group);group.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;if(group.parent===liftCabin)o.layers.enable(3)}});
@@ -2698,7 +2763,7 @@ function syncArchitecturalFixtures(){
 function addNightLighting(){
  // Retain original exhibit/architectural lights and use them more strongly after sunset.
  scene.traverse(o=>{if((o.isPointLight||o.isSpotLight)&&!o.userData.saunaLight)interiorLights.push([o,o.intensity])});
- buildArchitecturalFixtures();
+ prepareArchitecturalMounts();buildArchitecturalFixtures();
  const points=[[-31.6,-5,-29.6,-3],[-31.6,5,-29.6,3],[31.6,-5,29.6,-3],[31.6,5,29.6,3],[-12,-20,-9.6,-20],[12,-20,9.6,-20],[-6.5,-29,-6,-26.8],[6.5,-29,6,-26.8],[-12,21,-9.2,21],[12,21,9.2,21],[0,34,0,30.5]];
  const fixtureMat=material(0x393e3d,.46,.25);const glowMat=new THREE.MeshBasicMaterial({color:0xffe6b5});glowMat.userData.nightFixture=true;
  for(const [x,z,tx,tz] of points){const l=new THREE.SpotLight(0xffdca2,0,19,Math.PI/4,.88,1.6);l.position.set(x,.32,z);l.target.position.set(tx,6.1,tz);scene.add(l,l.target);exteriorLights.push([l,115]);
@@ -2758,7 +2823,7 @@ function updateLightVisibility(){
  const key=activeFloor+'|'+(nightAmount>.015)+'|'+(daylight>.015)+'|'+(libraryOverheadLevel()>.001)+'|'+(room==='shop')+'|'+(room==='garden'||room==='terrace')+'|'+buildingLightLevel+'|'+readingLampOn;if(activeLightLevel===key)return;activeLightLevel=key;
  for(const [l] of interiorLights){
   if(l.parent===liftCabin){l.visible=true;continue}
-  const pos=l.getWorldPosition(new THREE.Vector3()),floor=pos.y>=LEVEL*2-.5?2:pos.y>=LEVEL-.5?1:0;
+  const pos=l.getWorldPosition(new THREE.Vector3()),floor=l.userData.fixtureFloor??(pos.y>=LEVEL*2-.5?2:pos.y>=LEVEL-.5?1:0);
   l.visible=floorVisible(floor)&&(!(l.userData.muralAccent||l.userData.rackAccent)||room==='shop')&&(l.userData.sculptureAccent||l.userData.libraryReadingLamp?(!l.userData.libraryReadingLamp||readingLampOn):buildingLightLevel>.001)&&(l.userData.libraryOverhead?libraryOverheadLevel()>.001:(!l.userData.libraryDaylight||daylight>.015));
  }
  // Fixed exterior bank, never room/proximity triggered. At daytime its power is zero.
