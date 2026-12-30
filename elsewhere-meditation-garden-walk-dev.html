@@ -29,7 +29,7 @@ function refreshClock(){if(el('clockFollow').checked){const c=getClock();clockHo
 function solarLight(hour){const alt=Math.sin((hour-6)*PI/12),day=smooth(-.18,.34,alt);return .5*day}
 el('light').oninput=()=>{el('clockFollow').checked=false;setClock(Number(el('light').value),'manual');refreshClock()};
 el('clockFollow').onchange=()=>{if(el('clockFollow').checked){setClock(nowHour(),'auto');clockLast=-1;}else setClock(clockHour,'manual');refreshClock()};
-function returnToGallery(){saveFallback();if(host()){host().returnToGallery();return}const base=new URL('elsewhere-gallery-walk-dev.html',location.href);if(location.protocol==='file:'){base.href='https://larrylush.github.io/Blackunicornmusic/elsewhere-gallery-walk-dev.html'}base.searchParams.set('room','meditation-return');base.searchParams.set('build','18');base.searchParams.set('hour',clockHour.toFixed(5));base.searchParams.set('clock',clockMode);if(session)base.searchParams.set('gallerySession',session);saveFallback();location.href=base.href;}
+function returnToGallery(){saveFallback();if(host()){host().returnToGallery();return}const base=new URL('elsewhere-gallery-walk-dev.html',location.href);if(location.protocol==='file:'){base.href='https://larrylush.github.io/Blackunicornmusic/elsewhere-gallery-walk-dev.html'}base.searchParams.set('room','meditation-return');base.searchParams.set('build','19');base.searchParams.set('hour',clockHour.toFixed(5));base.searchParams.set('clock',clockMode);if(session)base.searchParams.set('gallerySession',session);saveFallback();location.href=base.href;}
 el('returnGallery').onclick=returnToGallery;
 let menuTimer=0;
 function closeGardenMenus(){for(const [panel,button] of [['panel','settings'],['musicPanel','musicToggle']]){el(panel).hidden=true;el(button).setAttribute('aria-expanded','false')}}
@@ -331,4 +331,4 @@ el('full').onclick=async()=>{try{if(document.fullscreenElement)await document.ex
 window.__garden={setView:set,getView:()=>({yaw,pitch,fov:90,faces:6,frames,time,clockHour,clockMode,fish:fish.length,pads:pads.length,birds:birds.length,insects:insects.length,dragonflies:dragonflies.length,dragonflyFlights:dragonflies.map(b=>dragonflyFlight(b,time)).filter(Boolean).map(p=>({distance:p.dist,height:p.y,close:p.close})),surfaceLife:surfaceLife.filter(b=>b.alive).length,feedEvents,feeding:feeding?feeding.i:null,fishDepths:Array.from(fishP).filter((_,i)=>i%4===2),glError:gl.getError()}),ready:true,retry:retryGarden};set(yaw,pitch);requestAnimationFrame(render);setTimeout(()=>hint.style.opacity=0,5000);
 }
 window.__garden={ready:false,retry:retryGarden};startGarden().catch(reportGardenFailure);
-</script><script src="elsewhere-vision-dev.js?v=3"></script></body></html>
+</script><script src="elsewhere-vision-dev.js?v=4"></script></body></html>
