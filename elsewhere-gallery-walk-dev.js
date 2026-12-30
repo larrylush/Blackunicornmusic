@@ -105,7 +105,7 @@ function openProducerDeck(){
   if(leavingForProducerDeck)return;
   leavingForProducerDeck=true;clearMovement();saveGalleryVisit(true);saveGalleryClock();
   const url=new URL('elsewhere-mps.html',location.href);
-  url.searchParams.set('build','42');if(gallerySession)url.searchParams.set('gallerySession',gallerySession);
+  url.searchParams.set('build','51');if(gallerySession)url.searchParams.set('gallerySession',gallerySession);
   // Release the preloaded garden and gallery GPU context before loading the large deck.
   started=false;try{if(gardenFrame){gardenFrame.remove();gardenFrame=null;gardenReady=false}}catch{}
   try{renderer?.dispose();renderer?.forceContextLoss()}catch{}
@@ -209,7 +209,7 @@ function placeGardenReturn(view={}){
 function warmMeditationGarden(){
  if(gardenFrame)return gardenFrame;
  const u=new URL('elsewhere-meditation-garden-dev.html',location.href);
- u.searchParams.set('build','48');u.searchParams.set('embedded','1');u.searchParams.set('deferGraphics','1');
+ u.searchParams.set('build','51');u.searchParams.set('embedded','1');u.searchParams.set('deferGraphics','1');
  if(gallerySession)u.searchParams.set('gallerySession',gallerySession);
  gardenFrame=document.createElement('iframe');gardenFrame.id='meditation-viewer';gardenFrame.title='Elsewhere meditation garden';
  gardenFrame.allow='autoplay; fullscreen';gardenFrame.allowFullscreen=true;gardenFrame.tabIndex=-1;
@@ -349,10 +349,7 @@ for(const b of document.querySelectorAll('[data-move]')){
  b.addEventListener('contextmenu',e=>e.preventDefault());
 }
 function inputKey(e,down){if(dialog.open||!started||gardenReturning)return;const k=e.key.toLowerCase();
- if(down&&!e.repeat&&(k==='?'||e.code==='Slash'&&e.shiftKey)&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
-  const t=e.target,typing=t?.isContentEditable||t?.tagName==='TEXTAREA'||t?.tagName==='INPUT'&&!['range','checkbox','radio','button'].includes(t.type);
-  if(!typing){e.preventDefault();showPerfOverlay();return}
- }
+
  if(k==='escape'&&down&&gardenRequested){try{gardenFrame?.contentWindow?.__garden?.cancelGraphics?.()}catch{}gardenEntryFailed('Entry cancelled');e.preventDefault();return}if(down&&e.target?.closest?.('select,input'))return;if(k==='escape'&&down&&guidedWalk){stopGuidedWalk();e.preventDefault();return}if(k==='escape'&&down&&artworkOrbit){stopArtworkOrbit();e.preventDefault();return}if(k==='escape'&&down&&seated){standUp();return}const map={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};if(k==='e'&&down&&!e.repeat){pick(renderer.domElement.clientWidth/2,renderer.domElement.clientHeight/2);return}const v=map[k]||k;if('wasd'.includes(v)&&v.length===1){e.preventDefault();if(down){stopArtworkOrbit();stopGuidedWalk()}down?keys.add(v):keys.delete(v)}}
 window.addEventListener('keydown',e=>inputKey(e,true));window.addEventListener('keyup',e=>inputKey(e,false));
 function material(color,roughness=.72,metalness=0,extra={}){return new THREE.MeshStandardMaterial({color,roughness,metalness,...extra})}
@@ -792,32 +789,37 @@ function buShelfTexture(title,detail,width,height){
  }
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
 }
-// Retail images are single-sided planes. Load a bounded thumbnail only as
-// the visitor approaches, instead of allocating six face materials per item.
-const shopImageQueue=[],shopTextureCache=new Map();let shopImagesInFlight=0,shopTextureLoader=null;
-function updateShopAssets(){
- const p=camera.position,near=level===0&&!liftTravel&&(room==='shop'||(p.x>1.5&&p.x<31&&Math.abs(p.z)<12));
- if(!near)return;
- if(!shopTextureLoader)shopTextureLoader=new THREE.TextureLoader();
- // Small concurrent batches avoid a burst of image decoding and GPU uploads.
- const max=mobileVisitor||lowRes?2:3;
- while(shopImagesInFlight<max&&shopImageQueue.length){shopImagesInFlight++;
-  const job=shopImageQueue.shift();job(()=>{shopImagesInFlight--});
- }
+// Retail images are single-sided planes. Load and upload each unique local
+// thumbnail in small concurrent batches while the loading screen is visible.
+const shopImageQueue=[],shopTextureCache=new Map();let shopTextureLoader=null;
+async function preloadShopAssets(){
+ const total=shopImageQueue.length;if(!total)return;
+ shopTextureLoader=new THREE.TextureLoader();let loaded=0;
+ const workers=Math.min(total,mobileVisitor||lowRes?2:3);
+ await Promise.all(Array.from({length:workers},async()=>{
+  while(shopImageQueue.length){
+   const job=shopImageQueue.shift();
+   await new Promise(resolve=>job(resolve));
+   galleryProgress(77+9*(++loaded)/total,'Preparing shop images… '+loaded+' / '+total);
+  }
+ }));
 }
 function queueShopTexture(src,ready,failed){
  let entry=shopTextureCache.get(src);
  if(entry){if(entry.texture)ready(entry.texture);else if(entry.failed)failed?.();else entry.callbacks.push([ready,failed]);return}
  entry={texture:null,failed:false,callbacks:[[ready,failed]]};shopTextureCache.set(src,entry);
  shopImageQueue.push(done=>{
-  const finish=(texture)=>{
+  let settled=false;const finish=(texture)=>{
+   if(settled){texture?.dispose();return}settled=true;clearTimeout(timer);
    entry.texture=texture;entry.failed=!texture;
    for(const [ok,fail] of entry.callbacks){try{texture?ok(texture):fail?.()}catch(error){console.warn('Retail image unavailable',error)}}
    entry.callbacks.length=0;done();
   };
+  const timer=setTimeout(()=>finish(null),15000);
   shopTextureLoader.load(src,t=>{
    try{
-    limitSceneTexture(t,mobileVisitor||lowRes?512:1024);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());finish(t);
+    limitSceneTexture(t,mobileVisitor||lowRes?512:1024);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+    if(renderer.initTexture)renderer.initTexture(t);finish(t);
    }catch(error){t.dispose();finish(null)}
   },undefined,()=>finish(null));
  });
@@ -3001,11 +3003,11 @@ function addNightLighting(){
   const glow=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),glowMat);glow.position.set(x,.77,z);scene.add(glow)
  }
 }
-let activeLightLevel='',libraryDimmerOverride=null,buildingLightLevel=.25,readingLampOn=true,sunBaseIntensity=0,sculptureFade=0;
-try{const saved=localStorage.getItem('elsewhere-ambient-light-v1');if(saved!==null&&Number.isFinite(Number(saved)))buildingLightLevel=Math.max(0,Math.min(1,Number(saved)))}catch{}
+let activeLightLevel='',libraryDimmerOverride=1,buildingLightLevel=.45,readingLampOn=false,sunBaseIntensity=0,sculptureFade=0;
+try{const saved=localStorage.getItem('elsewhere-ambient-light-v2');if(saved!==null&&Number.isFinite(Number(saved)))buildingLightLevel=Math.max(0,Math.min(1,Number(saved)))}catch{}
 function syncBuildingDimmer(){const value=Math.round(buildingLightLevel*100),input=$('building-light-slider'),output=$('building-light-value');if(input)input.value=String(value);if(output)output.textContent=value+'%'}
 function syncReadingLamp(){const b=$('reading-lamp');if(!b)return;const hidden=level!==2||!!liftTravel||room==='terrace';if(b.hidden!==hidden)b.hidden=hidden;const label=readingLampOn?'Reading lamp on':'Reading lamp off';if(b.textContent!==label){b.textContent=label;b.setAttribute('aria-pressed',String(readingLampOn))}}
-function setBuildingDimmer(value){buildingLightLevel=THREE.MathUtils.clamp(Number(value)/100,0,1);try{localStorage.setItem('elsewhere-ambient-light-v1',String(buildingLightLevel))}catch{}applyBuildingLights();activeLightLevel='';lastLibraryLighting='';updateLightVisibility();syncBuildingDimmer();if(pondReflection)pondReflection.invalidate();if(undergroundRoot)setUgLighting(ugMode)}
+function setBuildingDimmer(value){buildingLightLevel=THREE.MathUtils.clamp(Number(value)/100,0,1);try{localStorage.setItem('elsewhere-ambient-light-v2',String(buildingLightLevel))}catch{}applyBuildingLights();activeLightLevel='';lastLibraryLighting='';updateLightVisibility();syncBuildingDimmer();if(pondReflection)pondReflection.invalidate();if(undergroundRoot)setUgLighting(ugMode)}
 const libraryDayFactor=()=>THREE.MathUtils.smoothstep(daylight,.015,.80);
 const libraryOverheadLevel=()=>libraryDimmerOverride??(.25+.75*libraryDayFactor());
 function syncLibraryDimmer(){
@@ -3213,7 +3215,7 @@ function updatePondAudio(){
  else{l.setPosition(p.x,p.y,p.z);l.setOrientation(f.x,f.y,f.z,0,1,0)}
 }
 
-function build(){
+function build(products){
  const detail=pbrSet('wall'),marble=pbrSet('marble'),timber=pbrSet('wood');detail.map.userData.wallFinish=true;
  stone=concreteMaterial(0xffffff,.55,marble);stone.normalScale.set(.21,.21);stone.envMapIntensity=.55;
  wall=concreteMaterial(0xe5e2dc,.90,detail);ceiling=concreteMaterial(0xece7df,.91,detail,THREE.DoubleSide);archStone=concreteMaterial(0xd0cdc6,.85,detail);
@@ -3254,14 +3256,14 @@ function build(){
  
 
  buildQuietmanMural();buildPostcardRack();
- getProducts().then(products=>{
+ {
  const albums=products.filter(p=>p.category==='Album'),others=products.filter(p=>p.category!=='Album');
  productShelf(28.9,-4.4,-Math.PI/2,'Black Unicorn Records',albums.slice(0,8));
  productShelf(28.9,4.0,-Math.PI/2,'Black Unicorn Albums',albums.slice(8,16));
  productShelf(15.6,-7.7,0,'Music & merchandise',others.slice(0,8));
  productShelf(23.0,-7.7,0,'Editions & collections',others.slice(8,16));
  renderer.shadowMap.needsUpdate=true
- });buildWorld();buildGarden();closeAtriumRoofCorners();buildUpperGallery();buildLibrary();carveLiftShaft(liftShaft,true);carveLiftShaft({x0:UG.stair.x0,x1:UG.stair.x1,z0:UG.stair.z0,z1:exitSouth(),y0:-.24,y1:.18},true);const beforeLift=new Set(scene.children);buildLift();for(const obj of scene.children)if(!beforeLift.has(obj))obj.traverse(o=>o.layers.enable(3));buildExitPavilion();const beforeDome=new Set(scene.children);buildDome();for(const obj of scene.children)if(!beforeDome.has(obj))obj.traverse(o=>o.layers.enable(2));buildSlidingDoors();buildGrandEntrance();exteriorShell();
+ }buildWorld();buildGarden();closeAtriumRoofCorners();buildUpperGallery();buildLibrary();carveLiftShaft(liftShaft,true);carveLiftShaft({x0:UG.stair.x0,x1:UG.stair.x1,z0:UG.stair.z0,z1:exitSouth(),y0:-.24,y1:.18},true);const beforeLift=new Set(scene.children);buildLift();for(const obj of scene.children)if(!beforeLift.has(obj))obj.traverse(o=>o.layers.enable(3));buildExitPavilion();const beforeDome=new Set(scene.children);buildDome();for(const obj of scene.children)if(!beforeDome.has(obj))obj.traverse(o=>o.layers.enable(2));buildSlidingDoors();buildGrandEntrance();exteriorShell();
  // Architectural sky: a single soft directional source and diffuse environmental fill.
  for(const [x,z] of [[-5,-4],[5,-4],[-5,4],[5,4]]){const lamp=new THREE.PointLight(0xffe9cf,39,12,2);lamp.position.set(x,5.75,z);scene.add(lamp)}const hemi=new THREE.HemisphereLight(0xeaf4ff,0xb6aea1,1.7);ambientLight=hemi;hemi.layers.enable(2);scene.add(hemi);const sun=new THREE.DirectionalLight(0xfff4df,2.1);sunLight=sun;sun.position.set(-25,40,5);sun.target.position.set(0,0,-23);sun.castShadow=true;sun.shadow.mapSize.set(mobileVisitor?1024:1536,mobileVisitor?1024:1536);Object.assign(sun.shadow.camera,{left:-59,right:59,top:59,bottom:-59,near:1,far:145});sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;sun.shadow.radius=3;scene.add(sun,sun.target);addNightLighting();setTimeOfDay(dayHour);updateLightVisibility()
 }
@@ -3410,25 +3412,6 @@ function updateCameraFov(dt){
 // Build 50: match the public canvas resolution; low-res remains available independently.
 function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;renderer.setPixelRatio(lowRes?Math.min(window.devicePixelRatio||1,.75,Math.sqrt(620000/(w*h))):Math.min(window.devicePixelRatio||1,1.5,Math.sqrt(3600000/(w*h))));renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
 let last=0,renderBusyUntil=0,lastRenderMask=null,lastRenderZone=null,lastRenderLift=false;
-// Hidden during a normal visit. The explicit perf=1 URL remains pinned for
-// mobile testing; pressing ? on a normal visit shows the overlay for five seconds.
-const perfPinned=new URLSearchParams(location.search).get('perf')==='1';let perfNode=null,perfAvg=16.7,perfLast=-Infinity,perfLosses=0,perfUntil=0,perfTimer=null;
-function showPerfOverlay(){
- const now=performance.now();perfUntil=now+5000;perfLast=-Infinity;
- if(perfTimer!==null)clearTimeout(perfTimer);
- updatePerfOverlay(now,0);
- perfTimer=setTimeout(()=>{if(!perfPinned&&perfNode)perfNode.hidden=true;perfTimer=null},5000);
-}
-function updatePerfOverlay(now,elapsed){
- // Keep the frame average accurate even while the overlay is hidden, but do
- // no scene traversal or DOM work unless it is actually on screen.
- if(elapsed>0&&elapsed<1000)perfAvg=perfAvg*.9+elapsed*.1;
- if(!perfPinned&&now>=perfUntil){if(perfNode&&!perfNode.hidden)perfNode.hidden=true;return}
- if(now-perfLast<500)return;perfLast=now;
- if(!perfNode){perfNode=document.createElement('div');perfNode.style.cssText='position:fixed;left:8px;top:66px;z-index:10001;padding:6px 9px;background:#131b1cdd;color:white;font:11px monospace;white-space:pre;pointer-events:none;border-radius:4px';document.body.append(perfNode)}
- perfNode.hidden=false;
- const i=renderer.info;let spots=0,points=0;scene.traverseVisible(o=>{if(!camera.layers.test(o.layers))return;if(o.isSpotLight)spots++;if(o.isPointLight)points++});perfNode.textContent=Math.round(1000/perfAvg)+' fps | '+i.render.calls+' draws | '+Math.round(i.render.triangles/1000)+'k tris\n'+i.memory.textures+' textures | '+i.memory.geometries+' geometries | '+perfLosses+' context losses\n'+spots+' spots | '+points+' points | '+(leanGalleryLighting?'lean':'original')+' / '+muralMode+'\n'+renderer.domElement.width+'×'+renderer.domElement.height+' render | '+renderer.getPixelRatio().toFixed(2)+' DPR | '+(lowRes?'low-res':'normal');
-}
 // Store a lightweight checkpoint, not textures or GPU state. Keeping the page
 // resident preserves the live scene; an OS-evicted tab can reconstruct its view.
 let savedVisit=null,lastVisitWrite=0,lastVisitJSON='';
@@ -3507,7 +3490,7 @@ function frame(now){requestAnimationFrame(frame);if(!started||document.hidden||g
  if(guidedWalk)advanceGuidedWalk(dt);else if(artworkOrbit)advanceArtworkOrbit(dt);
  if(!gardenReturning&&!guidedWalk&&!artworkOrbit&&!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
- updateLift(now,liftTravel?Math.min(.2,elapsed/1000):dt);updateUgDoors(dt);const p=camera.position;setRoom(currentGalleryRoom());updateShopAssets();updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();updateSculptureLighting(dt);saveGalleryVisit();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='meditation'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const inLift=!!liftTravel,wasLift=lastRenderLift;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;lastRenderLift=inLift;if(transition&&!inLift&&!wasLift){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly){pondReflection?.sampleFrame(elapsed);pondReflection?.refresh(camera)}scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);if(ug.below&&!escapeActive&&(room==='underground'||room==='extra'||inLift||room==='lift'||(room==='theatre'&&ugDoors.some(d=>Math.abs(d.x+12.08)<.2&&d.open>.015)))){ugMarbleReflection?.sampleFrame(elapsed);ugMarbleReflection?.refresh(camera,false,inLift||room==='lift'||room==='theatre')}renderer.render(scene,camera);updatePerfOverlay(now,elapsed);if(gardenReturnPending)fadeGardenReturn();window.ElsewhereVision?.paint(renderer.domElement);if(!projectionOnly&&!ug.below&&!inLift)updateProjected();else if(ug.below||inLift)for(const a of projected)if(a.img.style.display!=='none')a.img.style.display='none'}
+ updateLift(now,liftTravel?Math.min(.2,elapsed/1000):dt);updateUgDoors(dt);const p=camera.position;setRoom(currentGalleryRoom());updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();updateSculptureLighting(dt);saveGalleryVisit();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='meditation'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const inLift=!!liftTravel,wasLift=lastRenderLift;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;lastRenderLift=inLift;if(transition&&!inLift&&!wasLift){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly){pondReflection?.sampleFrame(elapsed);pondReflection?.refresh(camera)}scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);if(ug.below&&!escapeActive&&(room==='underground'||room==='extra'||inLift||room==='lift'||(room==='theatre'&&ugDoors.some(d=>Math.abs(d.x+12.08)<.2&&d.open>.015)))){ugMarbleReflection?.sampleFrame(elapsed);ugMarbleReflection?.refresh(camera,false,inLift||room==='lift'||room==='theatre')}renderer.render(scene,camera);if(gardenReturnPending)fadeGardenReturn();window.ElsewhereVision?.paint(renderer.domElement);if(!projectionOnly&&!ug.below&&!inLift)updateProjected();else if(ug.below||inLift)for(const a of projected)if(a.img.style.display!=='none')a.img.style.display='none'}
 }
 // Loading progress is driven by actual preparation phases and tracked assets.
 let galleryLoadingManager=null,loadingPercent=0,returningGallery=false;
@@ -3528,21 +3511,22 @@ async function start(){
  try{
   galleryProgress(5,'Starting the gallery…');
   try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js')}catch{THREE=await import('https://unpkg.com/three@0.160.1/build/three.module.js')}
-  galleryProgress(12,'Loading the shop catalogue…');await getProducts();
+  galleryProgress(12,'Loading the shop catalogue…');const products=await getProducts();
   renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
   const manager=new THREE.LoadingManager();galleryLoadingManager=manager;let assetErrors=0,resolveAssets;const assetsReady=new Promise(r=>resolveAssets=r);
-  manager.onProgress=(_url,loaded,total)=>galleryProgress(32+52*loaded/Math.max(1,total),'Loading artwork and materials…');
+  manager.onProgress=(_url,loaded,total)=>galleryProgress(32+44*loaded/Math.max(1,total),'Loading artwork and materials…');
   manager.onError=()=>assetErrors++;manager.onLoad=()=>resolveAssets();
   // A sentinel keeps the manager open until the build and asynchronous
   // catalogue callbacks have registered all their image requests.
   manager.itemStart('gallery-scene-preparation');
   scene=new THREE.Scene();scene.background=new THREE.Color(0xc9dce7);scene.fog=new THREE.Fog(0x65746a,38,112);camera=new THREE.PerspectiveCamera(Number($('fov-slider').value)||60,innerWidth/innerHeight,.10,310);textureLoader=new THREE.TextureLoader(manager);$('view').append(renderer.domElement);
-  galleryProgress(26,'Building the exhibition spaces…');await paintLoading();build();architecturalEnvironment();
+  galleryProgress(26,'Building the exhibition spaces…');await paintLoading();build(products);architecturalEnvironment();
   // Prepare the underground geometry now, but keep it out of the main
   // scene until the lift or escape route requires it.
   ensureUnderground();scene.remove(undergroundRoot);ugBuildPrimed=true;
   await Promise.resolve();manager.itemEnd('gallery-scene-preparation');
-  await assetsReady;galleryLoadingManager=null;lastMaterialScanFloor=null;lastLibraryLighting=-1;activeLightLevel='';
+  await assetsReady;galleryLoadingManager=null;
+  galleryProgress(77,'Preparing shop images…');await preloadShopAssets();lastMaterialScanFloor=null;lastLibraryLighting=-1;activeLightLevel='';
   galleryProgress(86,assetErrors?'Preparing the gallery with available images…':'Preparing lighting and reflections…');await paintLoading();
   resize();window.addEventListener('resize',resize);camera.position.set(0,1.68,0);if(!(new URL(location.href).searchParams.get('resumeMps')==='1'&&restoreGalleryVisit())&&!restoreRoomLink())restoreGalleryVisit();controls();if(liftTravel&&(liftTravel.from===-1||liftTravel.to===-1))ensureUnderground();prepareGalleryView(performance.now());
   // Build shader programs and upload visible assets before exposing the viewport.
@@ -3551,7 +3535,7 @@ async function start(){
   warmPondReflection();renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);
   galleryProgress(100,'Gallery ready');await paintLoading();
   started=true;$('loading').hidden=true;try{sessionStorage.setItem('elsewhere-gallery-public-ready','1')}catch{}saveGalleryVisit(true);requestAnimationFrame(frame);setTimeout(warmMeditationGarden,mobileVisitor?2600:1200);
-  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();perfLosses++;started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};$('load-status').textContent='Restoring the gallery graphics…';$('gallery-load-meter').hidden=true;$('loading').hidden=false});
+  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};$('load-status').textContent='Restoring the gallery graphics…';$('gallery-load-meter').hidden=true;$('loading').hidden=false});
   renderer.domElement.addEventListener('webglcontextrestored',()=>{resize();activeLightLevel='';lastLibraryLighting=-1;setTimeOfDay(galleryClockMode==='auto'?localGalleryTime():dayHour);prepareGalleryView(performance.now());renderer.shadowMap.needsUpdate=true;pondReflection?.invalidate();ugMarbleReflection?.invalidate();started=true;$('loading').hidden=true});
   const refreshAfterResume=()=>{if(document.hidden||!started)return;activeLightLevel='';lastLibraryLighting=-1;setTimeOfDay(galleryClockMode==='auto'?localGalleryTime():dayHour);prepareGalleryView(performance.now());renderer.shadowMap.needsUpdate=true;pondReflection?.invalidate();ugMarbleReflection?.invalidate()};document.addEventListener('visibilitychange',refreshAfterResume);window.addEventListener('pageshow',refreshAfterResume);
  }catch(e){console.warn('Elsewhere gallery:',e);$('load-status').textContent='3D graphics could not start. You can still browse the exhibition and shop.';$('gallery-load-meter').hidden=true}
