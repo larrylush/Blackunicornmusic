@@ -54,8 +54,8 @@ function setupMobileMenus(){
  }
 }
 setupMobileMenus();
-function showDialog(title,content){closeMobileMenus();clearMovement();dialog.classList.remove('film-view','reading-view');$('detail-title').textContent=title;$('detail-body').replaceChildren(content);if(!dialog.open)dialog.showModal()}
-$('detail-close').onclick=()=>dialog.close();dialog.addEventListener('close',()=>{if(dialog.open)return;$('detail-body').replaceChildren();dialog.classList.remove('film-view','reading-view');if(!started)try{getAudioBridge()?.setGain(gallerySession,1)}catch{}});dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
+function showDialog(title,content){closeMobileMenus();clearMovement();dialog.classList.remove('film-view','reading-view','mps-view');$('detail-title').textContent=title;$('detail-body').replaceChildren(content);if(!dialog.open)dialog.showModal()}
+$('detail-close').onclick=()=>dialog.close();dialog.addEventListener('close',()=>{if(dialog.open)return;$('detail-body').replaceChildren();dialog.classList.remove('film-view','reading-view','mps-view');if(!started)try{getAudioBridge()?.setGain(gallerySession,1)}catch{}});dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
 function inspect(item){const a=el('div','art-detail'),im=el('img');im.src=item.src;im.alt=item.artist+' — '+item.title;const b=el('div');b.append(el('p','muted',item.artist),el('h3',null,item.title),el('p','muted',item.sculpture?'Thames driftwood · originals approximately 40 cm tall; displayed at twice life size (80 cm). Rounded 3D interpretation from a front photograph; depth and weathered timber reverse are estimated.':item.linde?'Linde exhibition · original title not yet supplied.':item.verified?'From the Wilf Frost exhibition.':'Descriptive label — original title not yet confirmed.'));if(item.source){const source=el('a','pill','Wilf’s website ↗');source.href=item.source;source.target='_blank';source.rel='noopener';b.append(source)}const shop=el('button','pill','Browse original art');shop.onclick=()=>openShop('Art');if(!item.linde)b.append(shop);a.append(im,b);showDialog(item.artist,a)}
 function safeURL(value){try{const u=new URL(value,location.href);return ['http:','https:'].includes(u.protocol)?u.href:null}catch{return null}}
 function getProducts(){return productsPromise??=fetch('merch.json').then(r=>{if(!r.ok)throw Error('catalogue unavailable');return r.json()}).then(a=>Array.isArray(a)?a:[]).catch(()=>[])}
@@ -71,6 +71,12 @@ async function openShop(filter='All'){
 }
 function openProduct(p){
  const wrap=el('div','art-detail'),im=el('img');im.alt=p.title||'Product';if(safeURL(p.img))im.src=safeURL(p.img);const text=el('div');text.append(el('p','muted',p.category||''),el('h3',null,p.title||'Product'),el('p',null,p.description||''),el('p','muted',p.sold?'Sold':p.price||'See seller for price'));const url=safeURL(p.url);if(url&&!p.sold){const a=el('a','pill','View / buy from '+(p.seller||'seller')+' ↗');a.href=url;a.target='_blank';a.rel='noopener';text.append(a)}wrap.append(im,text);showDialog('The gift shop',wrap)
+}
+function openProducerDeck(){
+ const holder=el('div','mps-player'),iframe=el('iframe');
+ iframe.title='Modern Producer Strategies — interactive card deck';iframe.src='mps-mobile/index.html';iframe.allow='autoplay; fullscreen';iframe.allowFullscreen=true;
+ holder.append(iframe);showDialog('Modern Producer Strategies',holder);dialog.classList.add('film-view','mps-view');
+ try{getAudioBridge()?.setGain(gallerySession,0)}catch{}
 }
 function openFilm(film){
  const frame=el('div','film-player'),iframe=el('iframe');iframe.title=film.title;iframe.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';iframe.allowFullscreen=true;iframe.referrerPolicy='strict-origin-when-cross-origin';iframe.src='https://www.youtube-nocookie.com/embed/'+film.id+'?autoplay=1&rel=0&playsinline=1';frame.append(iframe);const controls=el('div','film-switch');for(const f of films){const b=el('button','pill',f.title);b.setAttribute('aria-pressed',String(f.id===film.id));b.onclick=()=>openFilm(f);controls.append(b)}const external=el('a','pill','Open on YouTube ↗');external.href='https://www.youtube.com/watch?v='+film.id;external.target='_blank';external.rel='noopener';external.onclick=()=>dialog.close();controls.append(external);const content=document.createDocumentFragment();content.append(frame,controls);showDialog(film.title,content);dialog.classList.add('film-view');if(!started)try{getAudioBridge()?.setGain(gallerySession,0)}catch{}
@@ -1381,6 +1387,33 @@ function buildLibrary(){
   const glow=new THREE.Mesh(new THREE.SphereGeometry(.068,24,12),new THREE.MeshBasicMaterial({color:0xffd49f}));glow.material.userData.readingGlow=true;glow.position.y=1.23;g.add(glow);
   const lamp=new THREE.PointLight(0xffce92,11,4,2);lamp.userData.libraryReadingLamp=true;lamp.position.y=1.17;g.add(lamp);
  }
+ // A low walnut magazine table beside the sofa, with the real MPS card deck.
+ {
+  const x=-2.30,z=2.42,g=new THREE.Group();g.name='Modern Producer Strategies card table';g.position.set(x,y,z);scene.add(g);libraryBlock(x,z,0,.92,.72);furnitureContact(g,1.08,.88);
+  const walnut=shelfMat.clone();walnut.color.set(0x9b7758);walnut.roughness=.86;
+  furnitureBox(.92,.065,.72,.035,3,walnut,0,.535,0,g);
+  furnitureBox(.78,.045,.58,.018,2,walnut,0,.16,0,g);
+  for(const xx of [-.38,.38])for(const zz of [-.28,.28])box(.065,.52,.065,xx,.26,zz,feet,{parent:g});
+  const paper=material(0xd8d4c9,.86),deckEdge=material(0x343238,.83),topY=.5675;
+  function artMat(path){const map=textureLoader.load(path);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return material(0xffffff,.82,0,{map,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.13})}
+  function clickable(mesh){mesh.userData.producerDeck=true;targets.push(mesh);return mesh}
+  function flatCard(x,z,w,d,thickness,angle,path,edge=paper){
+   const group=new THREE.Group();group.position.set(x,topY,z);group.rotation.y=angle;g.add(group);
+   clickable(box(w,thickness,d,0,thickness/2,0,edge,{parent:group,shadow:false}));
+   const face=new THREE.Mesh(new THREE.PlaneGeometry(w,d),artMat(path));face.rotation.x=-Math.PI/2;face.position.y=thickness+.001;group.add(face);clickable(face);return face
+  }
+  // Deck stack and loose cards use the original card artwork, not a mock magazine.
+  flatCard(-.14,.015,.135,.19,.036,.13,'mps/assets/card-back.jpg',deckEdge);
+  flatCard(.105,.07,.126,.177,.003,-.31,'mps/assets/card-01.jpg');
+  flatCard(.245,-.065,.126,.177,.003,.22,'mps/assets/card-07.jpg');
+  // A true 3D presentation box with the front artwork extracted via its four UV corners.
+  const pkg=new THREE.Group();pkg.position.set(-.20,topY,-.195);pkg.rotation.y=-.12;g.add(pkg);
+  const bw=.17,bh=.047,bd=.235;
+  clickable(box(bw,bh,bd,0,bh/2,0,deckEdge,{parent:pkg,shadow:false}));
+  const faceGeo=new THREE.PlaneGeometry(bw,bd),uv=faceGeo.attributes.uv;
+  uv.setXY(0,.205,.97);uv.setXY(1,.943,.912);uv.setXY(2,.205,.062);uv.setXY(3,.943,.092);
+  const lid=new THREE.Mesh(faceGeo,artMat('mps/product-images/product-box.webp'));lid.rotation.x=-Math.PI/2;lid.position.y=bh+.001;pkg.add(lid);clickable(lid);
+ }
  // Three dimmable overhead lights; the terrace follows daylight independently.
  for(const a of [.9,3.8]){const l=new THREE.PointLight(0xffe6c6,43,12,2);l.userData.libraryDaylight=true;l.userData.libraryOverhead=true;l.position.set(a===.9?0:5.2*Math.cos(a),y+3.2,a===.9?5.15:4.7*Math.sin(a));scene.add(l)}
  const central=new THREE.PointLight(0xffeddb,36,13,2);central.userData.libraryDaylight=true;central.userData.libraryOverhead=true;central.position.set(0,y+6.4,0);scene.add(central);
@@ -2607,7 +2640,7 @@ function updateArtworkOrbitUI(){
  b.setAttribute('aria-pressed',String(active));b.setAttribute('aria-label',active?'Stop artwork orbit':label+' · '+(orbitCandidate?.title||'artwork'));b.title=b.getAttribute('aria-label');
  $('orbit-symbol').textContent=active?'■':'⟳';$('orbit-label').textContent=label;
 }
-function pick(x,y){if(dialog.open||!renderer)return;const rect=renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();ray.layers.mask=camera.layers.mask;ray.setFromCamera(new THREE.Vector2(x/rect.width*2-1,-y/rect.height*2+1),camera);const hit=ray.intersectObjects([...targets,...walls.map(w=>w.mesh).filter(Boolean)],false)[0];if(hit?.object.userData.postcard&&room==='shop')openPostcard(hit.object.userData.postcard);else if(hit?.object.userData.rackSpin&&room==='shop'&&postcardRack)postcardRack.velocity=3.0;else if(hit?.object.userData.wilfBio)showWilfBio();else if(hit?.object.userData.book)readBook(hit.object.userData.book);else if(hit?.object.userData.seat)sitAt(hit.object.userData.seat);else if(hit?.object.userData.item)inspect(hit.object.userData.item);else if(hit?.object.userData.product)openProduct(hit.object.userData.product);else if(hit?.object.userData.film)openFilm(hit.object.userData.film);else if(hit?.object.userData.shop)openShop(hit.object.userData.shop)}
+function pick(x,y){if(dialog.open||!renderer)return;const rect=renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();ray.layers.mask=camera.layers.mask;ray.setFromCamera(new THREE.Vector2(x/rect.width*2-1,-y/rect.height*2+1),camera);const hit=ray.intersectObjects([...targets,...walls.map(w=>w.mesh).filter(Boolean)],false)[0];if(hit?.object.userData.postcard&&room==='shop')openPostcard(hit.object.userData.postcard);else if(hit?.object.userData.rackSpin&&room==='shop'&&postcardRack)postcardRack.velocity=3.0;else if(hit?.object.userData.wilfBio)showWilfBio();else if(hit?.object.userData.producerDeck&&level===2)openProducerDeck();else if(hit?.object.userData.book)readBook(hit.object.userData.book);else if(hit?.object.userData.seat)sitAt(hit.object.userData.seat);else if(hit?.object.userData.item)inspect(hit.object.userData.item);else if(hit?.object.userData.product)openProduct(hit.object.userData.product);else if(hit?.object.userData.film)openFilm(hit.object.userData.film);else if(hit?.object.userData.shop)openShop(hit.object.userData.shop)}
 function controls(){
  const canvas=renderer.domElement;
  $('art-orbit').onclick=startArtworkOrbit;
