@@ -594,11 +594,11 @@ function buildWilfDriftwood(){
   const a=Math.PI/2+i*2*Math.PI/3,dx=Math.sin(a),dz=Math.cos(a),r=.232;
   driftwoodModel(item,size,profile,depth,woodOffset,x+dx*r,z+dz*r,a,baseY,tex,backUniform);
   const label=artworkPlaque(item,scene,x+dx*.382,.846,z+dz*.382,.23,.075,a,.012,'Wilf Frost');label.rotateX(-Math.PI/2);
-  // The sculpture group shares a single chandelier accent rather than three separate spots.
+   // Three individually aimed sculpture accents are retained here, close to the high ribs.
+   const light=new THREE.SpotLight(0xfff4e8,16,6,Math.PI/7,.8,2);
+   light.userData.sculptureAccent=true;light.userData.fixtureRibZ=dz<-.1?-3.5:1;
+   light.position.set(x+dx*1.35,3.55,z+dz*1.35);light.target.position.set(x+dx*r,1.20,z+dz*r);scene.add(light,light.target);
  });
- const chandelier=new THREE.SpotLight(0xfff4e8,265,17,Math.PI/10,.86,2);
- chandelier.userData.sculptureAccent=true;chandelier.userData.galleryChandelier=true;chandelier.userData.fixtureFloor=0;
- chandelier.position.set(x,8.35,1);chandelier.target.position.set(x,1.20,z);scene.add(chandelier,chandelier.target);
 }
 
 function shopDisplay(x,z,rot,title,subtitle,filter){
@@ -1539,9 +1539,10 @@ function buildLibrary(){
   uv.setXY(0,.205,.97);uv.setXY(1,.943,.912);uv.setXY(2,.205,.062);uv.setXY(3,.943,.092);
   const lid=new THREE.Mesh(faceGeo,artMat('mps/product-images/product-box.webp'));lid.rotation.x=-Math.PI/2;lid.position.y=bh+.001;pkg.add(lid);clickable(lid);
  }
- // Three dimmable overhead lights; the terrace follows daylight independently.
- for(const a of [.9,3.8]){const l=new THREE.PointLight(0xffe6c6,43,12,2);l.userData.libraryDaylight=true;l.userData.libraryOverhead=true;l.position.set(a===.9?0:5.2*Math.cos(a),y+3.2,a===.9?5.15:4.7*Math.sin(a));scene.add(l)}
- const central=new THREE.PointLight(0xffeddb,36,13,2);central.userData.libraryDaylight=true;central.userData.libraryOverhead=true;central.position.set(0,y+6.4,0);scene.add(central);
+ // One chandelier replaces all three overhead emitters; retain the library dimmer.
+ const chandelier=new THREE.PointLight(0xffe6c6,165,22,2);
+ chandelier.userData.libraryDaylight=true;chandelier.userData.libraryOverhead=true;chandelier.userData.libraryChandelier=true;chandelier.userData.fixtureFloor=2;
+ chandelier.position.set(0,y+7.0,0);scene.add(chandelier);
  const terraceLight=new THREE.PointLight(0xffddaa,12,6,2);terraceLight.userData.libraryDaylight=true;terraceLight.position.set(0,y+2,-9.6);scene.add(terraceLight);
 }
 function nearestSeat(){if(!camera)return null;const p=camera.position,inside=isSaunaInterior(p.x,p.z),pool=level===2?librarySeats:level===0&&isSaunaArea(p.x,p.z)?saunaSeats.filter(s=>s.inside===inside&&Math.hypot(s.x-p.x,s.z-p.z)<2.1):[];return pool.reduce((best,s)=>!best||Math.hypot(s.x-p.x,s.z-p.z)<Math.hypot(best.x-p.x,best.z-p.z)?s:best,null)}
@@ -2620,9 +2621,10 @@ function woodlandSkyline(){
  },undefined,()=>console.warn('Woodland alpha plate unavailable; retaining original forest backdrop'));
 }
 
-// BUILD 44 DEV: compact rib-mounted gallery spots, a single chandelier and brass lift detail.
+// BUILD 45 DEV: compact rib-mounted gallery spots, library chandelier and brass lift detail.
 const architecturalFixtureBanks=[],architecturalMounts=new Map();
 function prepareArchitecturalMounts(){
+ const ribMounts=[];
  for(const entry of interiorLights){
   const [light,base]=entry;
   if(light.userData.libraryReadingLamp||light.userData.saunaLight||light.parent!==scene&&light.parent!==liftCabin)continue;
@@ -2631,7 +2633,7 @@ function prepareArchitecturalMounts(){
   const floor=light.userData.fixtureFloor??(lift?0:p.y>=LEVEL*2-.5?2:p.y>=LEVEL-.5?1:0);
   let anchor,zone,scale=lift?.72:1;
   if(lift){zone='lift';anchor=new THREE.Vector3(p.x,2.89,p.z)}
-  else if(light.userData.galleryChandelier){zone='west-chandelier';anchor=new THREE.Vector3(p.x,9.51,p.z)}
+  else if(light.userData.libraryChandelier){zone='library-chandelier';anchor=new THREE.Vector3(0,LEVEL*2+3.68+6.6-.045,0)}
   else if(floor===2){
    zone='library';
    const radial=Math.hypot(p.x/9.8,p.z/8.75);
@@ -2644,20 +2646,28 @@ function prepareArchitecturalMounts(){
    const center=p.x<-10?-20:p.x>10?20:0;
    zone=center<0?'west':center>0?'shop':'north';
    const relative=(p.x-center)/9.84,roomZ=center===0?-18:0;
-   const ribZ=roomZ-8+4.5*Math.max(0,Math.min(3,Math.round((p.z-roomZ+8)/4.5)));
+   const ribZ=light.userData.fixtureRibZ??(roomZ-8+4.5*Math.max(0,Math.min(3,Math.round((p.z-roomZ+8)/4.5))));
    anchor=new THREE.Vector3(p.x,7.10+2.48*Math.sqrt(Math.max(0,1-relative*relative))-.07,ribZ);
+   // Stagger physically adjacent ceiling fittings along the rib as well as vertically.
+   const offsets=[0,.58,-.58,1.16,-1.16,1.74,-1.74];
+   for(const dx of offsets){const nx=anchor.x+dx;if(Math.abs(nx-center)>9.65)continue;
+    if(ribMounts.every(m=>Math.abs(m.z-ribZ)>.12||Math.abs(m.x-nx)>.49)){anchor.x=nx;break}
+   }
+   const q=(anchor.x-center)/9.84;anchor.y=7.10+2.48*Math.sqrt(Math.max(0,1-q*q))-.07;
+   ribMounts.push({x:anchor.x,z:anchor.z,zone});
   }
-  if(!lift&&zone!=='atrium'&&!light.userData.galleryChandelier){
+  if(!lift&&zone!=='atrium'&&!light.userData.libraryChandelier){
    // Move the emitter itself, not just its visible housing. Keep the rear cap
    // directly beneath the rib and retain a short (18 cm) mounting knuckle.
    const reference=light.isSpotLight?light.target.position.clone():new THREE.Vector3(p.x,floor*LEVEL+1.65,p.z);
-   const bracket=anchor.clone().add(new THREE.Vector3(0,-.18,0));
+   const stagger=floor===0&&light.isSpotLight?[.20,.38,.58,.76][(ribMounts.filter(m=>m.zone===zone).length-1+4)%4]:.18;
+   const bracket=anchor.clone().add(new THREE.Vector3(0,-stagger,0));
    const aim=light.isSpotLight?reference.clone().sub(bracket).normalize():new THREE.Vector3(0,-1,0);
    const raised=bracket.clone().addScaledVector(aim,.25);
    const originalDistance=Math.max(.5,p.distanceTo(reference)),newDistance=raised.distanceTo(reference);
    // Inverse-square attenuation needs compensation for the higher mounting.
    // Keep the existing daylight/dimmer/room banks and aim at the original targets.
-   const gain=Math.max(.75,Math.min(5,(newDistance/originalDistance)**2));
+   const gain=Math.max(.75,Math.min(light.userData.sculptureAccent?10:5,(newDistance/originalDistance)**2));
    entry[1]=base*gain;light.intensity=entry[1];
    if(light.distance>0)light.distance=Math.max(light.distance,Math.min(24,newDistance*1.85));
    light.position.copy(raised);light.userData.fixtureFloor=floor;
@@ -2687,9 +2697,9 @@ function buildArchitecturalFixtures(){
  const frame=material(0x394342,.42,.76,{envMapIntensity:.35}),brass=liftBrushedBrass();
  function bankFor(key,parent,light,base){
   if(banks.has(key))return banks.get(key);
-  const group=new THREE.Group();group.name='Green glass architectural fittings: '+key;parent.add(group);
+  const group=new THREE.Group();group.name='Opal glass architectural fittings: '+key;parent.add(group);
   const opal=material(0xe4e1d7,.38,.04,{emissive:0xffe6bf,emissiveIntensity:0,envMapIntensity:.15});
-  const green=material(0x194835,.24,.10,{emissive:0x267d4a,emissiveIntensity:0,envMapIntensity:.38});
+  const green=material(0xece6d9,.32,.035,{emissive:0xffe6bf,emissiveIntensity:0,envMapIntensity:.18});
   const bank={group,opal,green,light,base};banks.set(key,bank);architecturalFixtureBanks.push(bank);return bank;
  }
  function mountedPart(group,geometry,mat,position,axis){
@@ -2708,9 +2718,9 @@ function buildArchitecturalFixtures(){
   const geo=new THREE.TorusGeometry(radius,tubeRadius,6,48);geo.rotateX(-Math.PI/2);
   return mountedPart(group,geo,mat,center,up);
  }
- function buildGalleryChandelier(group,opal,green,p,anchor){
-  // A single contemporary Art Deco-style chandelier, suspended from the central roof rib.
-  // Eight opal lanterns are geometry only; one original-style spotlight illuminates the plinth.
+ function buildLibraryChandelier(group,opal,green,p,anchor){
+  // A single contemporary Art Deco-style chandelier, suspended from the library dome apex.
+  // Eight opal lanterns are geometry only; one point light illuminates the reading room.
   const hub=p.clone().addScaledVector(up,.17);
   along(group,frame,.17,.08,anchor.clone().addScaledVector(down,.045),up);
   support(group,hub.clone().addScaledVector(up,.05),anchor,frame,.055);
@@ -2738,7 +2748,10 @@ function buildArchitecturalFixtures(){
   const axis=light.isSpotLight?light.target.position.clone().sub(p).normalize():down.clone();
   const key=zone+(light.userData.sculptureAccent?'-sculpture':light.userData.muralAccent||light.userData.rackAccent?'-art':'');
   const {group,opal,green}=bankFor(key,light.parent,light,base);
-  if(light.userData.galleryChandelier){buildGalleryChandelier(group,opal,green,p,anchor);continue}
+  if(light.userData.libraryChandelier){
+   buildLibraryChandelier(group,opal,green,p,anchor);
+   loadRewireLibraryChandelier(banks.get(key),anchor);continue
+  }
   const trim=zone==='lift'?brass:frame,at=t=>p.clone().addScaledVector(axis,t*scale);
   along(group,opal,.144*scale,.18*scale,at(-.135),axis);
   along(group,trim,.155*scale,.052*scale,at(-.245),axis,.148*scale);
@@ -2753,10 +2766,48 @@ function buildArchitecturalFixtures(){
   batchFurniture(group);group.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;if(group.parent===liftCabin)o.layers.enable(3)}});
  }
 }
+
+// The optimized author-supplied GLB contains only indexed POSITION/NORMAL meshes
+// and three opaque PBR materials. Parse that fixed asset layout locally: no
+// extra GLTFLoader/Three instance, textures, transparency or additional lamps.
+async function loadRewireLibraryChandelier(bank,anchor){
+ try{
+  const response=await fetch('assets/models/elsewhere-dev/rewire-orb-chandelier-v45.glb');
+  if(!response.ok)throw Error('Chandelier asset HTTP '+response.status);
+  const buffer=await response.arrayBuffer(),view=new DataView(buffer);
+  if(buffer.byteLength<28||view.getUint32(0,true)!==0x46546c67||view.getUint32(4,true)!==2||view.getUint32(8,true)!==buffer.byteLength)throw Error('Invalid chandelier GLB');
+  const jsonLength=view.getUint32(12,true),binHeader=20+jsonLength;
+  if(view.getUint32(16,true)!==0x4e4f534a||binHeader+8>buffer.byteLength||view.getUint32(binHeader+4,true)!==0x004e4942)throw Error('Invalid chandelier chunks');
+  const doc=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,jsonLength))),binOffset=binHeader+8;
+  function attribute(index,size){
+   const a=doc.accessors[index],v=doc.bufferViews[a.bufferView],offset=binOffset+(v.byteOffset||0)+(a.byteOffset||0);
+   const C=a.componentType===5126?Float32Array:a.componentType===5123?Uint16Array:a.componentType===5125?Uint32Array:null;
+   if(!C||v.buffer!==0||v.byteStride&&v.byteStride!==size*C.BYTES_PER_ELEMENT||offset+a.count*size*C.BYTES_PER_ELEMENT>buffer.byteLength)throw Error('Unsupported chandelier accessor');
+   return new THREE.BufferAttribute(new C(buffer,offset,a.count*size),size);
+  }
+  const glows=[],materials=doc.materials.map(m=>{
+   const p=m.pbrMetallicRoughness||{},rgb=p.baseColorFactor||[1,1,1,1],e=m.emissiveFactor;
+   const mat=new THREE.MeshStandardMaterial({color:new THREE.Color().setRGB(rgb[0],rgb[1],rgb[2]),metalness:p.metallicFactor??0,roughness:p.roughnessFactor??.65,envMapIntensity:.55,side:THREE.FrontSide});
+   if(e&&e.some(v=>v>0)){mat.emissive.setRGB(e[0],e[1],e[2]);mat.emissiveIntensity=0;glows.push(mat)}
+   return mat;
+  });
+  const model=new THREE.Group();model.name='Rewire Custom Orb Chandelier';model.position.copy(anchor);model.scale.setScalar(3.2);
+  for(const primitive of doc.meshes[0].primitives){
+   const geo=new THREE.BufferGeometry();
+   geo.setAttribute('position',attribute(primitive.attributes.POSITION,3));geo.setAttribute('normal',attribute(primitive.attributes.NORMAL,3));geo.setIndex(attribute(primitive.indices,1));
+   geo.computeBoundingSphere();const mesh=new THREE.Mesh(geo,materials[primitive.material]);mesh.castShadow=false;mesh.receiveShadow=false;model.add(mesh);
+  }
+  // The cover and suspension are already part of the authored model;
+  // replace the procedural fallback only after the actual model has loaded.
+  for(const child of [...bank.group.children]){bank.group.remove(child);child.geometry?.dispose()}
+  bank.group.add(model);bank.importedGlows=glows;
+  lastLibraryLighting=-1;lastMaterialScanFloor=null;syncArchitecturalFixtures();
+ }catch(error){console.warn('Library chandelier model unavailable; using built-in fallback',error)}
+}
 function syncArchitecturalFixtures(){
- for(const {light,base,green,opal} of architecturalFixtureBanks){
+ for(const {light,base,green,opal,importedGlows} of architecturalFixtureBanks){
   const brightness=light.visible?Math.min(1.25,Math.max(0,light.intensity/Math.max(.001,base))):0;
-  green.emissiveIntensity=.9*brightness;opal.emissiveIntensity=1.6*brightness;
+  green.emissiveIntensity=.9*brightness;opal.emissiveIntensity=1.6*brightness;if(importedGlows)for(const m of importedGlows)m.emissiveIntensity=2.2*brightness;
  }
 }
 
@@ -3230,7 +3281,7 @@ function frame(now){requestAnimationFrame(frame);if(!started||document.hidden||g
  if(guidedWalk)advanceGuidedWalk(dt);else if(artworkOrbit)advanceArtworkOrbit(dt);
  if(!gardenReturning&&!guidedWalk&&!artworkOrbit&&!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
- updateLift(now,dt);updateUgDoors(dt);const p=camera.position;setRoom(currentGalleryRoom());updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();saveGalleryVisit();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='meditation'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const inLift=!!liftTravel,wasLift=lastRenderLift;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;lastRenderLift=inLift;if(transition&&!inLift&&!wasLift){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly){pondReflection?.sampleFrame(elapsed);pondReflection?.refresh(camera)}scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);if(ug.below&&!inLift&&!escapeActive&&(room==='underground'||room==='extra')){ugMarbleReflection?.sampleFrame(elapsed);ugMarbleReflection?.refresh(camera)}renderer.render(scene,camera);if(gardenReturnPending)fadeGardenReturn();window.ElsewhereVision?.paint(renderer.domElement);if(!projectionOnly&&!ug.below&&!inLift)updateProjected();else if(ug.below||inLift)for(const a of projected)if(a.img.style.display!=='none')a.img.style.display='none'}
+ updateLift(now,dt);updateUgDoors(dt);const p=camera.position;setRoom(currentGalleryRoom());updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();saveGalleryVisit();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='meditation'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const inLift=!!liftTravel,wasLift=lastRenderLift;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;lastRenderLift=inLift;if(transition&&!inLift&&!wasLift){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly){pondReflection?.sampleFrame(elapsed);pondReflection?.refresh(camera)}scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);if(ug.below&&!escapeActive&&(room==='underground'||room==='extra'||inLift||room==='lift'||(room==='theatre'&&ugDoors.some(d=>Math.abs(d.x+12.08)<.2&&d.open>.015)))){ugMarbleReflection?.sampleFrame(elapsed);ugMarbleReflection?.refresh(camera)}renderer.render(scene,camera);if(gardenReturnPending)fadeGardenReturn();window.ElsewhereVision?.paint(renderer.domElement);if(!projectionOnly&&!ug.below&&!inLift)updateProjected();else if(ug.below||inLift)for(const a of projected)if(a.img.style.display!=='none')a.img.style.display='none'}
 }
 // Loading progress is driven by actual preparation phases and tracked assets.
 let galleryLoadingManager=null,loadingPercent=0,returningGallery=false;
