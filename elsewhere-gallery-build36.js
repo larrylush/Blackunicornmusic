@@ -1122,6 +1122,20 @@ function loadJourneyHD(index){
 function releaseJourneyHD(keep=[]){
  journeyHD.forEach((e,i)=>{if(keep.includes(i))return;if(e.map){e.map.dispose();e.map=null;e.readyAt=null}if(e.loading){e.generation++;e.loading=false}})
 }
+if(new URLSearchParams(location.search).get('debug')==='1'){
+ const panel=document.createElement('section');panel.id='journey-debug';panel.hidden=true;
+ panel.style.cssText='position:fixed;z-index:10000;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(540px,94vw);padding:10px;background:#142322e8;border:1px solid #ffffff50;border-radius:12px;color:white;font:12px system-ui;text-align:center';
+ panel.innerHTML='<div id="journey-debug-time">Loading soundtrack…</div><input aria-label="Seek soundtrack" type="range" min="0" max="1000" value="0" style="width:100%;accent-color:#e4d8bc"><div style="display:flex;flex-wrap:wrap;justify-content:center;gap:5px"></div>';
+ document.body.appendChild(panel);
+ const slider=panel.querySelector('input'),buttons=panel.lastElementChild,clock=panel.firstElementChild;
+ const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+ function seek(t){const a=journeyAudio;if(!a||!Number.isFinite(a.duration)||a.duration<=0)return;try{a.currentTime=Math.max(0,Math.min(a.duration-.25,t));journey.manualMode=null;journey.switchAt=null;}catch{}}
+ slider.oninput=()=>seek(Number(slider.value)/1000*journeyAudio.duration);
+ for(const [name,index] of [['Forest',0],['Crystals',1],['Water',2],['Fire',3],['Air transition',4],['Clouds',5]]){
+ const button=document.createElement('button');button.textContent=name;button.className='pill';button.style.cssText='min-height:32px;padding:4px 9px;font-size:12px';button.onclick=()=>{const d=journeyAudio?.duration;if(!Number.isFinite(d))return;const start=Math.max(d*.5,d-300);seek(index===4?start:index===5?start+Math.min(90,(d-start)*.6)+2:index===0?Math.min(5,start*.05):start*(index+.12)/3.999)};buttons.appendChild(button);
+ }
+ setInterval(()=>{panel.hidden=!journey||journey.exitAt!==null;if(panel.hidden)return;const a=journeyAudio,d=a?.duration,t=a?.currentTime||0,ready=Number.isFinite(d)&&d>0;slider.disabled=!ready;slider.value=ready?1000*t/d:0;clock.textContent=ready?fmt(t)+' / '+fmt(d):'Loading soundtrack…';buttons.hidden=journey.kind!=='elements';for(const button of buttons.children)button.disabled=!ready;},200);
+}
 function journeyAutoScenes(){
  if(journey.kind==='astral')return [0,0,0];
  const d=journeyAudio?.duration,t=journeyAudio?.currentTime||0,airStart=Number.isFinite(d)&&d>0?Math.max(d*.5,d-300):Infinity;
