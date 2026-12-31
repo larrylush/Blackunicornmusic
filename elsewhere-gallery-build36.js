@@ -348,7 +348,7 @@ for(const b of document.querySelectorAll('[data-move]')){
  for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,e=>releaseTouch(e.pointerId));
  b.addEventListener('contextmenu',e=>e.preventDefault());
 }
-function inputKey(e,down){if(dialog.open||!started||gardenReturning)return;const k=e.key.toLowerCase();
+function inputKey(e,down){if(dialog.open||!started||gardenReturning)return;const k=e.key.toLowerCase();if(journey){if(k==='escape'&&down){e.preventDefault();requestJourneyStandUp()}return;}
 
  if(k==='escape'&&down&&gardenRequested){try{gardenFrame?.contentWindow?.__garden?.cancelGraphics?.()}catch{}gardenEntryFailed('Entry cancelled');e.preventDefault();return}if(down&&e.target?.closest?.('select,input'))return;if(k==='escape'&&down&&guidedWalk){stopGuidedWalk();e.preventDefault();return}if(k==='escape'&&down&&artworkOrbit){stopArtworkOrbit();e.preventDefault();return}if(k==='escape'&&down&&seated){standUp();return}const map={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};if(k==='e'&&down&&!e.repeat){pick(renderer.domElement.clientWidth/2,renderer.domElement.clientHeight/2);return}const v=map[k]||k;if('wasd'.includes(v)&&v.length===1){e.preventDefault();if(down){stopArtworkOrbit();stopGuidedWalk()}down?keys.add(v):keys.delete(v)}}
 window.addEventListener('keydown',e=>inputKey(e,true));window.addEventListener('keyup',e=>inputKey(e,false));
@@ -1078,16 +1078,7 @@ const journeyFactoryPresets=Object.fromEntries(Object.entries(journeyPresetRows)
 const journeySharedDefaults={fade:3,sceneFade:15,quality:mobileVisitor?'native':'ultra'};
 const journeyShared={...journeySharedDefaults};
 const journeyModePresets=Object.fromEntries(Object.entries(journeyFactoryPresets).map(([k,v])=>[k,{...v}]));
-const journeyPresetStorage='elsewhere-sauna-per-mode-v2';
-try{
- const saved=JSON.parse(localStorage.getItem(journeyPresetStorage)||'{}');
- for(const [id,preset] of Object.entries(journeyModePresets)){
-  const custom=saved.modes?.[id];if(!custom)continue;
-  for(const key of journeyPresetKeys)if(Number.isFinite(custom[key]))preset[key]=custom[key];
- }
- if(['performance','native','ultra'].includes(saved.shared?.quality))journeyShared.quality=saved.shared.quality;
- for(const key of ['fade','sceneFade'])if(Number.isFinite(saved.shared?.[key]))journeyShared[key]=saved.shared[key];
-}catch{}
+// The owner-facing journey uses the tuned factory presets consistently on every device.
 let journeyPresetMode=1;
 const journeyTuning={...journeyModePresets[journeyPresetMode],...journeyShared};
 const journeySceneId=mode=>mode===10?6:mode===11?7:mode;
@@ -1095,7 +1086,7 @@ const journeyIsAstral=mode=>mode===0||mode===9;
 function applyJourneyPreset(mode,force=false){
  if(!journeyModePresets[mode])mode=1;
  if(!force&&journeyPresetMode===mode)return;
- journeyPresetMode=mode;Object.assign(journeyTuning,journeyModePresets[mode],journeyShared);syncJourneyTuningUI();
+ journeyPresetMode=mode;Object.assign(journeyTuning,journeyModePresets[mode],journeyShared);
 }
 function effectiveJourneyTuning(choices){
  const [a,b,u]=choices,from=journeyModePresets[a]||journeyModePresets[1],to=journeyModePresets[b]||from;
@@ -1144,50 +1135,6 @@ function journeyScenes(now){
  }
  return journey.manualMode===null?auto:[target,target,0];
 }
-function chooseJourneyMode(value){
- if(!journey)return;const now=performance.now(),current=journeyScenes(now);
- journey.switchFrom=current[2]>.5?current[1]:current[0];journey.manualMode=value==='auto'?null:Number(value);journey.switchAt=now;
- const auto=journeyAutoScenes(),selected=journey.manualMode===null?(auto[2]>.5?auto[1]:auto[0]):journey.manualMode;
- applyJourneyPreset(selected);
- const visual=journeySceneId(selected);
- if(visual>=5&&visual<=7){journeyHD[visual-5].failed=false;loadJourneyHD(visual-5)}
- else if(visual===8&&!journeyCustom)journeyTextureStatus('Choose a local 2:1 panorama below.');
- else if(visual<5||visual===9)journeyTextureStatus('Native shader or local fantasy panorama.');
-}
-function syncJourneyTuningUI(){
- for(const el of document.querySelectorAll('[data-journey-tune]')){
-  const k=el.dataset.journeyTune;el.value=String(journeyTuning[k]);const out=document.querySelector('[data-journey-out="'+k+'"]');if(out)out.textContent=k==='hue'?Math.round(journeyTuning[k])+'°':k==='hueDrift'?journeyTuning[k]+'°/s':k==='sauna'?Math.round(journeyTuning[k])+'%':k==='fade'||k==='sceneFade'?journeyTuning[k]+'s':String(Math.round(journeyTuning[k]*100)/100);
- }
-}
-function persistJourneyTuning(){try{localStorage.setItem(journeyPresetStorage,JSON.stringify({modes:journeyModePresets,shared:journeyShared}))}catch{}}
-function writeJourneyTuning(key,value){
- if(Object.hasOwn(journeySharedDefaults,key))journeyShared[key]=value;
- else if(journeyPresetKeys.includes(key))journeyModePresets[journeyPresetMode][key]=value;
- journeyTuning[key]=value;persistJourneyTuning();
-}
-function bindJourneyTuning(){
- const panel=$('journey-tuning');if(!panel)return;
- $('journey-tune-toggle').onclick=()=>{panel.hidden=!panel.hidden;clearMovement()};
- $('journey-tune-close').onclick=()=>panel.hidden=true;
- $('journey-mode').onchange=e=>chooseJourneyMode(e.target.value);
- for(const el of panel.querySelectorAll('[data-journey-tune]')){
-  el.oninput=()=>{const k=el.dataset.journeyTune;writeJourneyTuning(k,k==='quality'?el.value:Number(el.value));syncJourneyTuningUI();if(k==='quality'&&journey)resize()};
- }
- $('journey-tune-reset').onclick=()=>{journeyModePresets[journeyPresetMode]={...journeyFactoryPresets[journeyPresetMode]};applyJourneyPreset(journeyPresetMode,true);persistJourneyTuning()};
- $('journey-custom-map').onchange=e=>{
-  const file=e.target.files?.[0];if(!file||!journey)return;
-  const url=URL.createObjectURL(file);journeyTextureStatus('Loading local panorama…');
-  new THREE.TextureLoader().load(url,tex=>{
-   URL.revokeObjectURL(url);if(!journey){tex.dispose();return}
-   const w=tex.image.width,h=tex.image.height;
-   if(Math.abs(w/h-2)>.15){tex.dispose();journeyTextureStatus('Please choose a 2:1 equirectangular image.');return}
-   configureJourneyTexture(tex,true);journeyCustom?.dispose();journeyCustom=tex;journeyCustomReadyAt=performance.now();
-   $('journey-mode').value='8';chooseJourneyMode('8');journeyTextureStatus(w+' × '+h+' local source'+(w>renderer.capabilities.maxTextureSize?' · GPU downscales to '+renderer.capabilities.maxTextureSize:''));
-  },undefined,()=>{URL.revokeObjectURL(url);journeyTextureStatus('Could not decode this image.')});
- };
- panel.addEventListener('pointerdown',e=>e.stopPropagation());panel.addEventListener('keydown',e=>e.stopPropagation());panel.addEventListener('keyup',e=>e.stopPropagation());
- syncJourneyTuningUI();
-}
 async function loadJourneyTracks(){
  for(const path of ['stations/sauna.json','sauna.json','playlists/sauna.json'])try{const r=await fetch(journeyBase+path);if(!r.ok)continue;const j=await r.json();const a=Array.isArray(j)?j:j.tracks||j.items||[];if(a.length){journeyTracks=a;return}}catch{}
 }
@@ -1204,36 +1151,58 @@ async function startJourney(kind){
  const raw=kind==='astral'?'sauna/Astral%20Journey%20v2.mp3':'sauna/sauna%20journey%20ELEMENTALS%20draft.m4a';
  const a=new Audio(new URL(raw,journeyBase).href);journeyAudio=a;
  try{await a.play()}catch(e){status.textContent='Audio could not start. Tap again.';return}
- $('journey-menu').hidden=true;$('journey-exit').hidden=false;journey={kind,start:performance.now(),heading:yaw,fovFrom:camera.fov,opacity:0,fadeEnvelope:0,exitAt:null,manualMode:null,switchAt:null,switchFrom:0,visualTime:0,orbitAngle:0,hueAngle:0};applyJourneyPreset(kind==='astral'?0:1,true);$('journey-tune-toggle').hidden=false;$('journey-tuning').hidden=true;$('journey-mode').value='auto';syncJourneyTuningUI();journeyTextureStatus('Native shader or local fantasy panorama.');resize();a.onended=()=>{if(journey?.exitAt!==null)return;if(journey&&journey.opacity>.01)stopJourney();else finishJourney()};
+ $('journey-menu').hidden=true;journey={kind,start:performance.now(),heading:yaw,fovFrom:camera.fov,opacity:0,fadeEnvelope:0,exitAt:null,manualMode:null,switchAt:null,switchFrom:0,visualTime:0,orbitAngle:0,hueAngle:0,standAfterExit:false,standFrom:null};
+ applyJourneyPreset(kind==='astral'?0:1,true);clearMovement();closeMobileMenus();document.body.classList.add('immersive-journey');
+ const exit=$('journey-exit');exit.hidden=false;exit.disabled=false;exit.textContent='Stand up';
+ resize();a.onended=()=>{if(journey?.exitAt!==null)return;if(journey&&journey.opacity>.01)stopJourney();else finishJourney()};
 }
-function finishJourney(){const wasActive=!!journey;journey=null;if(wasActive&&camera){applyCameraFov();resize()}$('journey-tune-toggle').hidden=true;$('journey-tuning').hidden=true;releaseJourneyHD();if(journeyAudio){journeyAudio.onended=null;journeyAudio.pause();journeyAudio=null}$('journey-exit').hidden=true;$('journey-menu').hidden=true}
+function finishJourney(){
+ const wasActive=!!journey,shouldStand=!!journey?.standAfterExit;
+ journey=null;document.body.classList.remove('immersive-journey');
+ const exit=$('journey-exit');exit.hidden=true;exit.disabled=false;exit.textContent='Stand up';$('journey-menu').hidden=true;
+ if(wasActive&&camera){applyCameraFov();resize()}
+ releaseJourneyHD();if(journeyAudio){journeyAudio.onended=null;journeyAudio.pause();journeyAudio=null}
+ if(shouldStand&&seated)standUp();
+}
+const JOURNEY_RETURN_MS=8000;
+function requestJourneyStandUp(){
+ if(!journey)return;
+ if(!journey.standAfterExit){
+  journey.standAfterExit=true;
+  journey.standFrom={x:camera.position.x,y:camera.position.y,z:camera.position.z,pitch,at:performance.now()};
+ }
+ const exit=$('journey-exit');exit.disabled=true;exit.textContent='Standing up…';stopJourney();
+}
 function stopJourney(immediate=false){
  if(immediate===true||!journey){finishJourney();return}
  if(journey.exitAt!==null)return;
- journey.exitAt=performance.now();journey.exitOpacity=journey.opacity;journey.exitEnvelope=journey.fadeEnvelope;journey.exitVolume=journeyAudio?.volume??1;$('journey-exit').hidden=true;
+ journey.exitAt=performance.now();journey.exitOpacity=journey.opacity;journey.exitEnvelope=journey.fadeEnvelope;journey.exitVolume=journeyAudio?.volume??1;
 }
 function journeyOpacity(now,tuning=journeyTuning){
  const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
  const t=journeyAudio?.currentTime??0,d=journeyAudio?.duration;
  if(journey.exitAt!==null){
-  const remaining=1-smooth((now-journey.exitAt)/8000);
+  const remaining=1-smooth((now-journey.exitAt)/JOURNEY_RETURN_MS);
   if(journeyAudio)journeyAudio.volume=journey.exitVolume*remaining;
   journey.fadeEnvelope=journey.exitEnvelope*remaining;return journey.exitOpacity*remaining;
  }
  const arrival=smooth(t/Math.max(1,journeyTuning.fade)),departure=Number.isFinite(d)&&d>0?smooth((d-t)/Math.max(1,Math.min(10,journeyTuning.fade))):1;
- journey.fadeEnvelope=arrival*departure;return (1-tuning.sauna/100)*journey.fadeEnvelope;
+ journey.fadeEnvelope=arrival*departure;return journey.fadeEnvelope;
 }
 function renderJourney(now,dt){
  // Keep the isolated live sauna behind the directional, translucent journey.
  if(!isolateSaunaView()||!seated?.sauna||!seated.inside){finishJourney();return}
  updateSunleaf(dt);
+ // The final part of a manual exit gently rises and moves off the bench as the room reappears.
+ if(journey.exitAt!==null&&journey.standAfterExit&&journey.standFrom){const f=journey.standFrom,ends=journey.exitAt+JOURNEY_RETURN_MS,begins=Math.max(f.at,ends-2000),u=journeySmooth((now-begins)/Math.max(1,ends-begins));camera.position.set(f.x+(seated.exitX-f.x)*u,f.y+(1.68-f.y)*u,f.z+(seated.exitZ-f.z)*u);pitch=f.pitch*(1-u);camera.rotation.x=pitch;}
  const choices=journeyScenes(now),autoChoice=journeyAutoScenes(),selected=journey.manualMode===null?(autoChoice[2]>.5?autoChoice[1]:autoChoice[0]):journey.manualMode;
  applyJourneyPreset(selected);
  const effective=effectiveJourneyTuning(choices);
  journey.opacity=journeyOpacity(now,effective);applyCameraFov();
- const previousFog=scene.fog;scene.fog=saunaMist??(saunaMist=new THREE.Fog(0xb9a99a,1.5,16));
- try{renderer.render(scene,camera)}finally{scene.fog=previousFog}
- if(journey.exitAt!==null&&now-journey.exitAt>=8000){finishJourney();return}
+ // Fully opaque immersion does not draw the underlying room at all.
+ if(journey.opacity<1){const previousFog=scene.fog;scene.fog=saunaMist??(saunaMist=new THREE.Fog(0xb9a99a,1.5,16));
+ try{renderer.render(scene,camera)}finally{scene.fog=previousFog}}
+ if(journey.exitAt!==null&&now-journey.exitAt>=JOURNEY_RETURN_MS){finishJourney();return}
  if(journey.opacity<=0)return;
  if(!journeyScene){
   journeyScene=new THREE.Scene();
@@ -1464,10 +1433,10 @@ void main(){
  const hdReady=[];for(const entry of journeyHD){u[entry.uniform].value=entry.map||journeyPlaceholder;hdReady.push(entry.readyAt===null?0:journeySmooth((now-entry.readyAt)/3500))}u.hdMix.value.set(...hdReady);
  u.customMap.value=journeyCustom||journeyPlaceholder;u.customMix.value=journeyCustomReadyAt===null?0:journeySmooth((now-journeyCustomReadyAt)/3000);
  if(journeyCustom?.image)u.customTexel.value.set(1/journeyCustom.image.width,1/journeyCustom.image.height);
- const autoClear=renderer.autoClear;renderer.autoClear=false;
+ const autoClear=renderer.autoClear;renderer.autoClear=journey.opacity>=1;
  try{renderer.render(journeyScene,camera)}finally{renderer.autoClear=autoClear}
 }
-$('journey-astral').onclick=()=>startJourney('astral');$('journey-elements').onclick=()=>startJourney('elements');$('journey-exit').onclick=()=>stopJourney();$('journey-close').onclick=()=>{$('journey-menu').hidden=true};bindJourneyTuning();
+$('journey-astral').onclick=()=>startJourney('astral');$('journey-elements').onclick=()=>startJourney('elements');$('journey-exit').onclick=requestJourneyStandUp;$('journey-close').onclick=()=>{$('journey-menu').hidden=true};
 
 function buildSunleaf(){
  const a=SAUNA,H=a.y1-a.y0,mid=(a.y1+a.y0)/2,root=new THREE.Group();root.name='Sunleaf Sauna';root.position.set(a.x,0,a.z);root.rotation.y=Math.PI;scene.add(root);saunaRoot=root;buildJourneyPanel(root);
@@ -3785,7 +3754,7 @@ function updateArtworkOrbitUI(){
  b.setAttribute('aria-pressed',String(active));b.setAttribute('aria-label',active?'Stop artwork orbit':label+' · '+(orbitCandidate?.title||'artwork'));b.title=b.getAttribute('aria-label');
  $('orbit-symbol').textContent=active?'■':'⟳';$('orbit-label').textContent=label;
 }
-function pick(x,y){if(dialog.open||!renderer)return;const rect=renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();ray.layers.mask=camera.layers.mask;ray.setFromCamera(new THREE.Vector2(x/rect.width*2-1,-y/rect.height*2+1),camera);const hit=ray.intersectObjects([...targets,...walls.map(w=>w.mesh).filter(Boolean)],false)[0];if(hit?.object.userData.journeyPanel){openJourneyPanel();return}if(hit?.object.userData.liftFloor!==undefined){selectLiftFloor(hit.object.userData.liftFloor);return}else if(hit?.object.userData.postcard&&room==='shop')openPostcard(hit.object.userData.postcard);else if(hit?.object.userData.rackSpin&&room==='shop'&&postcardRack)postcardRack.velocity=3.0;else if(hit?.object.userData.wilfBio)showWilfBio();else if(hit?.object.userData.amandaBio)showAmandaBio();else if(hit?.object.userData.producerDeck&&level===2)openProducerDeck();else if(hit?.object.userData.book)readBook(hit.object.userData.book);else if(hit?.object.userData.seat)sitAt(hit.object.userData.seat);else if(hit?.object.userData.item)inspect(hit.object.userData.item);else if(hit?.object.userData.product)openProduct(hit.object.userData.product);else if(hit?.object.userData.film)openFilm(hit.object.userData.film);else if(hit?.object.userData.shop)openShop(hit.object.userData.shop)}
+function pick(x,y){if(journey||dialog.open||!renderer)return;const rect=renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();ray.layers.mask=camera.layers.mask;ray.setFromCamera(new THREE.Vector2(x/rect.width*2-1,-y/rect.height*2+1),camera);const hit=ray.intersectObjects([...targets,...walls.map(w=>w.mesh).filter(Boolean)],false)[0];if(hit?.object.userData.journeyPanel){openJourneyPanel();return}if(hit?.object.userData.liftFloor!==undefined){selectLiftFloor(hit.object.userData.liftFloor);return}else if(hit?.object.userData.postcard&&room==='shop')openPostcard(hit.object.userData.postcard);else if(hit?.object.userData.rackSpin&&room==='shop'&&postcardRack)postcardRack.velocity=3.0;else if(hit?.object.userData.wilfBio)showWilfBio();else if(hit?.object.userData.amandaBio)showAmandaBio();else if(hit?.object.userData.producerDeck&&level===2)openProducerDeck();else if(hit?.object.userData.book)readBook(hit.object.userData.book);else if(hit?.object.userData.seat)sitAt(hit.object.userData.seat);else if(hit?.object.userData.item)inspect(hit.object.userData.item);else if(hit?.object.userData.product)openProduct(hit.object.userData.product);else if(hit?.object.userData.film)openFilm(hit.object.userData.film);else if(hit?.object.userData.shop)openShop(hit.object.userData.shop)}
 function controls(){
  const canvas=renderer.domElement;
  $('art-orbit').onclick=startArtworkOrbit;
