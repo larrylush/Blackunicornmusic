@@ -2545,8 +2545,8 @@ function bakeFacadeWash(mesh,a,b,nx,nz){
   let e=0;
   for(const [lx,lz,tx,tz] of facadeWashPoints){
    const dx=lx-x,dz=lz-z;if(dx*nx+dz*nz<.05)continue;
-   const d2=dx*dx+dz*dz,spread=.55+y*.16;
-   e+=Math.exp(-((x-tx)**2+(z-tz)**2)/(spread*spread*2))*Math.exp(-d2/32)*Math.exp(-y/1.65);
+   const d2=dx*dx+dz*dz,spread=.95+y*.25;
+   e+=Math.exp(-((x-tx)**2+(z-tz)**2)/(spread*spread*2))*Math.exp(-d2/32)*Math.exp(-y/2.65);
   }
   const k=(j*w+i)*4,q=Math.min(1,e);bytes[k]=Math.round(255*q);bytes[k+1]=Math.round(194*q);bytes[k+2]=Math.round(130*q);bytes[k+3]=255;
  }
@@ -3113,7 +3113,7 @@ function updateLightVisibility(){
 }
 function applyBuildingLights(){
  ugFloorLightUniform.value=buildingLightLevel;ugMarbleReflection?.invalidate();
- for(const mat of facadeWashMaterials)mat.emissiveIntensity=nightAmount*buildingLightLevel*.42;
+ for(const mat of facadeWashMaterials)mat.emissiveIntensity=nightAmount*buildingLightLevel*.72;
  if(entranceSignMaterial)entranceSignMaterial.emissiveIntensity=.20*nightAmount*buildingLightLevel;
  for(const sign of roomSignLighting){sign.mat.emissiveIntensity=(.13+.24*nightAmount)*buildingLightLevel;sign.glow.opacity=(.25+.49*nightAmount)*buildingLightLevel}
  for(const [light,base] of interiorLights){
