@@ -1389,7 +1389,10 @@ vec3 air(vec3 d){
  float trans=1.;vec3 clouds=vec3(0.);
  for(int i=0;i<5;i++){
   float j=float(i);
-  vec3 p=q*(1.+j*.22)+vec3(2.7*j,1.3*j,3.1*j);
+  float wind=t*(.009+j*.004);
+  vec3 layerDir=d;
+  layerDir.xz=rot(wind*(.7+j*.19))*layerDir.xz;
+  vec3 p=(layerDir*3.6+vec3(wind*.55,wind*.12*sin(j+1.),-wind*.36))*(1.+j*.22)+vec3(2.7*j,1.3*j,3.1*j);
   float f=fb(p+vec3(fb(p*1.7),fb(p*1.4+4.),fb(p*1.6+8.))*.65);
   float a=smoothstep(.43,.69,f)*.72;
   float lit=smoothstep(.29,.72,fb(p+vec3(.18,.36,.12)));
