@@ -3525,17 +3525,17 @@ function warmGalleryTexture(){
  if(!galleryWarmQueue.length||!renderer.initTexture)return;
  const t=galleryWarmQueue.shift();if(t.image)renderer.initTexture(t);
 }
-let saunaChrome=null,saunaChromeParts=[],saunaCube=null,saunaCubeTarget=null,saunaReflectionKey='';
+let saunaChrome=null,saunaChromeParts=[],saunaCube=null,saunaCubeTarget=null,saunaReflectionKey='',saunaPMREM=null,saunaFilteredReflection=null;
 let saunaIsolationReady=false;let saunaMist=null;
 function refreshSaunaChrome(){
  if(!saunaChrome||!saunaChromeParts.length)return;
  const key=[saunaMood,Math.round(daylight*8),Math.round(buildingLightLevel*8),saunaDoorOpen>.5].join(':');
  if(key===saunaReflectionKey)return;
  if(!saunaCube){saunaCubeTarget=new THREE.WebGLCubeRenderTarget(128,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});saunaCube=new THREE.CubeCamera(.08,35,saunaCubeTarget);saunaCube.layers.set(4);for(const c of saunaCube.children)c.layers.set(4)}
- saunaChromeParts[0].getWorldPosition(saunaCube.position);
+ saunaRoot.updateWorldMatrix(true,true);saunaChromeParts[0].getWorldPosition(saunaCube.position);saunaCube.position.y=1.85;saunaCube.updateMatrixWorld(true);
  const oldFog=scene.fog;scene.fog=null;
  for(const p of saunaChromeParts)p.visible=false;
- try{saunaCube.update(renderer,scene);saunaChrome.envMap=saunaCubeTarget.texture;saunaChrome.needsUpdate=true;saunaReflectionKey=key}
+ try{saunaCube.update(renderer,scene);saunaPMREM??=new THREE.PMREMGenerator(renderer);const filtered=saunaPMREM.fromCubemap(saunaCubeTarget.texture);saunaChrome.envMap=filtered.texture;saunaChrome.needsUpdate=true;saunaFilteredReflection?.dispose();saunaFilteredReflection=filtered;saunaReflectionKey=key}
  finally{for(const p of saunaChromeParts)p.visible=true;scene.fog=oldFog}
 }
 function isolateSaunaView(){
