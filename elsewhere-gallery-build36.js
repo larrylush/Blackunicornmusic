@@ -1058,7 +1058,19 @@ function saunaStainedGlass(){
 }
 
 let journey=null,journeyScene=null,journeyMaterial=null,journeyAudio=null,journeyTracks=[];
-let journeyTarget=null,journeyComposite=null,journeyCompositeMaterial=null,journeyCompositeCamera=null,journeyDrawSize=null;
+const journeyPanoramaFiles=['crystal','forest','water'];
+const journeyPanoramas=journeyPanoramaFiles.map(name=>({name,map:null,readyAt:null,loading:false}));
+let journeyPlaceholder=null;
+function loadJourneyPanoramas(){
+ if(!THREE||!renderer)return;
+ for(const entry of journeyPanoramas){
+  if(entry.map||entry.loading)continue;entry.loading=true;
+  new THREE.TextureLoader().load('assets/sauna-journeys/'+entry.name+'.webp',tex=>{
+   tex.colorSpace=THREE.NoColorSpace;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;
+   tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());entry.map=tex;entry.readyAt=performance.now();entry.loading=false;
+  },undefined,()=>{entry.loading=false;console.warn('Sauna panorama could not load:',entry.name)});
+ }
+}
 const journeyBase='https://black-unicorn-radio.blackunirecords.workers.dev/';
 const JOURNEY_OPACITY=.95;
 async function loadJourneyTracks(){
@@ -1068,9 +1080,10 @@ function buildJourneyPanel(root){
  const c=document.createElement('canvas');c.width=512;c.height=640;const g=c.getContext('2d');g.fillStyle='#182022';g.fillRect(0,0,512,640);g.strokeStyle='#ad9270';g.lineWidth=8;g.strokeRect(12,12,488,616);g.fillStyle='#eee4d4';g.font='32px sans-serif';g.textAlign='center';g.fillText('SOUND JOURNEYS',256,100);g.font='25px sans-serif';for(const [i,t] of ['Astral Journey','Elements'].entries()){g.fillStyle='#344447';g.fillRect(35,170+i*150,442,110);g.fillStyle='#fff';g.fillText(t+'  ›',256,235+i*150)}g.fillStyle='#b8b8b8';g.fillText('Touch to begin',256,560);
  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const m=makePlane(.48,.60,new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}),1.78,1.53,-.42,-Math.PI/2,root);m.userData.journeyPanel=true;targets.push(m);
 }
-function openJourneyPanel(){if(journey)return;const p=$('journey-menu');p.hidden=false;loadJourneyTracks()}
+function openJourneyPanel(){if(journey)return;const p=$('journey-menu');p.hidden=false;loadJourneyTracks();loadJourneyPanoramas()}
 async function startJourney(kind){
  if(journey)return;
+ if(kind==='elements')loadJourneyPanoramas();
  const seat=seated||nearestSeat()||saunaSeats.find(s=>s.inside);if(!seat)return;sitAt(seat);if(!seated)return;
  const status=$('journey-status');status.textContent='Loading soundtrack…';
  const raw=kind==='astral'?'sauna/Astral%20Journey%20v2.mp3':'sauna/sauna%20journey%20ELEMENTALS%20draft.m4a';
@@ -1106,10 +1119,12 @@ function renderJourney(now,dt){
  if(journey.opacity<=0)return;
  if(!journeyScene){
   journeyScene=new THREE.Scene();
-  journeyMaterial=new THREE.ShaderMaterial({side:THREE.BackSide,depthTest:false,depthWrite:false,toneMapped:false,uniforms:{t:{value:0},p:{value:0},mode:{value:0},opacity:{value:1},heading:{value:0}},vertexShader:`varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec3 v;
+  journeyPlaceholder=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1);journeyPlaceholder.needsUpdate=true;
+  journeyMaterial=new THREE.ShaderMaterial({side:THREE.BackSide,transparent:true,depthTest:false,depthWrite:false,toneMapped:false,extensions:{derivatives:true},uniforms:{t:{value:0},p:{value:0},mode:{value:0},opacity:{value:0},heading:{value:0},crystalMap:{value:journeyPlaceholder},forestMap:{value:journeyPlaceholder},waterMap:{value:journeyPlaceholder},mapMix:{value:new THREE.Vector3()}},vertexShader:`varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec3 v;
 uniform float t,p,mode,opacity,heading;
-
-// World-space procedural fields: the virtual observer travels through them.
+uniform sampler2D crystalMap,forestMap,waterMap;
+uniform vec3 mapMix;
+const float PI=3.14159265359;
 float hash(vec3 q){
  q=fract(q*.3183099+vec3(.11,.37,.73));q*=17.;
  return fract(q.x*q.y*q.z*(q.x+q.y+q.z));
@@ -1119,176 +1134,145 @@ float n(vec3 q){
  return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
  mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);
 }
-float fb(vec3 q){return n(q)*.57+n(q*2.03+7.1)*.28+n(q*4.11-3.4)*.15;}
+float fb(vec3 q){return n(q)*.55+n(q*2.03+7.1)*.28+n(q*4.11-3.4)*.12+n(q*8.15+1.9)*.05;}
 mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
 
-// Traverse a fixed 3D grid of star positions, rather than scrolling a sky image.
-vec3 stars(vec3 ro,vec3 rd){
- vec3 cell=floor(ro),sg=mix(vec3(-1.),vec3(1.),step(vec3(0.),rd));
- vec3 inv=1./max(abs(rd),vec3(.0001));
- vec3 edge=(sg*(vec3(.5)+sg*.5-fract(ro)))*inv;
- vec3 light=vec3(0.);
- for(int i=0;i<22;i++){
-  float id=hash(cell+19.);
-  if(id>.35){
-   vec3 center=cell+.14+.72*vec3(hash(cell+3.),hash(cell+7.),hash(cell+11.));
-   vec3 delta=center-ro;float along=dot(delta,rd);
-   if(along>.15){
-    float dd=length(delta-rd*along);
-    float radius=.012+.0018*along+.012*pow(id,7.);
-    float core=1.-smoothstep(radius*.2,radius,dd);
-    float glow=1.-smoothstep(0.,radius*2.5,dd);
-    float nearFade=smoothstep(.15,.65,along);
-    vec3 tint=mix(vec3(.64,.77,1.),vec3(1.,.79,.58),hash(cell+31.));
-    light+=tint*(core*1.35+glow*glow*.23)*nearFade*(.6+.4*id);
-   }
-  }
-  if(edge.x<edge.y&&edge.x<edge.z){cell.x+=sg.x;edge.x+=inv.x;}
-  else if(edge.y<edge.z){cell.y+=sg.y;edge.y+=inv.y;}
-  else{cell.z+=sg.z;edge.z+=inv.z;}
- }
- return light;
+// Stars are permanently fixed on a sphere. No grid traversal, regeneration or time in the hashes.
+vec3 starPlane(vec2 uv,float salt){
+ vec2 cell=floor(uv);
+ float id=hash(vec3(cell,salt));
+ vec2 center=.23+.54*vec2(hash(vec3(cell,salt+8.)),hash(vec3(cell,salt+14.)));
+ float r=length(fract(uv)-center);
+ float radius=mix(.023,.078,pow(id,5.));
+ float aa=clamp(length(fwidth(uv))*.48,.008,.20);
+ float core=1.-smoothstep(max(0.,radius-aa),radius+aa,r);
+ float energy=min(1.,radius*radius/max(aa*aa,.0001));
+ float glow=1.-smoothstep(radius, radius+.10,r);
+ vec3 tint=mix(vec3(.64,.79,1.),vec3(1.,.79,.65),hash(vec3(cell,salt+30.)));
+ return tint*step(.76,id)*(core*(.45+.7*id)*energy+glow*glow*.055);
 }
-vec3 astral(vec3 d,vec3 ro){
- vec3 sd=d;sd.xz=rot(t*.0018)*sd.xz;
- vec3 sr=ro;sr.xz=rot(t*.0018)*sr.xz;
- vec3 c=vec3(.008,.009,.027);
- float trans=1.;
- for(int i=0;i<4;i++){
-  float j=float(i),dist=3.+j*j*2.7;
-  vec3 q=(sr+sd*dist)*.19+vec3(0.,t*.005,1.);
-  float a=fb(q),b=n(q*1.5+8.);
-  float density=smoothstep(.36,.79,a)*(.36+.25*b);
-  vec3 col=mix(vec3(.12,.046,.33),vec3(.045,.45,.67),smoothstep(.2,.8,b));
-  col=mix(col,vec3(.59,.13,.31),smoothstep(.67,.91,a));
-  c+=trans*density*col*1.23;trans*=1.-density*.58;
- }
- c+=stars(sr*1.65,sd)*(.6+.4*trans);
- return c;
+vec3 skyStars(vec3 d){
+ vec3 a=abs(d),w=pow(a,vec3(10.));w/=max(.001,w.x+w.y+w.z);
+ return starPlane(d.yz/max(.17,a.x)*125.,d.x>0.?3.:11.)*w.x+
+ starPlane(d.xz/max(.17,a.y)*125.,d.y>0.?23.:31.)*w.y+
+ starPlane(d.xy/max(.17,a.z)*125.,d.z>0.?43.:53.)*w.z;
+}
+vec3 astral(vec3 d){
+ vec3 q=d*3.1+vec3(t*.0016,-t*.0009,1.3);
+ float f=fb(q),g=fb(d*6.6+vec3(7.,t*.0011,4.));
+ float dust=smoothstep(.35,.76,f)*(.5+.5*g);
+ float detail=fb(d*15.+vec3(1.,.4,t*.0007));
+ vec3 neb=mix(vec3(.055,.014,.19),vec3(.019,.22,.33),smoothstep(.2,.8,g));
+ neb=mix(neb,vec3(.36,.085,.20),smoothstep(.62,.88,f));
+ vec3 c=vec3(.003,.005,.015)+neb*dust*(.48+detail*.86);
+ float breathing=.82+.17*sin(t*.018);
+ return c*breathing+skyStars(d)*(.78+.18*(1.-dust));
 }
 
-// A moving observer above a fixed field of faceted crystal spires or stylised trees.
-vec2 landField(vec3 q,float forest){
- vec2 cell=floor(q.xz/3.3);
- vec2 pos=mod(q.xz,3.3)-1.65;
- float id=hash(vec3(cell,7.));
- pos+=vec2(hash(vec3(cell,3.))-.5,hash(vec3(cell,5.))-.5)*.8;
- float floorDist=q.y+.08;
- if(forest>.5){
-  float h=2.7+id*2.6;
-  float trunk=max(length(pos)-(.13+id*.16),max(-q.y,q.y-h));
-  float crown=length(vec3(pos.x,(q.y-h)*.68,pos.y))-(.85+id*.62);
-  float tree=min(trunk,crown);
-  return vec2(min(floorDist,tree),floorDist<tree?0.:(trunk<crown?1.:2.));
- }
- pos=rot(id*6.283)*pos;
- float h=.8+id*2.8,w=.28+id*.46;
- float rim=max(abs(pos.x),abs(pos.x)*.5+abs(pos.y)*.866);
- float tip=max(0.,q.y-h*.55)*w/(h*.45);
- float prism=max(rim-w+tip,max(-q.y,q.y-h));
- return vec2(min(floorDist,prism),floorDist<prism?0.:1.);
-}
-vec3 land(vec3 d,vec3 ro,float forest){
- ro.y=1.5+.13*sin(t*.06);
- vec3 haze=forest>.5?vec3(.09,.17,.125):vec3(.08,.095,.20);
- vec3 sky=mix(haze,forest>.5?vec3(.24,.37,.21):vec3(.22,.15,.38),smoothstep(-.13,.85,d.y));
- vec2 hit=vec2(0.);float travel=.05;vec3 q=ro;
- for(int i=0;i<32;i++){
-  q=ro+d*travel;hit=landField(q,forest);
-  if(hit.x<.025||travel>24.)break;
-  travel+=clamp(hit.x*.83,.035,1.3);
- }
- if(hit.x>=.025||travel>24.)return sky;
- vec2 e=vec2(.045,0.);
- vec3 normal=normalize(vec3(
-  landField(q+e.xyy,forest).x-landField(q-e.xyy,forest).x,
-  landField(q+e.yxy,forest).x-landField(q-e.yxy,forest).x,
-  landField(q+e.yyx,forest).x-landField(q-e.yyx,forest).x));
- float diffuse=.23+.77*max(0.,dot(normal,normalize(vec3(-.6,.85,.4))));
- float rim=pow(1.-abs(dot(normal,d)),2.);
- vec3 c;
- if(forest>.5){
-  vec3 moss=mix(vec3(.045,.08,.035),vec3(.22,.32,.10),fb(q*.9));
-  c=hit.y<.5?moss:hit.y<1.5?vec3(.14,.08,.04):mix(vec3(.035,.12,.065),vec3(.38,.57,.17),n(q*2.1));
-  c*=diffuse;c+=vec3(.13,.21,.08)*rim*.27;
- }else{
-  float id=hash(vec3(floor(q.xz/3.3),7.));
-  vec3 crystal=mix(vec3(.13,.32,.68),vec3(.56,.17,.68),id);
-  float facet=pow(max(0.,dot(reflect(d,normal),normalize(vec3(.3,.7,.5)))),12.);
-  c=hit.y<.5?vec3(.06,.07,.14)*(1.+fb(q*.7)):crystal*(.45+diffuse*.65)+vec3(.35,.72,1.)*(rim*.38+facet*.5);
- }
- return mix(c,sky,1.-exp(-travel*(forest>.5?.085:.065)));
-}
-vec3 water(vec3 d,vec3 ro){
- vec3 sky=mix(vec3(.12,.34,.39),vec3(.035,.13,.29),smoothstep(-.04,.8,d.y));
- vec3 c=sky+vec3(.16,.18,.12)*pow(max(0.,dot(d,normalize(vec3(-.5,.15,-1.)))),12.);
- if(d.y<-.008){
-  float travel=1.30/(-d.y);vec2 q=(ro+d*travel).xz;
-  float w=sin(q.x*1.55+q.y*.77+t*.56)+.65*sin(q.y*2.1-q.x*.54-t*.39)+.32*sin(q.x*4.-q.y*2.35+t*.83);
-  float glint=pow(.5+.5*sin(w*1.75+q.y*.12),6.);
-  vec3 deep=mix(vec3(.015,.095,.17),vec3(.045,.36,.4),.5+.5*sin(w));
-  deep+=vec3(.32,.68,.67)*glint*.56;
-  c=mix(deep,sky,1.-exp(-travel*.032));
- }
+// Fixed spherical direction, horizontally wrap with a short overlap to hide matching-edge imperfections.
+vec2 panoUV(vec3 d){return vec2(fract(atan(d.x,-d.z)/(2.*PI)+.5),asin(clamp(d.y,-1.,1.))/PI+.5);}
+vec3 pano(sampler2D texMap,vec2 uv){
+ float overlap=.055,x=fract(uv.x)*(1.-overlap);
+ float y=clamp(uv.y,.002,.998);
+ vec3 c=texture2D(texMap,vec2(x,y)).rgb;
+ if(x<overlap)c=mix(texture2D(texMap,vec2(x+1.-overlap,y)).rgb,c,smoothstep(0.,overlap,x));
+ // Smooth the tiny polar caps so equirectangular convergence never makes a pinched seam.
+ float pole=smoothstep(.975,.999,abs(y-.5)*2.);
+ if(pole>.001){vec3 cap=(texture2D(texMap,vec2(.15,y)).rgb+texture2D(texMap,vec2(.40,y)).rgb+texture2D(texMap,vec2(.65,y)).rgb+texture2D(texMap,vec2(.90,y)).rgb)*.25;c=mix(c,cap,pole);}
  return c;
 }
-vec3 fire(vec3 d,vec3 ro){
- vec3 c=vec3(.038,.012,.018);
- float trans=1.;
- for(int i=0;i<4;i++){
-  float j=float(i),dist=2.+j*j*2.;
-  vec3 q=(ro+d*dist)*.48+vec3(0.,-t*.17,0.);
-  q.x+=.3*sin(q.y*1.7);q.z+=.25*sin(q.y*1.3+t*.09);
-  float f=fb(q*vec3(1.7,.58,1.7));
-  float a=smoothstep(.39,.8,f)*.54;
-  vec3 flame=mix(vec3(.43,.055,.025),vec3(1.,.47,.10),smoothstep(.48,.79,f));
-  c+=trans*a*flame;trans*=1.-a*.55;
- }
- c+=stars(ro*.8+vec3(0.,-t*.08,0.),d)*vec3(.85,.26,.055)*.46;
- return c;
+vec3 mood(vec3 c,float phase){
+ float breath=.5+.5*sin(t*.021+phase),contrast=.5+.5*sin(t*.012+phase+1.3);
+ float lift=mix(.52,.84,breath),gamma=mix(1.33,1.08,contrast);
+ return pow(max(c,vec3(0.)),vec3(gamma))*lift;
 }
-vec3 element(float k,vec3 d,vec3 ro){
- if(k<.5)return land(d,ro,0.);
- if(k<1.5)return land(d,ro,1.);
- if(k<2.5)return water(d,ro);
- return fire(d,ro);
+vec3 crystal(vec3 d){
+ vec3 c=pano(crystalMap,panoUV(d));
+ float veil=fb(d*3.4+vec3(t*.010,-t*.004,0.));
+ vec3 shimmerDir=normalize(vec3(cos(t*.009),.3+.2*sin(t*.016),sin(t*.009)));
+ float sweep=pow(max(0.,dot(d,shimmerDir)),5.);
+ float luma=dot(c,vec3(.3,.59,.11));
+ vec3 glow=mix(vec3(.30,.09,.63),vec3(.15,.55,.72),veil);
+ c=mood(c,0.);
+ c*=.84+.25*veil+.22*sweep;
+ c+=glow*smoothstep(.26,.65,luma)*(.035+.22*sweep)*(.45+.55*veil);
+ return mix(vec3(.014,.007,.026)+glow*veil*.055,c,mapMix.x);
+}
+vec3 forest(vec3 d){
+ vec3 c=pano(forestMap,panoUV(d));
+ float canopy=fb(d*5.2+vec3(t*.006,0.,-t*.004)),mist=n(d*2.+vec3(-t*.004,.8,t*.003));
+ vec3 lightDir=normalize(vec3(cos(t*.008),.85,sin(t*.008)));
+ float shaft=pow(max(0.,dot(d,lightDir)),4.)*smoothstep(.30,.79,canopy);
+ float luminance=dot(c,vec3(.3,.59,.11));
+ c=mood(c,1.8)*(.86+.24*canopy);
+ c+=vec3(.30,.46,.20)*shaft*(.10+.17*smoothstep(.18,.65,luminance));
+ c=mix(c,vec3(.07,.105,.061),mist*.045);
+ return mix(vec3(.006,.018,.009)+vec3(.025,.055,.018)*canopy,c,mapMix.y);
+}
+vec3 water(vec3 d){
+ vec2 uv=panoUV(d);
+ // Tiny refraction, not camera movement; the rocks stay essentially stationary.
+ float ripple=sin(d.x*23.+d.z*16.+t*.32)*sin(d.y*19.-t*.21);
+ uv+=vec2(ripple*.0014,sin(d.z*25.+d.x*13.-t*.26)*.0011)*(1.-abs(d.y));
+ vec3 c=pano(waterMap,uv);
+ float f=fb(d*7.+vec3(t*.018,-t*.01,0.)),caustic=pow(.5+.5*sin(f*21.+t*.18),9.);
+ float luma=dot(c,vec3(.3,.59,.11));
+ float upper=smoothstep(-.4,.85,d.y);
+ c=mood(c,3.);
+ c*=.83+.24*f;
+ c+=vec3(.075,.24,.25)*caustic*(.35+.65*upper)*(.25+.75*luma);
+ return mix(vec3(.006,.025,.04)+vec3(.015,.07,.10)*f,c,mapMix.z);
+}
+vec3 fire(vec3 d){
+ vec3 c=vec3(.011,.003,.006);float trans=1.;
+ for(int i=0;i<3;i++){
+  float j=float(i);
+  vec3 q=d*(3.3+j*2.)+vec3(j*7.,-t*(.09+j*.034),j*3.);
+  q.x+=.26*sin(q.y*1.6);q.z+=.24*sin(q.y*1.3+t*.06);
+  float f=fb(q*vec3(1.6,.6,1.6));
+  float a=smoothstep(.36,.76,f)*.54;
+  vec3 flame=mix(vec3(.33,.035,.012),vec3(.98,.39,.065),smoothstep(.44,.8,f));
+  c+=trans*a*flame;trans*=1.-a*.57;
+ }
+ float breath=.80+.18*sin(t*.025);
+ return c*breath;
+}
+vec3 element(float stage,vec3 d){
+ if(stage<.5)return crystal(d);
+ if(stage<1.5)return forest(d);
+ if(stage<2.5)return water(d);
+ return fire(d);
 }
 void main(){
- vec3 d=normalize(v);d.xz=rot(heading)*d.xz;
- // Negative Z is the seated viewer's initial forward direction. Looking around
- // changes only the view ray, not the journey's direction of travel.
- vec3 ro=vec3(.65*sin(t*.043),.16*sin(t*.067),-t*.24-.36*sin(t*.09));
+ vec3 d=normalize(v);
+ // A full automatic revolution takes about 26 minutes; actual viewing position stays fixed.
+ d.xz=rot(heading+t*.004)*d.xz;
  vec3 c;
- if(mode<.5)c=astral(d,ro);
+ if(mode<.5)c=astral(d);
  else{
   float k=clamp(p*3.999,0.,3.999),stage=floor(k);
-  float blend=smoothstep(.68,1.,fract(k));
-  c=element(stage,d,ro);
-  if(stage<3.&&blend>.001)c=mix(c,element(stage+1.,d,ro),blend);
+  float blend=smoothstep(.64,1.,fract(k));
+  c=element(stage,d);
+  if(stage<3.&&blend>.001)c=mix(c,element(stage+1.,d),blend);
  }
  gl_FragColor=vec4(clamp(c,0.,1.),opacity);
 }`});
   journeyScene.add(new THREE.Mesh(new THREE.SphereGeometry(20,32,24),journeyMaterial));
-  // Keep the expensive procedural layer at a bounded pixel count; the sauna stays at native resolution.
-  journeyTarget=new THREE.WebGLRenderTarget(1,1,{depthBuffer:false,stencilBuffer:false,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
-  journeyComposite=new THREE.Scene();journeyCompositeCamera=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
-  journeyCompositeMaterial=new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,toneMapped:false,uniforms:{journeyTex:{value:journeyTarget.texture},opacity:{value:0}},vertexShader:`varying vec2 tex;void main(){tex=uv;gl_Position=vec4(position.xy,0.,1.);}`,fragmentShader:`varying vec2 tex;uniform sampler2D journeyTex;uniform float opacity;void main(){gl_FragColor=vec4(texture2D(journeyTex,tex).rgb,opacity);}`});
-  const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),journeyCompositeMaterial);quad.frustumCulled=false;journeyComposite.add(quad);journeyDrawSize=new THREE.Vector2();
  }
- renderer.getDrawingBufferSize(journeyDrawSize);
- const pixelBudget=lowRes||mobileVisitor?320000:800000,ratio=Math.min(1,Math.sqrt(pixelBudget/Math.max(1,journeyDrawSize.x*journeyDrawSize.y)));
- const width=Math.max(1,Math.round(journeyDrawSize.x*ratio)),height=Math.max(1,Math.round(journeyDrawSize.y*ratio));
- if(journeyTarget.width!==width||journeyTarget.height!==height)journeyTarget.setSize(width,height);
  const mesh=journeyScene.children[0];mesh.position.copy(camera.position);mesh.layers.mask=camera.layers.mask;
- journeyMaterial.uniforms.t.value=journeyAudio?.currentTime||0;
- journeyMaterial.uniforms.p.value=journeyAudio?.duration>0?journeyAudio.currentTime/journeyAudio.duration:0;
- journeyMaterial.uniforms.mode.value=journey.kind==='elements'?1:0;journeyMaterial.uniforms.heading.value=journey.heading;
- journeyCompositeMaterial.uniforms.opacity.value=journey.opacity;
- const autoClear=renderer.autoClear,previousTarget=renderer.getRenderTarget();
- try{
-  renderer.setRenderTarget(journeyTarget);renderer.autoClear=true;renderer.render(journeyScene,camera);
-  renderer.setRenderTarget(previousTarget);renderer.autoClear=false;renderer.render(journeyComposite,journeyCompositeCamera);
- }finally{renderer.setRenderTarget(previousTarget);renderer.autoClear=autoClear}
+ const u=journeyMaterial.uniforms;
+ u.t.value=journeyAudio?.currentTime||0;
+ u.p.value=journeyAudio?.duration>0?journeyAudio.currentTime/journeyAudio.duration:0;
+ u.mode.value=journey.kind==='elements'?1:0;u.heading.value=journey.heading;u.opacity.value=journey.opacity;
+ if(journey.kind==='elements'){
+  const ready=[];for(let i=0;i<journeyPanoramas.length;i++){
+   const entry=journeyPanoramas[i];u[entry.name+'Map'].value=entry.map||journeyPlaceholder;
+   const q=entry.readyAt===null?0:Math.min(1,Math.max(0,(now-entry.readyAt)/3000));ready.push(q*q*(3-2*q));
+  }u.mapMix.value.set(...ready);
+ }
+ // Render directly at the gallery's native drawing resolution, without the previous low-res intermediate target.
+ const autoClear=renderer.autoClear;renderer.autoClear=false;
+ try{renderer.render(journeyScene,camera)}finally{renderer.autoClear=autoClear}
 }
 $('journey-astral').onclick=()=>startJourney('astral');$('journey-elements').onclick=()=>startJourney('elements');$('journey-exit').onclick=()=>stopJourney();$('journey-close').onclick=()=>{$('journey-menu').hidden=true};
 
