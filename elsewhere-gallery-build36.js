@@ -1074,6 +1074,7 @@ const journeyBase='https://black-unicorn-radio.blackunirecords.workers.dev/';
 // Factory presets transcribed from the user's shader-lab screenshots; no v1 global override.
 const journeyPresetKeys=["brightness","contrast","saturation","hue","glowGain","motion","orbit","warpGain","overlayMode","overlayGain","starDensity","starSize","detailGain","sauna","hueDrift"];
 const journeyPresetRows={"0":[0.78,0.65,2,25,2.5,3,2.05,0.22,3,0.52,0.65,2,0,0,0.4],"1":[0.78,0.65,2,25,2.5,3,2.05,0.46,3,0.9,0.65,2,0,9,0],"2":[0.78,0.65,2,1,2.5,0.7,2.05,1.26,1,0.22,0.05,1.7,0,0,0],"3":[0.74,1.09,2,1,0.28,3,2.05,0.32,2,0,0.05,1.7,0,0,0],"4":[1.2,1.11,2,15,0,3,3.8,1.02,0,0.8,0.05,1.7,0,0,0],"5":[0.68,1.79,2,-4,2.5,0.9,2.05,0.06,1,0.9,0.65,0.4,1.45,1,0],"6":[0.96,1.79,2,15,0,3,0.2,0.24,1,0.46,0.05,1.7,0,10,0],"7":[1,1.23,1.08,4,0,2.6,3.7,0,1,0.54,0.65,0.4,0,5,0],"8":[1,1.23,1.08,4,0,1,1,0,0,0,0.65,0.4,0,5,0],"9":[0.78,0.65,2,164,2.5,3,2.05,0,4,0.2,0.05,1.7,0,0,0.4],"10":[1.1,1.45,1.08,4,2.5,2.6,1.05,0,1,0,0.65,0.4,0,9,0],"11":[1.8,1.33,0.98,2,1.98,3,0.2,0,0,0,0.05,0.4,0,4,0]};
+journeyPresetRows["3"][4]=.42;journeyPresetRows["3"][7]=.44;journeyPresetRows["3"][9]=.12;journeyPresetRows["12"]=[1,1,1,0,0,1,.65,0,0,0,0,1,0,0,0];
 const journeyFactoryPresets=Object.fromEntries(Object.entries(journeyPresetRows).map(([id,row])=>[id,Object.fromEntries(journeyPresetKeys.map((k,i)=>[k,row[i]]))]));
 const journeySharedDefaults={fade:3,sceneFade:15,quality:mobileVisitor?'native':'ultra'};
 const journeyShared={...journeySharedDefaults};
@@ -1123,7 +1124,9 @@ function releaseJourneyHD(keep=[]){
 }
 function journeyAutoScenes(){
  if(journey.kind==='astral')return [0,0,0];
- const d=journeyAudio?.duration,p=Number.isFinite(d)&&d>0?journeyAudio.currentTime/d:0,k=Math.max(0,Math.min(3.999,p*3.999)),i=Math.floor(k);
+ const d=journeyAudio?.duration,t=journeyAudio?.currentTime||0,airStart=Number.isFinite(d)&&d>0?Math.max(d*.5,d-300):Infinity;
+ if(t>=airStart)return [4,12,journeySmooth((t-airStart)/Math.min(90,(d-airStart)*.6))];
+ const p=Number.isFinite(airStart)?t/airStart:0,k=Math.max(0,Math.min(3.999,p*3.999)),i=Math.floor(k);
  const stages=[6,1,3,4];
  return [stages[i],stages[Math.min(3,i+1)],i<3?journeySmooth((k-i-.64)/.36):0];
 }
@@ -1364,7 +1367,23 @@ vec3 photoHD(float stage,vec3 d){
  vec3 c=pano(waterHDMap,uv,0.,px);
  vec3 shaded=mood(c,3.)*vec3(.82,.94,1.)+vec3(.025,.11,.15)*pow(w,4.)*glowGain;return hdMix.z>.999?shaded:mix(water(d),shaded,hdMix.z);
 }
+vec3 air(vec3 d){
+ vec3 sky=mix(vec3(.12,.35,.72),vec3(.045,.19,.52),smoothstep(-.8,.95,d.y));
+ vec3 q=d*3.6+vec3(t*.003,0.,-t*.002);
+ float trans=1.;vec3 clouds=vec3(0.);
+ for(int i=0;i<5;i++){
+  float j=float(i);
+  vec3 p=q*(1.+j*.22)+vec3(2.7*j,1.3*j,3.1*j);
+  float f=fb(p+vec3(fb(p*1.7),fb(p*1.4+4.),fb(p*1.6+8.))*.65);
+  float a=smoothstep(.43,.69,f)*.72;
+  float lit=smoothstep(.29,.72,fb(p+vec3(.18,.36,.12)));
+  vec3 col=mix(vec3(.56,.65,.79),vec3(1.,.98,.94),lit);
+  clouds+=trans*a*col;trans*=1.-a;
+ }
+ return clouds+sky*trans;
+}
 vec3 environment(float stage,vec3 d){
+ if(stage>11.5)return air(d);
  if(stage<.5)return astral(d);
  if(stage<1.5)return crystal(d);
  if(stage<2.5)return forest(d);
@@ -3806,7 +3825,7 @@ function controls(){
 }
 const quality='standard';
 let fovDomeZone=false,fovTransition=null,normalCameraFov=Number($('fov-slider').value)||60,visionFovBlend=window.ElsewhereVision?.active()?1:0;
-function applyCameraFov(){const u=visionFovBlend*visionFovBlend*(3-2*visionFovBlend),base=normalCameraFov+(120-normalCameraFov)*u,blend=journey?Math.max(0,Math.min(1,journey.fadeEnvelope)):0,fov=journey?journey.fovFrom+(90-journey.fovFrom)*blend:base;if(Math.abs(camera.fov-fov)>.0005){camera.fov=fov;camera.updateProjectionMatrix()}const label=Math.round(fov)+'°';if($('fov-value').textContent!==label)$('fov-value').textContent=label;}
+function applyCameraFov(){const u=visionFovBlend*visionFovBlend*(3-2*visionFovBlend),base=normalCameraFov+(120-normalCameraFov)*u,blend=journey?Math.max(0,Math.min(1,journey.fadeEnvelope)):0,fov=journey?journey.fovFrom+(105-journey.fovFrom)*blend:base;if(Math.abs(camera.fov-fov)>.0005){camera.fov=fov;camera.updateProjectionMatrix()}const label=Math.round(fov)+'°';if($('fov-value').textContent!==label)$('fov-value').textContent=label;}
 function setCameraFov(value){normalCameraFov=THREE.MathUtils.clamp(value,45,90);$('fov-slider').value=String(Math.round(normalCameraFov));applyCameraFov()}
 function updateCameraFov(dt){
  const inside=!level&&!liftTravel&&stairProgress===null&&isDome(camera.position.x,camera.position.z);
