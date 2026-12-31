@@ -1124,7 +1124,7 @@ function releaseJourneyHD(keep=[]){
 function journeyAutoScenes(){
  if(journey.kind==='astral')return [0,0,0];
  const d=journeyAudio?.duration,p=Number.isFinite(d)&&d>0?journeyAudio.currentTime/d:0,k=Math.max(0,Math.min(3.999,p*3.999)),i=Math.floor(k);
- const stages=[1,6,3,4];
+ const stages=[6,1,3,4];
  return [stages[i],stages[Math.min(3,i+1)],i<3?journeySmooth((k-i-.64)/.36):0];
 }
 function journeyScenes(now){
@@ -1145,14 +1145,14 @@ function buildJourneyPanel(root){
 function openJourneyPanel(){if(journey)return;const p=$('journey-menu');p.hidden=false;loadJourneyTracks();journeyPanoramas.forEach(e=>e.failed=false);loadJourneyPanoramas()}
 async function startJourney(kind){
  if(journey)return;
- if(kind==='elements')loadJourneyPanoramas();journeyHD.forEach(e=>e.failed=false);
+ journeyHD.forEach(e=>e.failed=false);if(kind==='elements'){loadJourneyPanoramas();loadJourneyHD(1)}
  const seat=seated||nearestSeat()||saunaSeats.find(s=>s.inside);if(!seat)return;sitAt(seat);if(!seated)return;
  const status=$('journey-status');status.textContent='Loading soundtrack…';
  const raw=kind==='astral'?'sauna/Astral%20Journey%20v2.mp3':'sauna/sauna%20journey%20ELEMENTALS%20draft.m4a';
  const a=new Audio(new URL(raw,journeyBase).href);journeyAudio=a;
  try{await a.play()}catch(e){status.textContent='Audio could not start. Tap again.';return}
  $('journey-menu').hidden=true;journey={kind,start:performance.now(),heading:yaw,fovFrom:camera.fov,opacity:0,fadeEnvelope:0,exitAt:null,manualMode:null,switchAt:null,switchFrom:0,visualTime:0,orbitAngle:0,hueAngle:0,standAfterExit:false,standFrom:null};
- applyJourneyPreset(kind==='astral'?0:1,true);clearMovement();closeMobileMenus();document.body.classList.add('immersive-journey');
+ applyJourneyPreset(kind==='astral'?0:6,true);clearMovement();closeMobileMenus();document.body.classList.add('immersive-journey');
  const exit=$('journey-exit');exit.hidden=false;exit.disabled=false;exit.textContent='Stand up';
  resize();a.onended=()=>{if(journey?.exitAt!==null)return;if(journey&&journey.opacity>.01)stopJourney();else finishJourney()};
 }
