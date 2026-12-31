@@ -1060,6 +1060,7 @@ function saunaStainedGlass(){
 let journey=null,journeyScene=null,journeyMaterial=null,journeyAudio=null,journeyTracks=[];
 let journeyTarget=null,journeyComposite=null,journeyCompositeMaterial=null,journeyCompositeCamera=null,journeyDrawSize=null;
 const journeyBase='https://black-unicorn-radio.blackunirecords.workers.dev/';
+const JOURNEY_OPACITY=.95;
 async function loadJourneyTracks(){
  for(const path of ['stations/sauna.json','sauna.json','playlists/sauna.json'])try{const r=await fetch(journeyBase+path);if(!r.ok)continue;const j=await r.json();const a=Array.isArray(j)?j:j.tracks||j.items||[];if(a.length){journeyTracks=a;return}}catch{}
 }
@@ -1075,9 +1076,9 @@ async function startJourney(kind){
  const raw=kind==='astral'?'sauna/Astral%20Journey%20v2.mp3':'sauna/sauna%20journey%20ELEMENTALS%20draft.m4a';
  const a=new Audio(new URL(raw,journeyBase).href);journeyAudio=a;
  try{await a.play()}catch(e){status.textContent='Audio could not start. Tap again.';return}
- $('journey-menu').hidden=true;$('journey-exit').hidden=false;journey={kind,start:performance.now(),heading:yaw,opacity:0,exitAt:null};a.onended=()=>{if(journey?.exitAt!==null)return;if(journey&&journey.opacity>.01)stopJourney();else finishJourney()};
+ $('journey-menu').hidden=true;$('journey-exit').hidden=false;journey={kind,start:performance.now(),heading:yaw,fovFrom:camera.fov,opacity:0,exitAt:null};a.onended=()=>{if(journey?.exitAt!==null)return;if(journey&&journey.opacity>.01)stopJourney();else finishJourney()};
 }
-function finishJourney(){journey=null;if(journeyAudio){journeyAudio.onended=null;journeyAudio.pause();journeyAudio=null}$('journey-exit').hidden=true;$('journey-menu').hidden=true}
+function finishJourney(){const wasActive=!!journey;journey=null;if(wasActive&&camera)applyCameraFov();if(journeyAudio){journeyAudio.onended=null;journeyAudio.pause();journeyAudio=null}$('journey-exit').hidden=true;$('journey-menu').hidden=true}
 function stopJourney(immediate=false){
  if(immediate===true||!journey){finishJourney();return}
  if(journey.exitAt!==null)return;
@@ -1092,15 +1093,15 @@ function journeyOpacity(now){
   return journey.exitOpacity*remaining;
  }
  const arrival=smooth(t/18),departure=Number.isFinite(d)&&d>0?smooth((d-t)/10):1;
- return .78*arrival*departure;
+ return JOURNEY_OPACITY*arrival*departure;
 }
 function renderJourney(now,dt){
  // Keep the isolated live sauna behind the directional, translucent journey.
  if(!isolateSaunaView()||!seated?.sauna||!seated.inside){finishJourney();return}
  updateSunleaf(dt);
+ journey.opacity=journeyOpacity(now);applyCameraFov();
  const previousFog=scene.fog;scene.fog=saunaMist??(saunaMist=new THREE.Fog(0xb9a99a,1.5,16));
  try{renderer.render(scene,camera)}finally{scene.fog=previousFog}
- journey.opacity=journeyOpacity(now);
  if(journey.exitAt!==null&&now-journey.exitAt>=8000){finishJourney();return}
  if(journey.opacity<=0)return;
  if(!journeyScene){
@@ -3659,7 +3660,7 @@ function controls(){
 }
 const quality='standard';
 let fovDomeZone=false,fovTransition=null,normalCameraFov=Number($('fov-slider').value)||60,visionFovBlend=window.ElsewhereVision?.active()?1:0;
-function applyCameraFov(){const u=visionFovBlend*visionFovBlend*(3-2*visionFovBlend),fov=normalCameraFov+(120-normalCameraFov)*u;if(Math.abs(camera.fov-fov)>.0005){camera.fov=fov;camera.updateProjectionMatrix()}const label=Math.round(fov)+'°';if($('fov-value').textContent!==label)$('fov-value').textContent=label;}
+function applyCameraFov(){const u=visionFovBlend*visionFovBlend*(3-2*visionFovBlend),base=normalCameraFov+(120-normalCameraFov)*u,blend=journey?Math.max(0,Math.min(1,journey.opacity/JOURNEY_OPACITY)):0,fov=journey?journey.fovFrom+(90-journey.fovFrom)*blend:base;if(Math.abs(camera.fov-fov)>.0005){camera.fov=fov;camera.updateProjectionMatrix()}const label=Math.round(fov)+'°';if($('fov-value').textContent!==label)$('fov-value').textContent=label;}
 function setCameraFov(value){normalCameraFov=THREE.MathUtils.clamp(value,45,90);$('fov-slider').value=String(Math.round(normalCameraFov));applyCameraFov()}
 function updateCameraFov(dt){
  const inside=!level&&!liftTravel&&stairProgress===null&&isDome(camera.position.x,camera.position.z);
