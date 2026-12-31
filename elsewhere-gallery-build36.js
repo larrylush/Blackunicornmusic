@@ -1244,7 +1244,7 @@ function updateSunleaf(dt){
  if(!saunaRoot||!camera)return;
  const p=camera.position,a=SAUNA,ground=level===0&&!liftTravel&&stairProgress===null,area=ground&&isSaunaArea(p.x,p.z),inside=ground&&isSaunaInterior(p.x,p.z),near=ground&&Math.hypot(p.x-a.x,p.z-a.z)<13.5;
  if(!saunaBounds){saunaBounds=new THREE.Box3(new THREE.Vector3(a.x-4.9,0,a.z-7.3),new THREE.Vector3(a.x+4.9,4.0,a.z+5.0));saunaFrustum=new THREE.Frustum();saunaProjection=new THREE.Matrix4()}
- camera.updateMatrixWorld(true);saunaFrustum.setFromProjectionMatrix(saunaProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+ if(!near){camera.updateMatrixWorld(true);saunaFrustum.setFromProjectionMatrix(saunaProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))}
  const visible=level>=0&&!liftTravel&&(near||saunaFrustum.intersectsBox(saunaBounds));
  if(visible!==saunaRoot.visible){saunaRoot.visible=visible;if(visible)renderer.shadowMap.needsUpdate=true}
  const door=saunaWorld(a.doorX,0),nearDoor=ground&&Math.hypot(p.x-door.x,p.z-door.z)<1.9;
@@ -1259,7 +1259,7 @@ function updateSunleaf(dt){
  for(const l of saunaLights){
   const outside=l.kind==='exterior'||l.kind==='lantern',candle=l.kind==='candle';
   const power=l.power*(candle?candleNight:buildingLightLevel*(outside?nightAmount:saunaMood==='off'?0:1));
-  l.light.intensity=power;l.light.visible=visible&&power>.001&&(outside?(l.kind==='exterior'||near):near);
+  const enabled=visible&&(outside?!inside&&(l.kind==='exterior'||near):near)&&(!candle||l===saunaLights.find(x=>x.kind==='candle'));l.light.intensity=enabled?power*(candle?2:1):0;l.light.visible=enabled;
   if(l.kind==='mood')l.light.color.set(mood)
  }
  for(const candle of saunaCandles){
