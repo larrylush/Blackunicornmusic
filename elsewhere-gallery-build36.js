@@ -1062,7 +1062,7 @@ const journeyPanoramaFiles=['crystal','forest','water'];
 const journeyPanoramas=journeyPanoramaFiles.map(name=>({name,map:null,readyAt:null,loading:false,failed:false}));
 let journeyPlaceholder=null;
 function loadJourneyPanoramas(){
- if(!THREE||!renderer)return;
+ if(!THREE||!renderer||!journey)return;
  for(const entry of journeyPanoramas){
   if(entry.map||entry.loading||entry.failed)continue;entry.loading=true;
   new THREE.TextureLoader().load('assets/sauna-journeys/'+entry.name+'.webp',tex=>{
@@ -1076,7 +1076,7 @@ const journeyPresetKeys=["brightness","contrast","saturation","hue","glowGain","
 const journeyPresetRows={"0":[0.78,0.65,2,25,2.5,3,2.05,0.22,3,0.52,0.65,2,0,0,0.4],"1":[0.78,0.65,2,25,2.5,3,2.05,0.46,3,0.9,0.65,2,0,9,0],"2":[0.78,0.65,2,1,2.5,0.7,2.05,1.26,1,0.22,0.05,1.7,0,0,0],"3":[0.74,1.09,2,1,0.28,3,2.05,0.32,2,0,0.05,1.7,0,0,0],"4":[1.2,1.11,2,15,0,3,3.8,1.02,0,0.8,0.05,1.7,0,0,0],"5":[0.68,1.79,2,-4,2.5,0.9,2.05,0.06,1,0.9,0.65,0.4,1.45,1,0],"6":[0.96,1.79,2,15,0,3,0.2,0.24,1,0.46,0.05,1.7,0,10,0],"7":[1,1.23,1.08,4,0,2.6,3.7,0,1,0.54,0.65,0.4,0,5,0],"8":[1,1.23,1.08,4,0,1,1,0,0,0,0.65,0.4,0,5,0],"9":[0.78,0.65,2,164,2.5,3,2.05,0,4,0.2,0.05,1.7,0,0,0.4],"10":[1.1,1.45,1.08,4,2.5,2.6,1.05,0,1,0,0.65,0.4,0,9,0],"11":[1.8,1.33,0.98,2,1.98,3,0.2,0,0,0,0.05,0.4,0,4,0]};
 journeyPresetRows["3"][4]=.42;journeyPresetRows["3"][7]=.44;journeyPresetRows["3"][9]=.12;journeyPresetRows["12"]=[1,1,1,0,0,1,.65,0,0,0,0,1,0,0,0];
 const journeyFactoryPresets=Object.fromEntries(Object.entries(journeyPresetRows).map(([id,row])=>[id,Object.fromEntries(journeyPresetKeys.map((k,i)=>[k,row[i]]))]));
-const journeySharedDefaults={fade:3,sceneFade:15,quality:mobileVisitor?'native':'ultra'};
+const journeySharedDefaults={fade:3,sceneFade:15,quality:mobileVisitor?'performance':'ultra'};
 const journeyShared={...journeySharedDefaults};
 const journeyModePresets=Object.fromEntries(Object.entries(journeyFactoryPresets).map(([k,v])=>[k,{...v}]));
 // The owner-facing journey uses the tuned factory presets consistently on every device.
@@ -1110,7 +1110,7 @@ function configureJourneyTexture(tex,realPanorama=false){
 }
 function journeyTextureStatus(msg){const el=$('journey-map-status');if(el)el.textContent=msg}
 function loadJourneyHD(index){
- const e=journeyHD[index];if(!e||e.map||e.loading||e.failed)return;
+ const e=journeyHD[index];if(mobileVisitor||!e||e.map||e.loading||e.failed)return;
  e.loading=true;const generation=++e.generation;journeyTextureStatus('Loading 8K photograph…');
  const url='https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/'+e.name+'.jpg';
  new THREE.TextureLoader().setCrossOrigin('anonymous').load(url,tex=>{
@@ -1160,14 +1160,15 @@ function buildJourneyPanel(root){
  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const m=makePlane(.48,.60,new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}),1.78,1.53,-.42,-Math.PI/2,root);m.userData.journeyPanel=true;targets.push(m);
 }
 function openJourneyPanel(){if(journey)return;const p=$('journey-menu');p.hidden=false;loadJourneyTracks();journeyPanoramas.forEach(e=>e.failed=false);loadJourneyPanoramas()}
+let journeyStarting=false;
 async function startJourney(kind){
- if(journey)return;
- journeyHD.forEach(e=>e.failed=false);if(kind==='elements'){loadJourneyPanoramas();loadJourneyHD(1)}
+ if(journey||journeyStarting)return;
+ journeyHD.forEach(e=>e.failed=false);
  const seat=seated||nearestSeat()||saunaSeats.find(s=>s.inside);if(!seat)return;sitAt(seat);if(!seated)return;
  const status=$('journey-status');status.textContent='Loading soundtrack…';
  const raw=kind==='astral'?'sauna/Astral%20Journey%20v2.mp3':'sauna/sauna%20journey%20ELEMENTALS%20draft.m4a';
- const a=new Audio(new URL(raw,journeyBase).href);journeyAudio=a;
- try{await a.play()}catch(e){status.textContent='Audio could not start. Tap again.';return}
+ journeyStarting=true;const a=new Audio();a.preload='metadata';a.src=new URL(raw,journeyBase).href;journeyAudio=a;
+ try{await a.play()}catch(e){status.textContent='Audio could not start. Tap again.';journeyAudio=null;return}finally{journeyStarting=false}
  $('journey-menu').hidden=true;journey={kind,start:performance.now(),heading:yaw,fovFrom:camera.fov,opacity:0,fadeEnvelope:0,exitAt:null,manualMode:null,switchAt:null,switchFrom:0,visualTime:0,orbitAngle:0,hueAngle:0,standAfterExit:false,standFrom:null};
  applyJourneyPreset(kind==='astral'?0:6,true);clearMovement();closeMobileMenus();document.body.classList.add('immersive-journey');
  const exit=$('journey-exit');exit.hidden=false;exit.disabled=false;exit.textContent='Stand up';
@@ -1212,6 +1213,7 @@ function renderJourney(now,dt){
  updateSunleaf(dt);
  // The final part of a manual exit gently rises and moves off the bench as the room reappears.
  if(journey.exitAt!==null&&journey.standAfterExit&&journey.standFrom){const f=journey.standFrom,ends=journey.exitAt+JOURNEY_RETURN_MS,begins=Math.max(f.at,ends-2000),u=journeySmooth((now-begins)/Math.max(1,ends-begins));camera.position.set(f.x+(seated.exitX-f.x)*u,f.y+(1.68-f.y)*u,f.z+(seated.exitZ-f.z)*u);pitch=f.pitch*(1-u);camera.rotation.x=pitch;}
+ if(now-journey.start<650&&journey.exitAt===null){renderer.render(scene,camera);return}
  const choices=journeyScenes(now),autoChoice=journeyAutoScenes(),selected=journey.manualMode===null?(autoChoice[2]>.5?autoChoice[1]:autoChoice[0]):journey.manualMode;
  applyJourneyPreset(selected);
  const effective=effectiveJourneyTuning(choices);
@@ -1469,7 +1471,7 @@ void main(){
  const autoClear=renderer.autoClear;renderer.autoClear=journey.opacity>=1;
  try{renderer.render(journeyScene,camera)}finally{renderer.autoClear=autoClear}
 }
-$('journey-astral').onclick=()=>startJourney('astral');$('journey-elements').onclick=()=>startJourney('elements');$('journey-exit').onclick=requestJourneyStandUp;$('journey-close').onclick=()=>{$('journey-menu').hidden=true};
+$('journey-astral').onclick=()=>startJourney('astral');$('journey-elements').onclick=()=>startJourney('elements');$('journey-exit').onclick=e=>{e.stopPropagation();requestJourneyStandUp()};$('journey-exit').addEventListener('pointerup',e=>{e.stopPropagation();requestJourneyStandUp()});$('journey-close').onclick=()=>{$('journey-menu').hidden=true};
 
 function buildSunleaf(){
  const a=SAUNA,H=a.y1-a.y0,mid=(a.y1+a.y0)/2,root=new THREE.Group();root.name='Sunleaf Sauna';root.position.set(a.x,0,a.z);root.rotation.y=Math.PI;scene.add(root);saunaRoot=root;buildJourneyPanel(root);
@@ -3839,7 +3841,7 @@ function controls(){
 }
 const quality='standard';
 let fovDomeZone=false,fovTransition=null,normalCameraFov=Number($('fov-slider').value)||60,visionFovBlend=window.ElsewhereVision?.active()?1:0;
-function applyCameraFov(){const u=visionFovBlend*visionFovBlend*(3-2*visionFovBlend),base=normalCameraFov+(120-normalCameraFov)*u,blend=journey?Math.max(0,Math.min(1,journey.fadeEnvelope)):0,fov=journey?journey.fovFrom+(105-journey.fovFrom)*blend:base;if(Math.abs(camera.fov-fov)>.0005){camera.fov=fov;camera.updateProjectionMatrix()}const label=Math.round(fov)+'°';if($('fov-value').textContent!==label)$('fov-value').textContent=label;}
+function applyCameraFov(){const u=visionFovBlend*visionFovBlend*(3-2*visionFovBlend),base=normalCameraFov+(120-normalCameraFov)*u,blend=journey?Math.max(0,Math.min(1,journey.fadeEnvelope)):0,fov=journey?journey.fovFrom+((window.innerHeight>window.innerWidth?120:100)-journey.fovFrom)*blend:base;if(Math.abs(camera.fov-fov)>.0005){camera.fov=fov;camera.updateProjectionMatrix()}const label=Math.round(fov)+'°';if($('fov-value').textContent!==label)$('fov-value').textContent=label;}
 function setCameraFov(value){normalCameraFov=THREE.MathUtils.clamp(value,45,90);$('fov-slider').value=String(Math.round(normalCameraFov));applyCameraFov()}
 function updateCameraFov(dt){
  const inside=!level&&!liftTravel&&stairProgress===null&&isDome(camera.position.x,camera.position.z);
