@@ -2535,27 +2535,6 @@ document.querySelectorAll('a[href="elsewhere.html#gallery"]').forEach(a=>a.addEv
 window.addEventListener('pagehide',()=>{try{getAudioBridge()?.setGain(gallerySession,1)}catch{}});
 if(gallerySession){let fullscreenTried=false;function enterFull(){if(fullscreenTried)return;fullscreenTried=true;try{if(!document.fullscreenElement&&window.parent===window)document.documentElement.requestFullscreen?.()?.catch(()=>{})}catch{}}window.addEventListener('pointerdown',enterFull,{once:true});window.addEventListener('keydown',enterFull,{once:true})}
 
-// Build 36: static facade illumination, separate from the daylight material.
-const facadeWashMaterials=[];
-const facadeWashPoints=[[-31.6,-5,-29.6,-3],[-31.6,5,-29.6,3],[31.6,-5,29.6,-3],[31.6,5,29.6,3],[-12,-20,-9.6,-20],[12,-20,9.6,-20],[-6.5,-29,-6,-26.8],[6.5,-29,6,-26.8],[-12,21,-9.2,21],[12,21,9.2,21],[0,34,0,30.5]];
-function bakeFacadeWash(mesh,a,b,nx,nz){
- const w=128,h=64,bytes=new Uint8Array(w*h*4);
- for(let j=0;j<h;j++)for(let i=0;i<w;i++){
-  const t=i/(w-1),v=j/(h-1),bow=.18+Math.sin(t*Math.PI)*(.24+.92*Math.sin(v*Math.PI))+.16*Math.sin(v*Math.PI*2);
-  const x=a[0]+(b[0]-a[0])*t+nx*bow,z=a[1]+(b[1]-a[1])*t+nz*bow,y=v*7.55;
-  let e=0;
-  for(const [lx,lz,tx,tz] of facadeWashPoints){
-   const dx=lx-x,dz=lz-z;if(dx*nx+dz*nz<.05)continue;
-   const d2=dx*dx+dz*dz,spread=1.3+y*.46;
-   e+=Math.exp(-((x-tx)**2+(z-tz)**2)/(spread*spread*2))*Math.exp(-d2/65)*Math.exp(-(((y-2.7)/4.3)**2));
-  }
-  const k=(j*w+i)*4,q=Math.min(1,e*.9);bytes[k]=Math.round(255*q);bytes[k+1]=Math.round(191*q);bytes[k+2]=Math.round(117*q);bytes[k+3]=255;
- }
- const tex=new THREE.DataTexture(bytes,w,h);tex.magFilter=THREE.LinearFilter;tex.minFilter=THREE.LinearFilter;tex.channel=1;tex.needsUpdate=true;
- const uv=mesh.geometry.attributes.uv,uv1=new Float32Array(uv.count*2);for(let i=0;i<uv.count;i++){uv1[i*2]=uv.getX(i)/5;uv1[i*2+1]=uv.getY(i)/2}
- mesh.geometry.setAttribute('uv1',new THREE.BufferAttribute(uv1,2));
- const mat=mesh.material.clone();mat.emissive.set(0xffffff);mat.emissiveMap=tex;mat.emissiveIntensity=0;mesh.material=mat;facadeWashMaterials.push(mat);
-}
 function exteriorShell(){
  const outer=concreteClone(archStone);outer.side=THREE.DoubleSide;
  // The wing roofs terminate in curved gables instead of open gaps.
@@ -2581,7 +2560,7 @@ function exteriorShell(){
    if(i<n)for(let j=0;j<rows;j++){const k=i*(rows+1)+j,l=k+rows+1;idx.push(k,l,k+1,k+1,l,l+1)}
    if(i<n){const t2=(i+1)/n,x2=a[0]+(b[0]-a[0])*t2,z2=a[1]+(b[1]-a[1])*t2;let d=.18+Math.sin((t+t2)*Math.PI/2)*.82+.14;
     walls.push({mesh:null,x0:Math.min(x,x2)+Math.min(0,nx*d)-.09,x1:Math.max(x,x2)+Math.max(0,nx*d)+.09,z0:Math.min(z,z2)+Math.min(0,nz*d)-.09,z1:Math.max(z,z2)+Math.max(0,nz*d)+.09})}
-  }const mesh=surface(v,idx,outer,uv);bakeFacadeWash(mesh,a,b,nx,nz)
+  }surface(v,idx,outer,uv)
  };
  for(const side of [-1,1]){
   const lo=Math.min(side*10.15,side*30.15),hi=Math.max(side*10.15,side*30.15);
@@ -2603,7 +2582,7 @@ let dayHour=galleryClockMode==='manual'?(requestedGardenHour!==null&&Number.isFi
 function saveGalleryClock(){try{localStorage.setItem(gardenClockKey,JSON.stringify({hour:dayHour,mode:galleryClockMode}))}catch{}}
 window.ElsewhereGalleryClock={getState:()=>({hour:dayHour,mode:galleryClockMode}),setState(c){if(!c||!Number.isFinite(c.hour))return;galleryClockMode=c.mode==='manual'?'manual':'auto';setTimeOfDay(galleryClockMode==='manual'?c.hour:localGalleryTime());saveGalleryClock()}};
 window.addEventListener('storage',e=>{if(e.key!==gardenClockKey)return;const c=readGalleryClock();if(!c)return;galleryClockMode=c.mode==='manual'?'manual':'auto';setTimeOfDay(galleryClockMode==='manual'?c.hour:localGalleryTime())});
-let interiorLights=[],exteriorLights=[],gardenTint=null,exteriorFixtureGlow=null;
+let interiorLights=[],exteriorLights=[],gardenTint=null;
 let pondAudio=null,pondCtx=null,pondGain=null,pondPan=null,soundEnabled=true,pondReflection=null;
 const skyGLSL=`
 uniform float uDay;uniform float uTwilight;uniform vec3 uSunDir;uniform vec3 uMoonDir;
@@ -3011,15 +2990,15 @@ function addNightLighting(){
  // Retain the original bank as a diagnostic option, with the lean mode default.
  scene.traverse(o=>{if((o.isPointLight||o.isSpotLight)&&!o.userData.saunaLight)interiorLights.push([o,o.intensity])});
  consolidateGroundLighting();prepareArchitecturalMounts();bakeQuietmanWash();buildArchitecturalFixtures();
- const points=facadeWashPoints;
- const fixtureMat=material(0x393e3d,.46,.25);const glowMat=new THREE.MeshBasicMaterial({color:0xffe6b5});glowMat.userData.nightFixture=true;exteriorFixtureGlow=glowMat;
- for(const [x,z,tx,tz] of points){// Facade illumination is baked into the wall emissive maps; no live spotlight.
+ const points=[[-31.6,-5,-29.6,-3],[-31.6,5,-29.6,3],[31.6,-5,29.6,-3],[31.6,5,29.6,3],[-12,-20,-9.6,-20],[12,-20,9.6,-20],[-6.5,-29,-6,-26.8],[6.5,-29,6,-26.8],[-12,21,-9.2,21],[12,21,9.2,21],[0,34,0,30.5]];
+ const fixtureMat=material(0x393e3d,.46,.25);const glowMat=new THREE.MeshBasicMaterial({color:0xffe6b5});glowMat.userData.nightFixture=true;
+ for(const [x,z,tx,tz] of points){const l=new THREE.SpotLight(0xffdca2,0,19,Math.PI/4,.88,1.6);l.position.set(x,.32,z);l.target.position.set(tx,6.1,tz);scene.add(l,l.target);exteriorLights.push([l,115]);
   const b=new THREE.Mesh(new THREE.CylinderGeometry(.13,.17,.22,14),fixtureMat);b.position.set(x,.12,z);scene.add(b);
   const a=new THREE.Mesh(new THREE.SphereGeometry(.055,10,8),glowMat);a.position.set(x,.25,z);scene.add(a)
  }
  // Warm pathway pools, kept small and unobtrusive.
  for(const [x,z] of [[-8,-34],[8,-34],[-10,-44],[10,-44],[-5,-54],[5,-54],[-34,-16],[34,-16],[-22,31],[22,31]]){
-  // Path fixtures retain their visible glow without a live point light.
+  const l=new THREE.PointLight(0xffcb82,0,7,2);l.position.set(x,.65,z);scene.add(l);exteriorLights.push([l,13]);
   const stem=new THREE.Mesh(new THREE.CylinderGeometry(.045,.065,.75,12),fixtureMat);stem.position.set(x,.375,z);scene.add(stem);
   const glow=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),glowMat);glow.position.set(x,.77,z);scene.add(glow)
  }
@@ -3114,8 +3093,6 @@ function updateLightVisibility(){
 }
 function applyBuildingLights(){
  ugFloorLightUniform.value=buildingLightLevel;ugMarbleReflection?.invalidate();
- for(const mat of facadeWashMaterials)mat.emissiveIntensity=nightAmount*buildingLightLevel*1.35;
- if(exteriorFixtureGlow)exteriorFixtureGlow.color.setRGB(1,.80,.52).multiplyScalar(nightAmount*buildingLightLevel);
  if(entranceSignMaterial)entranceSignMaterial.emissiveIntensity=.20*nightAmount*buildingLightLevel;
  for(const sign of roomSignLighting){sign.mat.emissiveIntensity=(.13+.24*nightAmount)*buildingLightLevel;sign.glow.opacity=(.25+.49*nightAmount)*buildingLightLevel}
  for(const [light,base] of interiorLights){
@@ -3136,7 +3113,7 @@ function setTimeOfDay(hour){
  const twilight=Math.max(0,1-Math.abs(alt)/.38);
  const dir=new THREE.Vector3(Math.cos(theta)*.88,Math.max(-.25,alt),-.42).normalize();
  if(skyUniforms){skyUniforms.uDay.value=daylight;skyUniforms.uTwilight.value=twilight;skyUniforms.uSunDir.value.copy(dir);skyUniforms.uMoonDir.value.set(Math.cos(theta+Math.PI)*.88,Math.max(-.25,Math.sin(theta+Math.PI)),-.42).normalize()}
- if(sunLight){sunLight.position.copy(dir).multiplyScalar(44).add(new THREE.Vector3(0,5,-12));sunLight.position.y=Math.max(4,sunLight.position.y);sunBaseIntensity=2.3*THREE.MathUtils.smoothstep(alt,-.04,.5);sunLight.intensity=sunBaseIntensity;sunLight.color.setRGB(1,.89+.10*daylight,.72+.24*daylight);sunLight.castShadow=alt>-.025; if(alt<-.18){const moonDir=new THREE.Vector3(-Math.cos(theta)*.88,-alt,-.42).normalize();sunLight.position.copy(moonDir).multiplyScalar(44).add(new THREE.Vector3(0,5,-12));sunLight.intensity=.22*nightAmount;sunBaseIntensity=sunLight.intensity;sunLight.color.setRGB(.58,.70,1);sunLight.castShadow=true}}
+ if(sunLight){sunLight.position.copy(dir).multiplyScalar(44).add(new THREE.Vector3(0,5,-12));sunLight.position.y=Math.max(4,sunLight.position.y);sunBaseIntensity=2.3*THREE.MathUtils.smoothstep(alt,-.04,.5);sunLight.intensity=sunBaseIntensity;sunLight.color.setRGB(1,.89+.10*daylight,.72+.24*daylight);sunLight.castShadow=alt>-.025}
  if(ambientLight){ambientLight.intensity=.32+1.38*daylight;ambientLight.color.setRGB(.42+.49*daylight,.55+.40*daylight,.85+.15*daylight);ambientLight.groundColor.setRGB(.17+.49*daylight,.19+.44*daylight,.25+.33*daylight)}
  applyBuildingLights();activeLightLevel='';updateLightVisibility();updateAmbience(0);
  if(glass){glass.color.setRGB(.70+.15*daylight,.78+.17*daylight,.79+.17*daylight);glass.emissive=new THREE.Color(0xffcf88);glass.emissiveIntensity=.20*nightAmount}
