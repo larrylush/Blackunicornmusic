@@ -2547,7 +2547,7 @@ function bakeFacadeWash(mesh,a,b,nx,nz){
   for(const [lx,lz,tx,tz] of facadeWashPoints){
    const dx=lx-x,dz=lz-z;if(dx*nx+dz*nz<.05)continue;
    const d2=dx*dx+dz*dz,spread=1.3+y*.46;
-   e+=Math.exp(-((x-tx)**2+(z-tz)**2)/(spread*spread*2))*Math.exp(-d2/65)*Math.exp(-((y-2.7)/4.3)**2);
+   e+=Math.exp(-((x-tx)**2+(z-tz)**2)/(spread*spread*2))*Math.exp(-d2/65)*Math.exp(-(((y-2.7)/4.3)**2));
   }
   const k=(j*w+i)*4,q=Math.min(1,e*.9);bytes[k]=Math.round(255*q);bytes[k+1]=Math.round(191*q);bytes[k+2]=Math.round(117*q);bytes[k+3]=255;
  }
