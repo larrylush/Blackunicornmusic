@@ -3134,7 +3134,7 @@ function setTimeOfDay(hour){
  const twilight=Math.max(0,1-Math.abs(alt)/.38);
  const dir=new THREE.Vector3(Math.cos(theta)*.88,Math.max(-.25,alt),-.42).normalize();
  if(skyUniforms){skyUniforms.uDay.value=daylight;skyUniforms.uTwilight.value=twilight;skyUniforms.uSunDir.value.copy(dir);skyUniforms.uMoonDir.value.set(Math.cos(theta+Math.PI)*.88,Math.max(-.25,Math.sin(theta+Math.PI)),-.42).normalize()}
- if(sunLight){sunLight.position.copy(dir).multiplyScalar(44).add(new THREE.Vector3(0,5,-12));sunLight.position.y=Math.max(4,sunLight.position.y);sunBaseIntensity=2.3*THREE.MathUtils.smoothstep(alt,-.04,.5);sunLight.intensity=sunBaseIntensity;sunLight.color.setRGB(1,.89+.10*daylight,.72+.24*daylight);sunLight.castShadow=!mobileVisitor}
+ if(sunLight){sunLight.position.copy(dir).multiplyScalar(44).add(new THREE.Vector3(0,5,-12));sunLight.position.y=Math.max(4,sunLight.position.y);sunBaseIntensity=2.3*THREE.MathUtils.smoothstep(alt,-.04,.5);sunLight.intensity=sunBaseIntensity;sunLight.color.setRGB(1,.89+.10*daylight,.72+.24*daylight);sunLight.castShadow=false}
  if(ambientLight){ambientLight.intensity=.32+1.38*daylight;ambientLight.color.setRGB(.42+.49*daylight,.55+.40*daylight,.85+.15*daylight);ambientLight.groundColor.setRGB(.17+.49*daylight,.19+.44*daylight,.25+.33*daylight)}
  applyBuildingLights();activeLightLevel='';updateLightVisibility();updateAmbience(0);
  if(glass){glass.color.setRGB(.70+.15*daylight,.78+.17*daylight,.79+.17*daylight);glass.emissive=new THREE.Color(0xffcf88);glass.emissiveIntensity=.20*nightAmount}
@@ -3286,7 +3286,7 @@ function build(products){
  renderer.shadowMap.needsUpdate=true
  }buildWorld();buildGarden();closeAtriumRoofCorners();buildUpperGallery();buildLibrary();carveLiftShaft(liftShaft,true);carveLiftShaft({x0:UG.stair.x0,x1:UG.stair.x1,z0:UG.stair.z0,z1:exitSouth(),y0:-.24,y1:.18},true);const beforeLift=new Set(scene.children);buildLift();for(const obj of scene.children)if(!beforeLift.has(obj))obj.traverse(o=>o.layers.enable(3));buildExitPavilion();const beforeDome=new Set(scene.children);buildDome();for(const obj of scene.children)if(!beforeDome.has(obj))obj.traverse(o=>o.layers.enable(2));buildSlidingDoors();buildGrandEntrance();exteriorShell();
  // Architectural sky: a single soft directional source and diffuse environmental fill.
- for(const [x,z] of [[-5,-4],[5,-4],[-5,4],[5,4]]){const lamp=new THREE.PointLight(0xffe9cf,39,12,2);lamp.position.set(x,5.75,z);scene.add(lamp)}const hemi=new THREE.HemisphereLight(0xeaf4ff,0xb6aea1,1.7);ambientLight=hemi;hemi.layers.enable(2);scene.add(hemi);const sun=new THREE.DirectionalLight(0xfff4df,2.1);sunLight=sun;sun.position.set(-25,40,5);sun.target.position.set(0,0,-23);sun.castShadow=!mobileVisitor;sun.shadow.mapSize.set(mobileVisitor?1024:1536,mobileVisitor?1024:1536);Object.assign(sun.shadow.camera,{left:-59,right:59,top:59,bottom:-59,near:1,far:145});sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;sun.shadow.radius=3;scene.add(sun,sun.target);addNightLighting();setTimeOfDay(dayHour);updateLightVisibility()
+ for(const [x,z] of [[-5,-4],[5,-4],[-5,4],[5,4]]){const lamp=new THREE.PointLight(0xffe9cf,39,12,2);lamp.position.set(x,5.75,z);scene.add(lamp)}const hemi=new THREE.HemisphereLight(0xeaf4ff,0xb6aea1,1.7);ambientLight=hemi;hemi.layers.enable(2);scene.add(hemi);const sun=new THREE.DirectionalLight(0xfff4df,2.1);sunLight=sun;sun.position.set(-25,40,5);sun.target.position.set(0,0,-23);sun.castShadow=false;sun.shadow.mapSize.set(mobileVisitor?1024:1536,mobileVisitor?1024:1536);Object.assign(sun.shadow.camera,{left:-59,right:59,top:59,bottom:-59,near:1,far:145});sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;sun.shadow.radius=3;scene.add(sun,sun.target);addNightLighting();setTimeOfDay(dayHour);updateLightVisibility()
 }
 function groundBuilding(x,z){return (Math.abs(x)<10.3&&z>-27.35&&z<9.3)||(Math.abs(x)<30.3&&Math.abs(z)<9.3)||(Math.abs(x)<2.85&&z>8.6&&z<13.1)||Math.hypot(x,z-DOME.z)<DOME.r+.25}
 function walkable(x,z,planning=false){
@@ -3536,7 +3536,7 @@ async function start(){
   galleryProgress(5,'Starting the gallery…');
   try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js')}catch{THREE=await import('https://unpkg.com/three@0.160.1/build/three.module.js')}
   galleryProgress(12,'Loading the shop catalogue…');const products=await getProducts();
-  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=!mobileVisitor;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
+  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=false;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
   const manager=new THREE.LoadingManager();galleryLoadingManager=manager;let assetErrors=0,resolveAssets;const assetsReady=new Promise(r=>resolveAssets=r);
   manager.onProgress=(_url,loaded,total)=>galleryProgress(32+44*loaded/Math.max(1,total),'Loading artwork and materials…');
   manager.onError=()=>assetErrors++;manager.onLoad=()=>resolveAssets();
