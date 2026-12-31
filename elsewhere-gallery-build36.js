@@ -1059,20 +1059,92 @@ function saunaStainedGlass(){
 
 let journey=null,journeyScene=null,journeyMaterial=null,journeyAudio=null,journeyTracks=[];
 const journeyPanoramaFiles=['crystal','forest','water'];
-const journeyPanoramas=journeyPanoramaFiles.map(name=>({name,map:null,readyAt:null,loading:false}));
+const journeyPanoramas=journeyPanoramaFiles.map(name=>({name,map:null,readyAt:null,loading:false,failed:false}));
 let journeyPlaceholder=null;
 function loadJourneyPanoramas(){
  if(!THREE||!renderer)return;
  for(const entry of journeyPanoramas){
-  if(entry.map||entry.loading)continue;entry.loading=true;
+  if(entry.map||entry.loading||entry.failed)continue;entry.loading=true;
   new THREE.TextureLoader().load('assets/sauna-journeys/'+entry.name+'.webp',tex=>{
-   tex.colorSpace=THREE.NoColorSpace;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;
-   tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());entry.map=tex;entry.readyAt=performance.now();entry.loading=false;
-  },undefined,()=>{entry.loading=false;console.warn('Sauna panorama could not load:',entry.name)});
+   configureJourneyTexture(tex,false);entry.map=tex;entry.readyAt=performance.now();entry.loading=false;
+  },undefined,()=>{entry.loading=false;entry.failed=true;console.warn('Sauna panorama could not load:',entry.name)});
  }
 }
 const journeyBase='https://black-unicorn-radio.blackunirecords.workers.dev/';
-const JOURNEY_OPACITY=.95;
+const journeyDefaults={brightness:1,contrast:1.04,saturation:1.08,hue:0,glowGain:1,warpGain:.06,overlayMode:0,overlayGain:.35,starDensity:.34,starSize:1.15,detailGain:.55,motion:1,orbit:1,sauna:5,fade:18,sceneFade:5,quality:'native'};
+const journeyTuning={...journeyDefaults};
+try{const saved=JSON.parse(localStorage.getItem('elsewhere-sauna-tuning-v1')||'{}');for(const k of Object.keys(journeyDefaults)){if(k==='quality'){if(['performance','native','ultra'].includes(saved[k]))journeyTuning[k]=saved[k]}else if(Number.isFinite(saved[k]))journeyTuning[k]=saved[k]}}catch{}
+const journeyHD=['small_cave','mossy_forest','blue_grotto'].map((name,i)=>({name,uniform:['caveHDMap','forestHDMap','waterHDMap'][i],map:null,readyAt:null,loading:false,failed:false,generation:0}));
+let journeyCustom=null,journeyCustomReadyAt=null;
+const journeySmooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+function configureJourneyTexture(tex,realPanorama=false){
+ tex.colorSpace=THREE.NoColorSpace;tex.generateMipmaps=false;tex.minFilter=THREE.LinearFilter;tex.magFilter=THREE.LinearFilter;
+ tex.wrapS=realPanorama?THREE.RepeatWrapping:THREE.ClampToEdgeWrapping;tex.wrapT=THREE.ClampToEdgeWrapping;tex.needsUpdate=true;
+}
+function journeyTextureStatus(msg){const el=$('journey-map-status');if(el)el.textContent=msg}
+function loadJourneyHD(index){
+ const e=journeyHD[index];if(!e||e.map||e.loading||e.failed)return;
+ e.loading=true;const generation=++e.generation;journeyTextureStatus('Loading 8K photograph…');
+ const url='https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/'+e.name+'.jpg';
+ new THREE.TextureLoader().setCrossOrigin('anonymous').load(url,tex=>{
+  if(e.generation!==generation){tex.dispose();return}
+  configureJourneyTexture(tex,true);e.map=tex;e.readyAt=performance.now();e.loading=false;
+  const w=tex.image.width,h=tex.image.height;journeyTextureStatus(w+' × '+h+' source · camera GPU max '+renderer.capabilities.maxTextureSize);
+ },undefined,()=>{if(e.generation!==generation)return;e.loading=false;e.failed=true;journeyTextureStatus('8K download unavailable; using local environment.')});
+}
+function releaseJourneyHD(keep=[]){
+ journeyHD.forEach((e,i)=>{if(keep.includes(i))return;if(e.map){e.map.dispose();e.map=null;e.readyAt=null}if(e.loading){e.generation++;e.loading=false}})
+}
+function journeyAutoScenes(){
+ if(journey.kind==='astral')return [0,0,0];
+ const d=journeyAudio?.duration,p=Number.isFinite(d)&&d>0?journeyAudio.currentTime/d:0,k=Math.max(0,Math.min(3.999,p*3.999)),i=Math.floor(k);
+ const stages=[1,6,3,4];
+ return [stages[i],stages[Math.min(3,i+1)],i<3?journeySmooth((k-i-.64)/.36):0];
+}
+function journeyScenes(now){
+ const auto=journeyAutoScenes(),target=journey.manualMode===null?(auto[2]<.5?auto[0]:auto[1]):journey.manualMode;
+ if(journey.switchAt!==null){
+  const u=journeySmooth((now-journey.switchAt)/(1000*journeyTuning.sceneFade));
+  if(u<1)return [journey.switchFrom,target,u];journey.switchAt=null;
+ }
+ return journey.manualMode===null?auto:[target,target,0];
+}
+function chooseJourneyMode(value){
+ if(!journey)return;const now=performance.now(),current=journeyScenes(now);
+ journey.switchFrom=current[2]>.5?current[1]:current[0];journey.manualMode=value==='auto'?null:Number(value);journey.switchAt=now;
+ if(journey.manualMode>=5&&journey.manualMode<=7){journeyHD[journey.manualMode-5].failed=false;loadJourneyHD(journey.manualMode-5)}
+ else if(journey.manualMode===8&&!journeyCustom)journeyTextureStatus('Choose a local 2:1 panorama below.');
+ else if(journey.manualMode===null||journey.manualMode<5)journeyTextureStatus('Native shader or local fantasy panorama.');
+}
+function syncJourneyTuningUI(){
+ for(const el of document.querySelectorAll('[data-journey-tune]')){
+  const k=el.dataset.journeyTune;el.value=String(journeyTuning[k]);const out=document.querySelector('[data-journey-out="'+k+'"]');if(out)out.textContent=k==='hue'?Math.round(journeyTuning[k])+'°':k==='sauna'?Math.round(journeyTuning[k])+'%':k==='fade'||k==='sceneFade'?journeyTuning[k]+'s':String(Math.round(journeyTuning[k]*100)/100);
+ }
+}
+function persistJourneyTuning(){try{localStorage.setItem('elsewhere-sauna-tuning-v1',JSON.stringify(journeyTuning))}catch{}}
+function bindJourneyTuning(){
+ const panel=$('journey-tuning');if(!panel)return;
+ $('journey-tune-toggle').onclick=()=>{panel.hidden=!panel.hidden;clearMovement()};
+ $('journey-tune-close').onclick=()=>panel.hidden=true;
+ $('journey-mode').onchange=e=>chooseJourneyMode(e.target.value);
+ for(const el of panel.querySelectorAll('[data-journey-tune]')){
+  el.oninput=()=>{const k=el.dataset.journeyTune;journeyTuning[k]=k==='quality'?el.value:Number(el.value);syncJourneyTuningUI();if(k==='quality'&&journey)resize();persistJourneyTuning()};
+ }
+ $('journey-tune-reset').onclick=()=>{Object.assign(journeyTuning,journeyDefaults);syncJourneyTuningUI();persistJourneyTuning();if(journey)resize()};
+ $('journey-custom-map').onchange=e=>{
+  const file=e.target.files?.[0];if(!file||!journey)return;
+  const url=URL.createObjectURL(file);journeyTextureStatus('Loading local panorama…');
+  new THREE.TextureLoader().load(url,tex=>{
+   URL.revokeObjectURL(url);if(!journey){tex.dispose();return}
+   const w=tex.image.width,h=tex.image.height;
+   if(Math.abs(w/h-2)>.15){tex.dispose();journeyTextureStatus('Please choose a 2:1 equirectangular image.');return}
+   configureJourneyTexture(tex,true);journeyCustom?.dispose();journeyCustom=tex;journeyCustomReadyAt=performance.now();
+   $('journey-mode').value='8';chooseJourneyMode('8');journeyTextureStatus(w+' × '+h+' local source'+(w>renderer.capabilities.maxTextureSize?' · GPU downscales to '+renderer.capabilities.maxTextureSize:''));
+  },undefined,()=>{URL.revokeObjectURL(url);journeyTextureStatus('Could not decode this image.')});
+ };
+ panel.addEventListener('pointerdown',e=>e.stopPropagation());panel.addEventListener('keydown',e=>e.stopPropagation());panel.addEventListener('keyup',e=>e.stopPropagation());
+ syncJourneyTuningUI();
+}
 async function loadJourneyTracks(){
  for(const path of ['stations/sauna.json','sauna.json','playlists/sauna.json'])try{const r=await fetch(journeyBase+path);if(!r.ok)continue;const j=await r.json();const a=Array.isArray(j)?j:j.tracks||j.items||[];if(a.length){journeyTracks=a;return}}catch{}
 }
@@ -1080,22 +1152,22 @@ function buildJourneyPanel(root){
  const c=document.createElement('canvas');c.width=512;c.height=640;const g=c.getContext('2d');g.fillStyle='#182022';g.fillRect(0,0,512,640);g.strokeStyle='#ad9270';g.lineWidth=8;g.strokeRect(12,12,488,616);g.fillStyle='#eee4d4';g.font='32px sans-serif';g.textAlign='center';g.fillText('SOUND JOURNEYS',256,100);g.font='25px sans-serif';for(const [i,t] of ['Astral Journey','Elements'].entries()){g.fillStyle='#344447';g.fillRect(35,170+i*150,442,110);g.fillStyle='#fff';g.fillText(t+'  ›',256,235+i*150)}g.fillStyle='#b8b8b8';g.fillText('Touch to begin',256,560);
  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const m=makePlane(.48,.60,new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}),1.78,1.53,-.42,-Math.PI/2,root);m.userData.journeyPanel=true;targets.push(m);
 }
-function openJourneyPanel(){if(journey)return;const p=$('journey-menu');p.hidden=false;loadJourneyTracks();loadJourneyPanoramas()}
+function openJourneyPanel(){if(journey)return;const p=$('journey-menu');p.hidden=false;loadJourneyTracks();journeyPanoramas.forEach(e=>e.failed=false);loadJourneyPanoramas()}
 async function startJourney(kind){
  if(journey)return;
- if(kind==='elements')loadJourneyPanoramas();
+ if(kind==='elements')loadJourneyPanoramas();journeyHD.forEach(e=>e.failed=false);
  const seat=seated||nearestSeat()||saunaSeats.find(s=>s.inside);if(!seat)return;sitAt(seat);if(!seated)return;
  const status=$('journey-status');status.textContent='Loading soundtrack…';
  const raw=kind==='astral'?'sauna/Astral%20Journey%20v2.mp3':'sauna/sauna%20journey%20ELEMENTALS%20draft.m4a';
  const a=new Audio(new URL(raw,journeyBase).href);journeyAudio=a;
  try{await a.play()}catch(e){status.textContent='Audio could not start. Tap again.';return}
- $('journey-menu').hidden=true;$('journey-exit').hidden=false;journey={kind,start:performance.now(),heading:yaw,fovFrom:camera.fov,opacity:0,exitAt:null};a.onended=()=>{if(journey?.exitAt!==null)return;if(journey&&journey.opacity>.01)stopJourney();else finishJourney()};
+ $('journey-menu').hidden=true;$('journey-exit').hidden=false;journey={kind,start:performance.now(),heading:yaw,fovFrom:camera.fov,opacity:0,fadeEnvelope:0,exitAt:null,manualMode:null,switchAt:null,switchFrom:0,visualTime:0,orbitAngle:0};$('journey-tune-toggle').hidden=false;$('journey-tuning').hidden=true;$('journey-mode').value='auto';syncJourneyTuningUI();journeyTextureStatus('Native shader or local fantasy panorama.');resize();a.onended=()=>{if(journey?.exitAt!==null)return;if(journey&&journey.opacity>.01)stopJourney();else finishJourney()};
 }
-function finishJourney(){const wasActive=!!journey;journey=null;if(wasActive&&camera)applyCameraFov();if(journeyAudio){journeyAudio.onended=null;journeyAudio.pause();journeyAudio=null}$('journey-exit').hidden=true;$('journey-menu').hidden=true}
+function finishJourney(){const wasActive=!!journey;journey=null;if(wasActive&&camera){applyCameraFov();resize()}$('journey-tune-toggle').hidden=true;$('journey-tuning').hidden=true;releaseJourneyHD();if(journeyAudio){journeyAudio.onended=null;journeyAudio.pause();journeyAudio=null}$('journey-exit').hidden=true;$('journey-menu').hidden=true}
 function stopJourney(immediate=false){
  if(immediate===true||!journey){finishJourney();return}
  if(journey.exitAt!==null)return;
- journey.exitAt=performance.now();journey.exitOpacity=journey.opacity;journey.exitVolume=journeyAudio?.volume??1;$('journey-exit').hidden=true;
+ journey.exitAt=performance.now();journey.exitOpacity=journey.opacity;journey.exitEnvelope=journey.fadeEnvelope;journey.exitVolume=journeyAudio?.volume??1;$('journey-exit').hidden=true;
 }
 function journeyOpacity(now){
  const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
@@ -1103,10 +1175,10 @@ function journeyOpacity(now){
  if(journey.exitAt!==null){
   const remaining=1-smooth((now-journey.exitAt)/8000);
   if(journeyAudio)journeyAudio.volume=journey.exitVolume*remaining;
-  return journey.exitOpacity*remaining;
+  journey.fadeEnvelope=journey.exitEnvelope*remaining;return journey.exitOpacity*remaining;
  }
- const arrival=smooth(t/18),departure=Number.isFinite(d)&&d>0?smooth((d-t)/10):1;
- return JOURNEY_OPACITY*arrival*departure;
+ const arrival=smooth(t/Math.max(1,journeyTuning.fade)),departure=Number.isFinite(d)&&d>0?smooth((d-t)/Math.max(1,Math.min(10,journeyTuning.fade))):1;
+ journey.fadeEnvelope=arrival*departure;return (1-journeyTuning.sauna/100)*journey.fadeEnvelope;
 }
 function renderJourney(now,dt){
  // Keep the isolated live sauna behind the directional, translucent journey.
@@ -1120,10 +1192,15 @@ function renderJourney(now,dt){
  if(!journeyScene){
   journeyScene=new THREE.Scene();
   journeyPlaceholder=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1);journeyPlaceholder.needsUpdate=true;
-  journeyMaterial=new THREE.ShaderMaterial({side:THREE.BackSide,transparent:true,depthTest:false,depthWrite:false,toneMapped:false,extensions:{derivatives:true},uniforms:{t:{value:0},p:{value:0},mode:{value:0},opacity:{value:0},heading:{value:0},crystalMap:{value:journeyPlaceholder},forestMap:{value:journeyPlaceholder},waterMap:{value:journeyPlaceholder},mapMix:{value:new THREE.Vector3()}},vertexShader:`varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec3 v;
-uniform float t,p,mode,opacity,heading;
-uniform sampler2D crystalMap,forestMap,waterMap;
-uniform vec3 mapMix;
+  const uniforms={t:{value:0},opacity:{value:0},heading:{value:0},orbitAngle:{value:0},sceneA:{value:0},sceneB:{value:0},sceneBlend:{value:0},mapMix:{value:new THREE.Vector3()},hdMix:{value:new THREE.Vector3()},customMix:{value:0},customTexel:{value:new THREE.Vector2(1./8192,1./4096)}};
+  for(const key of ['crystalMap','forestMap','waterMap','caveHDMap','forestHDMap','waterHDMap','customMap'])uniforms[key]={value:journeyPlaceholder};
+  for(const key of ['brightness','contrast','saturation','hue','glowGain','warpGain','overlayMode','overlayGain','starDensity','starSize','detailGain'])uniforms[key]={value:journeyTuning[key]};
+  journeyMaterial=new THREE.ShaderMaterial({side:THREE.BackSide,transparent:true,depthTest:false,depthWrite:false,toneMapped:false,extensions:{derivatives:true},uniforms,vertexShader:`varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec3 v;
+uniform float t,opacity,heading,orbitAngle,sceneA,sceneB,sceneBlend;
+uniform float brightness,contrast,saturation,hue,glowGain,warpGain,overlayMode,overlayGain,starDensity,starSize,detailGain;
+uniform sampler2D crystalMap,forestMap,waterMap,caveHDMap,forestHDMap,waterHDMap,customMap;
+uniform vec3 mapMix,hdMix;
+uniform float customMix;uniform vec2 customTexel;
 const float PI=3.14159265359;
 float hash(vec3 q){
  q=fract(q*.3183099+vec3(.11,.37,.73));q*=17.;
@@ -1138,56 +1215,75 @@ float fb(vec3 q){return n(q)*.55+n(q*2.03+7.1)*.28+n(q*4.11-3.4)*.12+n(q*8.15+1.
 mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
 
 // Stars are permanently fixed on a sphere. No grid traversal, regeneration or time in the hashes.
-vec3 starPlane(vec2 uv,float salt){
+vec3 starPlane(vec2 uv,float salt,float density,float size){
  vec2 cell=floor(uv);
- float id=hash(vec3(cell,salt));
- vec2 center=.23+.54*vec2(hash(vec3(cell,salt+8.)),hash(vec3(cell,salt+14.)));
+ float id=hash(vec3(cell,salt)),rank=hash(vec3(cell,salt+8.));
+ vec2 center=.26+.48*vec2(hash(vec3(cell,salt+19.)),hash(vec3(cell,salt+14.)));
  float r=length(fract(uv)-center);
- float radius=mix(.023,.078,pow(id,5.));
- float aa=clamp(length(fwidth(uv))*.48,.008,.20);
+ float radius=clamp(mix(.017,.13,pow(rank,4.5))*size,.008,.20);
+ float aa=clamp(length(fwidth(uv))*.40,.006,.16);
  float core=1.-smoothstep(max(0.,radius-aa),radius+aa,r);
  float energy=min(1.,radius*radius/max(aa*aa,.0001));
- float glow=1.-smoothstep(radius, radius+.10,r);
- vec3 tint=mix(vec3(.64,.79,1.),vec3(1.,.79,.65),hash(vec3(cell,salt+30.)));
- return tint*step(.76,id)*(core*(.45+.7*id)*energy+glow*glow*.055);
+ float halo=(1.-smoothstep(radius,radius+.12,r))*pow(rank,5.);
+ vec3 tint=mix(vec3(.50,.73,1.),vec3(1.,.80,.61),hash(vec3(cell,salt+30.)));
+ float twinkle=.82+.18*sin(t*.17+rank*54.);
+ return tint*step(1.-clamp(density,.015,.85),id)*(core*(.65+rank*.65)*energy+halo*.4*glowGain)*twinkle;
 }
 vec3 skyStars(vec3 d){
- vec3 a=abs(d),w=pow(a,vec3(10.));w/=max(.001,w.x+w.y+w.z);
- return starPlane(d.yz/max(.17,a.x)*125.,d.x>0.?3.:11.)*w.x+
- starPlane(d.xz/max(.17,a.y)*125.,d.y>0.?23.:31.)*w.y+
- starPlane(d.xy/max(.17,a.z)*125.,d.z>0.?43.:53.)*w.z;
+ vec3 a=abs(d),w=pow(a,vec3(12.));w/=max(.001,w.x+w.y+w.z);
+ float cloud=.35+.75*n(d*7.+9.),density=starDensity*cloud;
+ vec2 x=d.yz/max(.17,a.x),y=d.xz/max(.17,a.y),z=d.xy/max(.17,a.z);
+ vec3 fine=starPlane(x*78.,3.+step(0.,d.x)*8.,density*.32,starSize)*w.x+
+ starPlane(y*78.,23.+step(0.,d.y)*8.,density*.32,starSize)*w.y+
+ starPlane(z*78.,43.+step(0.,d.z)*8.,density*.32,starSize)*w.z;
+ vec3 large=starPlane(x*22.,67.,density*.12,starSize*.95)*w.x+
+ starPlane(y*22.,87.,density*.12,starSize*.95)*w.y+
+ starPlane(z*22.,107.,density*.12,starSize*.95)*w.z;
+ return fine+large*1.35;
 }
 vec3 astral(vec3 d){
- vec3 q=d*3.1+vec3(t*.0016,-t*.0009,1.3);
- float f=fb(q),g=fb(d*6.6+vec3(7.,t*.0011,4.));
- float dust=smoothstep(.35,.76,f)*(.5+.5*g);
- float detail=fb(d*15.+vec3(1.,.4,t*.0007));
- vec3 neb=mix(vec3(.055,.014,.19),vec3(.019,.22,.33),smoothstep(.2,.8,g));
- neb=mix(neb,vec3(.36,.085,.20),smoothstep(.62,.88,f));
- vec3 c=vec3(.003,.005,.015)+neb*dust*(.48+detail*.86);
- float breathing=.82+.17*sin(t*.018);
- return c*breathing+skyStars(d)*(.78+.18*(1.-dust));
+ // Clouds evolve through a warped 3D field, while the stars never change position.
+ vec3 q=d*3.2+vec3(t*.016,-t*.008,1.3);
+ vec3 flow=vec3(n(q+vec3(4.,0.,t*.012)),n(q+vec3(0.,5.,-t*.01)),n(q+vec3(t*.014,0.,9.)));
+ vec3 r=q+(flow-.5)*(1.75+warpGain);
+ float f=fb(r),g=fb(r*1.75+vec3(7.,t*.009,4.));
+ float dust=smoothstep(.33,.75,f),vein=pow(1.-abs(2.*g-1.),6.);
+ float detail=fb(r*4.+vec3(1.,.4,t*.004));
+ vec3 neb=mix(vec3(.12,.027,.31),vec3(.025,.40,.60),smoothstep(.15,.83,g));
+ neb=mix(neb,vec3(.61,.11,.29),smoothstep(.54,.84,f));
+ vec3 c=vec3(.003,.005,.015)+neb*dust*(.52+detail*.85+vein*.36*glowGain);
+ c+=vec3(.10,.24,.31)*pow(dust,3.)*vein*.25*glowGain;
+ float breathing=.82+.17*sin(t*.028);
+ return c*breathing+skyStars(d)*(.76+.22*(1.-dust));
 }
 
 // Fixed spherical direction, horizontally wrap with a short overlap to hide matching-edge imperfections.
 vec2 panoUV(vec3 d){return vec2(fract(atan(d.x,-d.z)/(2.*PI)+.5),asin(clamp(d.y,-1.,1.))/PI+.5);}
-vec3 pano(sampler2D texMap,vec2 uv){
- float overlap=.055,x=fract(uv.x)*(1.-overlap);
- float y=clamp(uv.y,.002,.998);
- vec3 c=texture2D(texMap,vec2(x,y)).rgb;
- if(x<overlap)c=mix(texture2D(texMap,vec2(x+1.-overlap,y)).rgb,c,smoothstep(0.,overlap,x));
- // Smooth the tiny polar caps so equirectangular convergence never makes a pinched seam.
- float pole=smoothstep(.975,.999,abs(y-.5)*2.);
+vec3 photoSample(sampler2D texMap,vec2 uv,vec2 texel){
+ vec3 c=texture2D(texMap,uv).rgb;
+ // A restrained unsharp mask; the photos are not falsely labelled as higher-resolution originals.
+ if(detailGain>.01){
+ vec3 soft=(texture2D(texMap,uv+vec2(texel.x,0.)).rgb+texture2D(texMap,uv-vec2(texel.x,0.)).rgb+
+ texture2D(texMap,uv+vec2(0.,texel.y)).rgb+texture2D(texMap,uv-vec2(0.,texel.y)).rgb)*.25;
+ c=clamp(c+(c-soft)*detailGain*.72,0.,1.);}
+ return c;
+}
+vec3 pano(sampler2D texMap,vec2 uv,float overlap,vec2 texel){
+ float x=fract(uv.x)*(1.-overlap),y=clamp(uv.y,.002,.998);
+ vec3 c=photoSample(texMap,vec2(x,y),texel);
+ // No mipmaps on wrapped panoramas: longitude discontinuity cannot select a coarse mip strip.
+ if(overlap>.001&&x<overlap)c=mix(photoSample(texMap,vec2(x+1.-overlap,y),texel),c,smoothstep(0.,overlap,x));
+ float pole=smoothstep(.981,.999,abs(y-.5)*2.);
  if(pole>.001){vec3 cap=(texture2D(texMap,vec2(.15,y)).rgb+texture2D(texMap,vec2(.40,y)).rgb+texture2D(texMap,vec2(.65,y)).rgb+texture2D(texMap,vec2(.90,y)).rgb)*.25;c=mix(c,cap,pole);}
  return c;
 }
 vec3 mood(vec3 c,float phase){
  float breath=.5+.5*sin(t*.021+phase),contrast=.5+.5*sin(t*.012+phase+1.3);
- float lift=mix(.52,.84,breath),gamma=mix(1.33,1.08,contrast);
+ float lift=mix(.34,.66,breath),gamma=mix(1.45,1.12,contrast);
  return pow(max(c,vec3(0.)),vec3(gamma))*lift;
 }
 vec3 crystal(vec3 d){
- vec3 c=pano(crystalMap,panoUV(d));
+ vec3 c=pano(crystalMap,panoUV(d),.12,vec2(1./1774.,1./887.));
  float veil=fb(d*3.4+vec3(t*.010,-t*.004,0.));
  vec3 shimmerDir=normalize(vec3(cos(t*.009),.3+.2*sin(t*.016),sin(t*.009)));
  float sweep=pow(max(0.,dot(d,shimmerDir)),5.);
@@ -1195,17 +1291,17 @@ vec3 crystal(vec3 d){
  vec3 glow=mix(vec3(.30,.09,.63),vec3(.15,.55,.72),veil);
  c=mood(c,0.);
  c*=.84+.25*veil+.22*sweep;
- c+=glow*smoothstep(.26,.65,luma)*(.035+.22*sweep)*(.45+.55*veil);
+ c+=glow*smoothstep(.26,.65,luma)*(.025+.14*sweep)*(.45+.55*veil)*glowGain;
  return mix(vec3(.014,.007,.026)+glow*veil*.055,c,mapMix.x);
 }
 vec3 forest(vec3 d){
- vec3 c=pano(forestMap,panoUV(d));
+ vec3 c=pano(forestMap,panoUV(d),.10,vec2(1./1774.,1./887.));
  float canopy=fb(d*5.2+vec3(t*.006,0.,-t*.004)),mist=n(d*2.+vec3(-t*.004,.8,t*.003));
  vec3 lightDir=normalize(vec3(cos(t*.008),.85,sin(t*.008)));
  float shaft=pow(max(0.,dot(d,lightDir)),4.)*smoothstep(.30,.79,canopy);
  float luminance=dot(c,vec3(.3,.59,.11));
  c=mood(c,1.8)*(.86+.24*canopy);
- c+=vec3(.30,.46,.20)*shaft*(.10+.17*smoothstep(.18,.65,luminance));
+ c+=vec3(.30,.46,.20)*shaft*(.10+.17*smoothstep(.18,.65,luminance))*glowGain;
  c=mix(c,vec3(.07,.105,.061),mist*.045);
  return mix(vec3(.006,.018,.009)+vec3(.025,.055,.018)*canopy,c,mapMix.y);
 }
@@ -1214,13 +1310,13 @@ vec3 water(vec3 d){
  // Tiny refraction, not camera movement; the rocks stay essentially stationary.
  float ripple=sin(d.x*23.+d.z*16.+t*.32)*sin(d.y*19.-t*.21);
  uv+=vec2(ripple*.0014,sin(d.z*25.+d.x*13.-t*.26)*.0011)*(1.-abs(d.y));
- vec3 c=pano(waterMap,uv);
+ vec3 c=pano(waterMap,uv,.10,vec2(1./1774.,1./887.));
  float f=fb(d*7.+vec3(t*.018,-t*.01,0.)),caustic=pow(.5+.5*sin(f*21.+t*.18),9.);
  float luma=dot(c,vec3(.3,.59,.11));
  float upper=smoothstep(-.4,.85,d.y);
  c=mood(c,3.);
  c*=.83+.24*f;
- c+=vec3(.075,.24,.25)*caustic*(.35+.65*upper)*(.25+.75*luma);
+ c+=vec3(.075,.24,.25)*caustic*(.35+.65*upper)*(.25+.75*luma)*glowGain;
  return mix(vec3(.006,.025,.04)+vec3(.015,.07,.10)*f,c,mapMix.z);
 }
 vec3 fire(vec3 d){
@@ -1237,44 +1333,93 @@ vec3 fire(vec3 d){
  float breath=.80+.18*sin(t*.025);
  return c*breath;
 }
-vec3 element(float stage,vec3 d){
- if(stage<.5)return crystal(d);
- if(stage<1.5)return forest(d);
- if(stage<2.5)return water(d);
- return fire(d);
+vec3 photoHD(float stage,vec3 d){
+ vec2 uv=panoUV(d);vec2 px=vec2(1./8192.,1./4096.);
+ float w=fb(d*4.+vec3(t*.012,0.,-t*.008));
+ if(stage<5.5){
+  vec3 c=pano(caveHDMap,uv,0.,px);
+  vec3 shaded=mood(c,.6)*mix(vec3(.78,.67,1.),vec3(.9,.95,1.),w);
+  shaded+=vec3(.12,.055,.22)*smoothstep(.2,.8,dot(c,vec3(.3,.59,.11)))*w*.18*glowGain;
+  return hdMix.x>.999?shaded:mix(crystal(d),shaded,hdMix.x);
+ }
+ if(stage<6.5){
+  vec3 c=pano(forestHDMap,uv,0.,px);
+  vec3 shaded=mood(c,1.8)*(.82+.26*w)+vec3(.10,.15,.06)*pow(w,5.)*.17*glowGain;return hdMix.y>.999?shaded:mix(forest(d),shaded,hdMix.y);
+ }
+ vec3 c=pano(waterHDMap,uv,0.,px);
+ vec3 shaded=mood(c,3.)*vec3(.82,.94,1.)+vec3(.025,.11,.15)*pow(w,4.)*glowGain;return hdMix.z>.999?shaded:mix(water(d),shaded,hdMix.z);
+}
+vec3 environment(float stage,vec3 d){
+ if(stage<.5)return astral(d);
+ if(stage<1.5)return crystal(d);
+ if(stage<2.5)return forest(d);
+ if(stage<3.5)return water(d);
+ if(stage<4.5)return fire(d);
+ if(stage<7.5)return photoHD(stage,d);
+ if(stage<8.5)return mix(vec3(.012,.012,.02),mood(pano(customMap,panoUV(d),0.,customTexel),0.),customMix);
+ return astral(d)*.8+vec3(.13,.044,.23)*pow(fb(d*3.2+vec3(t*.027,0.,0.)),2.)*glowGain;
+}
+vec3 overlay(vec3 d){
+ if(overlayMode<.5||overlayGain<.001)return vec3(0.);
+ vec3 q=d*5.+vec3(t*.018,-t*.014,0.);
+ float f=fb(q),g=n(q*2.7+3.);
+ if(overlayMode<1.5){
+  float ribbons=pow(1.-abs(sin(d.y*11.+f*5.+t*.08)),5.)*smoothstep(.30,.78,g);
+  return mix(vec3(.025,.28,.16),vec3(.16,.045,.32),f)*ribbons*overlayGain;
+ }
+ if(overlayMode<2.5){
+  float caustic=pow(.5+.5*sin(f*24.+t*.12),11.);
+  return vec3(.12,.35,.43)*caustic*overlayGain*.45;
+ }
+ if(overlayMode<3.5){
+  float filaments=pow(1.-abs(2.*f-1.),9.)*smoothstep(.35,.8,g);
+  return mix(vec3(.45,.065,.15),vec3(.13,.24,.62),g)*filaments*overlayGain;
+ }
+ return skyStars(d)*overlayGain*.35;
+}
+vec3 grade(vec3 c){
+ vec3 k=normalize(vec3(1.));float a=hue;
+ c=c*cos(a)+cross(k,c)*sin(a)+k*dot(k,c)*(1.-cos(a));
+ c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,saturation);
+ c=max(vec3(0.),(c-.14)*contrast+.14)*brightness;
+ return clamp(c,0.,1.);
 }
 void main(){
  vec3 d=normalize(v);
- // A full automatic revolution takes about 26 minutes; actual viewing position stays fixed.
- d.xz=rot(heading+t*.004)*d.xz;
- vec3 c;
- if(mode<.5)c=astral(d);
- else{
-  float k=clamp(p*3.999,0.,3.999),stage=floor(k);
-  float blend=smoothstep(.64,1.,fract(k));
-  c=element(stage,d);
-  if(stage<3.&&blend>.001)c=mix(c,element(stage+1.,d),blend);
+ d.xz=rot(heading+orbitAngle)*d.xz;
+ if(warpGain>.001){
+  vec3 wave=vec3(sin(d.y*9.+t*.13),sin(d.z*10.-t*.10),sin(d.x*8.+t*.11));
+  d=normalize(d+wave*warpGain*.028);
  }
- gl_FragColor=vec4(clamp(c,0.,1.),opacity);
+ vec3 c=environment(sceneA,d);
+ if(sceneBlend>.001)c=mix(c,environment(sceneB,d),sceneBlend);
+ c+=overlay(d);
+ gl_FragColor=vec4(grade(c),opacity);
 }`});
-  journeyScene.add(new THREE.Mesh(new THREE.SphereGeometry(20,32,24),journeyMaterial));
+  journeyScene.add(new THREE.Mesh(new THREE.SphereGeometry(32,64,40),journeyMaterial));
  }
  const mesh=journeyScene.children[0];mesh.position.copy(camera.position);mesh.layers.mask=camera.layers.mask;
- const u=journeyMaterial.uniforms;
- u.t.value=journeyAudio?.currentTime||0;
- u.p.value=journeyAudio?.duration>0?journeyAudio.currentTime/journeyAudio.duration:0;
- u.mode.value=journey.kind==='elements'?1:0;u.heading.value=journey.heading;u.opacity.value=journey.opacity;
- if(journey.kind==='elements'){
-  const ready=[];for(let i=0;i<journeyPanoramas.length;i++){
-   const entry=journeyPanoramas[i];u[entry.name+'Map'].value=entry.map||journeyPlaceholder;
-   const q=entry.readyAt===null?0:Math.min(1,Math.max(0,(now-entry.readyAt)/3000));ready.push(q*q*(3-2*q));
-  }u.mapMix.value.set(...ready);
- }
- // Render directly at the gallery's native drawing resolution, without the previous low-res intermediate target.
+ const u=journeyMaterial.uniforms,choices=journeyScenes(now);
+ journey.visualTime+=dt*journeyTuning.motion;journey.orbitAngle+=dt*journeyTuning.orbit*.004;
+ u.t.value=journey.visualTime;u.orbitAngle.value=journey.orbitAngle;u.heading.value=journey.heading;u.opacity.value=journey.opacity;
+ u.sceneA.value=choices[0];u.sceneB.value=choices[1];u.sceneBlend.value=choices[2];
+ for(const key of ['brightness','contrast','saturation','glowGain','warpGain','overlayMode','overlayGain','starDensity','starSize','detailGain'])u[key].value=journeyTuning[key];
+ u.hue.value=journeyTuning.hue*Math.PI/180;
+ const active=[choices[0],...(choices[2]>.001?[choices[1]]:[])];
+ if(active.some(x=>x>=1&&x<=3||x>=5&&x<=7))loadJourneyPanoramas();
+ const keep=active.filter(x=>x>=5&&x<=7).map(x=>x-5);
+ for(const i of keep)loadJourneyHD(i);
+ if(journey.switchAt===null)releaseJourneyHD(keep);
+ const ready=[];for(let i=0;i<journeyPanoramas.length;i++){
+  const entry=journeyPanoramas[i];u[entry.name+'Map'].value=entry.map||journeyPlaceholder;ready.push(entry.readyAt===null?0:journeySmooth((now-entry.readyAt)/3000));
+ }u.mapMix.value.set(...ready);
+ const hdReady=[];for(const entry of journeyHD){u[entry.uniform].value=entry.map||journeyPlaceholder;hdReady.push(entry.readyAt===null?0:journeySmooth((now-entry.readyAt)/3500))}u.hdMix.value.set(...hdReady);
+ u.customMap.value=journeyCustom||journeyPlaceholder;u.customMix.value=journeyCustomReadyAt===null?0:journeySmooth((now-journeyCustomReadyAt)/3000);
+ if(journeyCustom?.image)u.customTexel.value.set(1/journeyCustom.image.width,1/journeyCustom.image.height);
  const autoClear=renderer.autoClear;renderer.autoClear=false;
  try{renderer.render(journeyScene,camera)}finally{renderer.autoClear=autoClear}
 }
-$('journey-astral').onclick=()=>startJourney('astral');$('journey-elements').onclick=()=>startJourney('elements');$('journey-exit').onclick=()=>stopJourney();$('journey-close').onclick=()=>{$('journey-menu').hidden=true};
+$('journey-astral').onclick=()=>startJourney('astral');$('journey-elements').onclick=()=>startJourney('elements');$('journey-exit').onclick=()=>stopJourney();$('journey-close').onclick=()=>{$('journey-menu').hidden=true};bindJourneyTuning();
 
 function buildSunleaf(){
  const a=SAUNA,H=a.y1-a.y0,mid=(a.y1+a.y0)/2,root=new THREE.Group();root.name='Sunleaf Sauna';root.position.set(a.x,0,a.z);root.rotation.y=Math.PI;scene.add(root);saunaRoot=root;buildJourneyPanel(root);
@@ -3644,7 +3789,7 @@ function controls(){
 }
 const quality='standard';
 let fovDomeZone=false,fovTransition=null,normalCameraFov=Number($('fov-slider').value)||60,visionFovBlend=window.ElsewhereVision?.active()?1:0;
-function applyCameraFov(){const u=visionFovBlend*visionFovBlend*(3-2*visionFovBlend),base=normalCameraFov+(120-normalCameraFov)*u,blend=journey?Math.max(0,Math.min(1,journey.opacity/JOURNEY_OPACITY)):0,fov=journey?journey.fovFrom+(90-journey.fovFrom)*blend:base;if(Math.abs(camera.fov-fov)>.0005){camera.fov=fov;camera.updateProjectionMatrix()}const label=Math.round(fov)+'°';if($('fov-value').textContent!==label)$('fov-value').textContent=label;}
+function applyCameraFov(){const u=visionFovBlend*visionFovBlend*(3-2*visionFovBlend),base=normalCameraFov+(120-normalCameraFov)*u,blend=journey?Math.max(0,Math.min(1,journey.fadeEnvelope)):0,fov=journey?journey.fovFrom+(90-journey.fovFrom)*blend:base;if(Math.abs(camera.fov-fov)>.0005){camera.fov=fov;camera.updateProjectionMatrix()}const label=Math.round(fov)+'°';if($('fov-value').textContent!==label)$('fov-value').textContent=label;}
 function setCameraFov(value){normalCameraFov=THREE.MathUtils.clamp(value,45,90);$('fov-slider').value=String(Math.round(normalCameraFov));applyCameraFov()}
 function updateCameraFov(dt){
  const inside=!level&&!liftTravel&&stairProgress===null&&isDome(camera.position.x,camera.position.z);
@@ -3654,7 +3799,7 @@ function updateCameraFov(dt){
  const target=window.ElsewhereVision?.active()?1:0,step=Math.max(0,dt)/.65;visionFovBlend=target?Math.min(1,visionFovBlend+step):Math.max(0,visionFovBlend-step);applyCameraFov();
 }
 // Build 50: match the public canvas resolution; low-res remains available independently.
-function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;renderer.setPixelRatio(lowRes?Math.min(window.devicePixelRatio||1,.75,Math.sqrt(620000/(w*h))):Math.min(window.devicePixelRatio||1,1.5,Math.sqrt(3600000/(w*h))));renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
+function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;const quality=journey?.kind?journeyTuning.quality:null,ratio=quality==='ultra'?Math.min(2,Math.max(1.5,window.devicePixelRatio||1),Math.sqrt(7500000/(w*h))):quality==='performance'||(!quality&&lowRes)?Math.min(window.devicePixelRatio||1,.75,Math.sqrt(620000/(w*h))):Math.min(window.devicePixelRatio||1,1.5,Math.sqrt(3600000/(w*h)));renderer.setPixelRatio(ratio);renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
 let last=0,renderBusyUntil=0,lastRenderMask=null,lastRenderZone=null,lastRenderLift=false;
 // Store a lightweight checkpoint, not textures or GPU state. Keeping the page
 // resident preserves the live scene; an OS-evicted tab can reconstruct its view.
