@@ -3057,7 +3057,7 @@ function updateLibraryLighting(){
  // At zero overhead light, retain the reading lamp and tiny navigation fill.
  // Update material scalars on floor or time-of-day changes, never on every animation frame.
  if(lastMaterialScanFloor===null||!originalEnvironmentIntensity.size){lastMaterialScanFloor=floor;registerLightingMaterials(scene);}
- for(const [m,base] of originalEnvironmentIntensity)m.envMapIntensity=base*master*(.035+.965*lightFactor);
+ for(const [m,base] of originalEnvironmentIntensity){if(m===saunaChrome)continue;m.envMapIntensity=base*master*(.035+.965*lightFactor);}
  for(const m of libraryLabels)m.color.setScalar(.12+.88*master*lightFactor);
  for(const m of libraryShades)m.emissiveIntensity=readingLampOn?.33*nightAmount:0;
  for(const [m,base] of readingGlows)m.color.copy(base).multiplyScalar(readingLampOn?1:.08);
