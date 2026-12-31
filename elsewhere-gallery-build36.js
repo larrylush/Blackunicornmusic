@@ -3509,25 +3509,28 @@ function prepareGalleryView(now){
 // Non-modal, composited indicator. Announce real long frames and give the browser a paint before known heavy transitions.
 function markRenderBusy(ms=300){if(!started||document.hidden)return;renderBusyUntil=Math.max(renderBusyUntil,performance.now()+ms);const el=$('render-busy');if(el&&el.hidden)el.hidden=false;}
 function updateRenderBusy(now){const el=$('render-busy');if(el&&!el.hidden&&now>=renderBusyUntil)el.hidden=true;}
-// Prime library and landing texture uploads before the visitor turns toward them.
-const libraryWarmQueue=[];const libraryWarmSeen=new Set();let libraryWarmPrepared=false;
-function prepareLibraryWarmQueue(){
- if(libraryWarmPrepared)return;libraryWarmPrepared=true;scene.updateMatrixWorld(true);
- const p=new THREE.Vector3();
- scene.traverse(o=>{if(!o.isMesh||!o.material)return;o.getWorldPosition(p);if(p.y<LEVEL*2-.6||p.y>LEVEL*3+2)return;
- for(const m of (Array.isArray(o.material)?o.material:[o.material]))for(const key of ['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap','alphaMap','bumpMap']){const t=m[key];if(t?.isTexture&&!libraryWarmSeen.has(t)){libraryWarmSeen.add(t);libraryWarmQueue.push(t)}}
+// Prepare all gallery textures in proximity order, including behind the camera.
+const galleryWarmQueue=[];const galleryWarmSeen=new Set();let galleryWarmPrepared=false;
+function prepareGalleryWarmQueue(){
+ if(galleryWarmPrepared)return;galleryWarmPrepared=true;scene.updateMatrixWorld(true);
+ const p=new THREE.Vector3(),rank=new Map();
+ const collect=root=>root?.traverse(o=>{if(!o.isMesh||!o.material)return;o.getWorldPosition(p);
+ const distance=p.distanceToSquared(camera.position);
+ for(const m of (Array.isArray(o.material)?o.material:[o.material]))for(const key of ['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap','alphaMap','bumpMap']){const t=m[key];if(t?.isTexture&&!galleryWarmSeen.has(t))rank.set(t,Math.min(rank.get(t)??Infinity,distance))}
  });
+ collect(scene);collect(undergroundRoot);
+ for(const [t,d] of [...rank].sort((a,b)=>a[1]-b[1])){galleryWarmSeen.add(t);galleryWarmQueue.push(t)}
 }
-function warmLibraryTexture(){
- if(!libraryWarmQueue.length||!renderer.initTexture)return;
- const t=libraryWarmQueue.shift();if(t.image)renderer.initTexture(t);
+function warmGalleryTexture(){
+ if(!galleryWarmQueue.length||!renderer.initTexture)return;
+ const t=galleryWarmQueue.shift();if(t.image)renderer.initTexture(t);
 }
 function frame(now){requestAnimationFrame(frame);if(!started||document.hidden||gardenActive||gardenRequested){last=now;return}const elapsed=now-(last||now),dt=Math.min(.05,elapsed/1000);last=now;if(elapsed>180&&elapsed<3500&&!dialog.open&&!liftTravel&&!lastRenderLift)markRenderBusy(300);updateRenderBusy(now);
  if(guideStatusUntil&&now>=guideStatusUntil){guideStatusUntil=0;showGuideStatus('');guideStatusUntil=0}
  if(guidedWalk)advanceGuidedWalk(dt);else if(artworkOrbit)advanceArtworkOrbit(dt);
  if(!gardenReturning&&!guidedWalk&&!artworkOrbit&&!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
- if((liftTravel?.to===2||level===2)&&!libraryWarmPrepared)prepareLibraryWarmQueue();if(liftTravel?.to===2||level===2)warmLibraryTexture();updateLift(now,liftTravel?Math.min(.2,elapsed/1000):dt);updateUgDoors(dt);const p=camera.position;setRoom(currentGalleryRoom());updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();updateSculptureLighting(dt);saveGalleryVisit();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='meditation'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const inLift=!!liftTravel,wasLift=lastRenderLift;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;lastRenderLift=inLift;if(transition&&!inLift&&!wasLift){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly){pondReflection?.sampleFrame(elapsed);pondReflection?.refresh(camera)}scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);if(ug.below&&!escapeActive&&(room==='underground'||room==='extra'||inLift||room==='lift'||(room==='theatre'&&ugDoors.some(d=>Math.abs(d.x+12.08)<.2&&d.open>.015)))){ugMarbleReflection?.sampleFrame(elapsed);ugMarbleReflection?.refresh(camera,false,inLift||room==='lift'||room==='theatre')}renderer.render(scene,camera);if(gardenReturnPending)fadeGardenReturn();window.ElsewhereVision?.paint(renderer.domElement);if(!projectionOnly&&!ug.below&&!inLift)updateProjected();else if(ug.below||inLift)for(const a of projected)if(a.img.style.display!=='none')a.img.style.display='none'}
+ if(!galleryWarmPrepared)prepareGalleryWarmQueue();if(elapsed<25||liftTravel)warmGalleryTexture();updateLift(now,liftTravel?Math.min(.2,elapsed/1000):dt);updateUgDoors(dt);const p=camera.position;setRoom(currentGalleryRoom());updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();updateSculptureLighting(dt);saveGalleryVisit();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}if(!dialog.open){const zone=(room==='garden'||room==='meditation'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const inLift=!!liftTravel,wasLift=lastRenderLift;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;lastRenderLift=inLift;if(transition&&!inLift&&!wasLift){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly){pondReflection?.sampleFrame(elapsed);pondReflection?.refresh(camera)}scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);if(ug.below&&!escapeActive&&(room==='underground'||room==='extra'||inLift||room==='lift'||(room==='theatre'&&ugDoors.some(d=>Math.abs(d.x+12.08)<.2&&d.open>.015)))){ugMarbleReflection?.sampleFrame(elapsed);ugMarbleReflection?.refresh(camera,false,inLift||room==='lift'||room==='theatre')}renderer.render(scene,camera);if(gardenReturnPending)fadeGardenReturn();window.ElsewhereVision?.paint(renderer.domElement);if(!projectionOnly&&!ug.below&&!inLift)updateProjected();else if(ug.below||inLift)for(const a of projected)if(a.img.style.display!=='none')a.img.style.display='none'}
 }
 // Loading progress is driven by actual preparation phases and tracked assets.
 let galleryLoadingManager=null,loadingPercent=0,returningGallery=false;
@@ -3569,7 +3572,7 @@ async function start(){
   // Build shader programs and upload visible assets before exposing the viewport.
   galleryProgress(92,'Preparing the first render…');await paintLoading();
   if(typeof renderer.compileAsync==='function')await renderer.compileAsync(scene,camera);else renderer.compile(scene,camera);
-  if(level===2){prepareLibraryWarmQueue();while(libraryWarmQueue.length){warmLibraryTexture();if(!renderer.initTexture)break;await paintLoading()}}warmPondReflection();renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);
+  prepareGalleryWarmQueue();for(let i=0;i<24&&galleryWarmQueue.length&&renderer.initTexture;i++){warmGalleryTexture();await paintLoading()}warmPondReflection();renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);
   galleryProgress(100,'Gallery ready');await paintLoading();
   started=true;$('loading').hidden=true;try{sessionStorage.setItem('elsewhere-gallery-public-ready','1')}catch{}saveGalleryVisit(true);requestAnimationFrame(frame);setTimeout(warmMeditationGarden,mobileVisitor?2600:1200);
   renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};$('load-status').textContent='Restoring the gallery graphics…';$('gallery-load-meter').hidden=true;$('loading').hidden=false});
