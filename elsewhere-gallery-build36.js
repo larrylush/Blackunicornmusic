@@ -3844,7 +3844,7 @@ function controls(){
 }
 const quality='standard';
 let fovDomeZone=false,fovTransition=null,normalCameraFov=Number($('fov-slider').value)||60,visionFovBlend=window.ElsewhereVision?.active()?1:0;
-function applyCameraFov(){const u=visionFovBlend*visionFovBlend*(3-2*visionFovBlend),base=normalCameraFov+(120-normalCameraFov)*u,blend=journey?Math.max(0,Math.min(1,journey.fadeEnvelope)):0,fov=journey?journey.fovFrom+((window.innerHeight>window.innerWidth?120:100)-journey.fovFrom)*blend:base;if(Math.abs(camera.fov-fov)>.0005){camera.fov=fov;camera.updateProjectionMatrix()}const label=Math.round(fov)+'°';if($('fov-value').textContent!==label)$('fov-value').textContent=label;}
+function applyCameraFov(){const u=visionFovBlend*visionFovBlend*(3-2*visionFovBlend),base=normalCameraFov+(120-normalCameraFov)*u,blend=journey?Math.max(0,Math.min(1,journey.fadeEnvelope)):0,fov=journey?journey.fovFrom+((camera.aspect<1?120:100)-journey.fovFrom)*blend:base;if(Math.abs(camera.fov-fov)>.0005){camera.fov=fov;camera.updateProjectionMatrix()}const label=Math.round(fov)+'°';if($('fov-value').textContent!==label)$('fov-value').textContent=label;}
 function setCameraFov(value){normalCameraFov=THREE.MathUtils.clamp(value,45,90);$('fov-slider').value=String(Math.round(normalCameraFov));applyCameraFov()}
 function updateCameraFov(dt){
  const inside=!level&&!liftTravel&&stairProgress===null&&isDome(camera.position.x,camera.position.z);
@@ -3854,7 +3854,7 @@ function updateCameraFov(dt){
  const target=window.ElsewhereVision?.active()?1:0,step=Math.max(0,dt)/.65;visionFovBlend=target?Math.min(1,visionFovBlend+step):Math.max(0,visionFovBlend-step);applyCameraFov();
 }
 // Build 50: match the public canvas resolution; low-res remains available independently.
-function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;const quality=journey?.kind?journeyTuning.quality:null,ratio=quality==='ultra'?Math.min(2,Math.max(1.5,window.devicePixelRatio||1),Math.sqrt(7500000/(w*h))):quality==='performance'||(!quality&&lowRes)?Math.min(window.devicePixelRatio||1,.75,Math.sqrt(620000/(w*h))):Math.min(window.devicePixelRatio||1,1.5,Math.sqrt(3600000/(w*h)));renderer.setPixelRatio(ratio);renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
+function resize(){if(!renderer)return;const w=Math.round(window.visualViewport?.width||window.innerWidth),h=Math.round(window.visualViewport?.height||window.innerHeight);if(w<1||h<1)return;const quality=journey?.kind?journeyTuning.quality:null,ratio=quality==='ultra'?Math.min(2,Math.max(1.5,window.devicePixelRatio||1),Math.sqrt(7500000/(w*h))):quality==='performance'||(!quality&&lowRes)?Math.min(window.devicePixelRatio||1,.75,Math.sqrt(620000/(w*h))):Math.min(window.devicePixelRatio||1,1.5,Math.sqrt(3600000/(w*h)));renderer.setPixelRatio(ratio);renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
 let last=0,renderBusyUntil=0,lastRenderMask=null,lastRenderZone=null,lastRenderLift=false;
 // Store a lightweight checkpoint, not textures or GPU state. Keeping the page
 // resident preserves the live scene; an OS-evicted tab can reconstruct its view.
@@ -4014,7 +4014,7 @@ async function start(){
   await assetsReady;galleryLoadingManager=null;
   galleryProgress(77,'Preparing shop images…');await preloadShopAssets();lastMaterialScanFloor=null;lastLibraryLighting=-1;activeLightLevel='';
   galleryProgress(86,assetErrors?'Preparing the gallery with available images…':'Preparing lighting and reflections…');await paintLoading();
-  resize();window.addEventListener('resize',resize);camera.position.set(0,1.68,0);if(!(new URL(location.href).searchParams.get('resumeMps')==='1'&&restoreGalleryVisit())&&!restoreRoomLink())restoreGalleryVisit();controls();if(liftTravel&&(liftTravel.from===-1||liftTravel.to===-1))ensureUnderground();prepareGalleryView(performance.now());
+  resize();let viewportResizeTimer;const refreshViewport=()=>{clearTimeout(viewportResizeTimer);viewportResizeTimer=setTimeout(()=>{resize();applyCameraFov()},180)};window.addEventListener('resize',refreshViewport);window.addEventListener('orientationchange',refreshViewport);window.visualViewport?.addEventListener('resize',refreshViewport);camera.position.set(0,1.68,0);if(!(new URL(location.href).searchParams.get('resumeMps')==='1'&&restoreGalleryVisit())&&!restoreRoomLink())restoreGalleryVisit();controls();if(liftTravel&&(liftTravel.from===-1||liftTravel.to===-1))ensureUnderground();prepareGalleryView(performance.now());
   // Build shader programs and upload visible assets before exposing the viewport.
   galleryProgress(92,'Preparing the first render…');await paintLoading();
   if(typeof renderer.compileAsync==='function')await renderer.compileAsync(scene,camera);else renderer.compile(scene,camera);
