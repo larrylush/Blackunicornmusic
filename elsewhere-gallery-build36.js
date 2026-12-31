@@ -1226,11 +1226,11 @@ function renderJourney(now,dt){
  if(!journeyScene){
   journeyScene=new THREE.Scene();
   journeyPlaceholder=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1);journeyPlaceholder.needsUpdate=true;
-  const uniforms={t:{value:0},opacity:{value:0},heading:{value:0},orbitAngle:{value:0},sceneA:{value:0},sceneB:{value:0},sceneBlend:{value:0},mapMix:{value:new THREE.Vector3()},hdMix:{value:new THREE.Vector3()},customMix:{value:0},customTexel:{value:new THREE.Vector2(1./8192,1./4096)}};
+  const uniforms={airClear:{value:0},t:{value:0},opacity:{value:0},heading:{value:0},orbitAngle:{value:0},sceneA:{value:0},sceneB:{value:0},sceneBlend:{value:0},mapMix:{value:new THREE.Vector3()},hdMix:{value:new THREE.Vector3()},customMix:{value:0},customTexel:{value:new THREE.Vector2(1./8192,1./4096)}};
   for(const key of ['crystalMap','forestMap','waterMap','caveHDMap','forestHDMap','waterHDMap','customMap'])uniforms[key]={value:journeyPlaceholder};
   for(const key of ['brightness','contrast','saturation','hue','glowGain','warpGain','overlayMode','overlayGain','starDensity','starSize','detailGain'])uniforms[key]={value:journeyTuning[key]};
   journeyMaterial=new THREE.ShaderMaterial({side:THREE.BackSide,transparent:true,depthTest:false,depthWrite:false,toneMapped:false,extensions:{derivatives:true},uniforms,vertexShader:`varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec3 v;
-uniform float t,opacity,heading,orbitAngle,sceneA,sceneB,sceneBlend;
+uniform float t,opacity,heading,orbitAngle,sceneA,sceneB,sceneBlend,airClear;
 uniform float brightness,contrast,saturation,hue,glowGain,warpGain,overlayMode,overlayGain,starDensity,starSize,detailGain;
 uniform sampler2D crystalMap,forestMap,waterMap,caveHDMap,forestHDMap,waterHDMap,customMap;
 uniform vec3 mapMix,hdMix;
@@ -1385,16 +1385,16 @@ vec3 photoHD(float stage,vec3 d){
 }
 vec3 air(vec3 d){
  vec3 sky=mix(vec3(.12,.35,.72),vec3(.045,.19,.52),smoothstep(-.8,.95,d.y));
- vec3 q=d*3.6+vec3(t*.003,0.,-t*.002);
+ d=normalize(d+.009*vec3(sin(d.y*5.+t*.08),sin(d.z*5.-t*.07),sin(d.x*5.+t*.06)));
  float trans=1.;vec3 clouds=vec3(0.);
  for(int i=0;i<5;i++){
   float j=float(i);
   float wind=t*(.009+j*.004);
   vec3 layerDir=d;
   layerDir.xz=rot(wind*(.7+j*.19))*layerDir.xz;
-  vec3 p=(layerDir*3.6+vec3(wind*.55,wind*.12*sin(j+1.),-wind*.36))*(1.+j*.22)+vec3(2.7*j,1.3*j,3.1*j);
+  vec3 p=(layerDir*mix(3.6,2.65,airClear)+vec3(wind*.55,wind*.12*sin(j+1.),-wind*.36))*(1.+j*.22)+vec3(2.7*j,1.3*j,3.1*j);
   float f=fb(p+vec3(fb(p*1.7),fb(p*1.4+4.),fb(p*1.6+8.))*.65);
-  float a=smoothstep(.43,.69,f)*.72;
+  float a=smoothstep(.43+airClear*.22,.69+airClear*.22,f)*.72*(1.-airClear);
   float lit=smoothstep(.29,.72,fb(p+vec3(.18,.36,.12)));
   vec3 col=mix(vec3(.56,.65,.79),vec3(1.,.98,.94),lit);
   clouds+=trans*a*col;trans*=1.-a;
@@ -1453,6 +1453,7 @@ void main(){
  }
  const mesh=journeyScene.children[0];mesh.position.copy(camera.position);mesh.layers.mask=camera.layers.mask;
  const u=journeyMaterial.uniforms;
+ const remaining=journeyAudio?.duration-journeyAudio?.currentTime;u.airClear.value=journey.kind==='elements'&&Number.isFinite(remaining)?journeySmooth((180-remaining)/165):0;
  journey.visualTime+=dt*effective.motion;journey.orbitAngle+=dt*effective.orbit*.004;
  const astralWeight=(journeyIsAstral(choices[0])?1-choices[2]:0)+(journeyIsAstral(choices[1])?choices[2]:0);
  if(astralWeight>0)journey.hueAngle+=dt*effective.hueDrift;
