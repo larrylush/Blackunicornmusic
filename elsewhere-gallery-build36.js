@@ -1203,7 +1203,7 @@ function buildSunleaf(){
  wallCandle(-1,-1.13,1.57);wallCandle(1,-1.13,1.57);wallCandle(1,-3.28,1.57);
  // Compact wood-burning heater, stones and stainless flue. Decorative only.
  function cyl(rt,rb,height,x,y,z,m,n=24){const mesh=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,height,n),m);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);return mesh}
- const sx=-1.24,sz=-3.00;cyl(.34,.36,.78,sx,.59,sz,black);cyl(.365,.365,.13,sx,1.02,sz,steel);const chrome=new THREE.MeshStandardMaterial({color:0xe5e7eb,metalness:1,roughness:.095,envMapIntensity:1.25});saunaChrome=chrome;saunaChromeParts=[cyl(.10,.10,2.60,sx,2.30,sz,chrome,24),cyl(.15,.15,.07,sx,3.61,sz,chrome,24)];block(sx,sz,.77,.77);
+ const sx=-1.24,sz=-3.00;cyl(.34,.36,.78,sx,.59,sz,black);const chrome=new THREE.MeshStandardMaterial({color:0xe5e7eb,metalness:1,roughness:.27,envMapIntensity:1.1});saunaChrome=chrome;saunaChromeParts=[cyl(.10,.10,2.60,sx,2.30,sz,chrome,24),cyl(.15,.15,.07,sx,3.61,sz,chrome,24),cyl(.365,.365,.13,sx,1.02,sz,chrome,48)];block(sx,sz,.77,.77);
  const rock=material(0x74706b,.95),basket=new THREE.Group();root.add(basket);for(let i=0;i<11;i++){const angle=i*2.39996,r=.26*Math.sqrt(i/11);const b=new THREE.Mesh(new THREE.IcosahedronGeometry(.075+(i%3)*.018,0),rock);b.position.set(sx+Math.cos(angle)*r,1.13+(i%3)*.025,sz+Math.sin(angle)*r);b.scale.set(1.2,.72,.88);basket.add(b)}
  // Firebox faces the central walking aisle rather than the bench.
   add(.04,.23,.24,sx+.36,.56,sz,steel);add(.085,.025,.15,sx+.405,.57,sz,black);
