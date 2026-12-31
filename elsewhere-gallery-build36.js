@@ -2535,6 +2535,26 @@ document.querySelectorAll('a[href="elsewhere.html#gallery"]').forEach(a=>a.addEv
 window.addEventListener('pagehide',()=>{try{getAudioBridge()?.setGain(gallerySession,1)}catch{}});
 if(gallerySession){let fullscreenTried=false;function enterFull(){if(fullscreenTried)return;fullscreenTried=true;try{if(!document.fullscreenElement&&window.parent===window)document.documentElement.requestFullscreen?.()?.catch(()=>{})}catch{}}window.addEventListener('pointerdown',enterFull,{once:true});window.addEventListener('keydown',enterFull,{once:true})}
 
+const facadeWashMaterials=[];
+const facadeWashPoints=[[-31.6,-5,-29.6,-3],[-31.6,5,-29.6,3],[31.6,-5,29.6,-3],[31.6,5,29.6,3],[-12,-20,-9.6,-20],[12,-20,9.6,-20],[-6.5,-29,-6,-26.8],[6.5,-29,6,-26.8],[-12,21,-9.2,21],[12,21,9.2,21],[0,34,0,30.5]];
+function bakeFacadeWash(mesh,a,b,nx,nz){
+ const w=128,h=64,bytes=new Uint8Array(w*h*4);
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+  const t=i/(w-1),v=j/(h-1),bow=.18+Math.sin(t*Math.PI)*(.24+.92*Math.sin(v*Math.PI))+.16*Math.sin(v*Math.PI*2);
+  const x=a[0]+(b[0]-a[0])*t+nx*bow,z=a[1]+(b[1]-a[1])*t+nz*bow,y=v*7.55;
+  let e=0;
+  for(const [lx,lz,tx,tz] of facadeWashPoints){
+   const dx=lx-x,dz=lz-z;if(dx*nx+dz*nz<.05)continue;
+   const d2=dx*dx+dz*dz,spread=.55+y*.16;
+   e+=Math.exp(-((x-tx)**2+(z-tz)**2)/(spread*spread*2))*Math.exp(-d2/32)*Math.exp(-y/1.65);
+  }
+  const k=(j*w+i)*4,q=Math.min(1,e);bytes[k]=Math.round(255*q);bytes[k+1]=Math.round(194*q);bytes[k+2]=Math.round(130*q);bytes[k+3]=255;
+ }
+ const tex=new THREE.DataTexture(bytes,w,h);tex.magFilter=THREE.LinearFilter;tex.minFilter=THREE.LinearFilter;tex.channel=1;tex.needsUpdate=true;
+ const uv=mesh.geometry.attributes.uv,uv1=new Float32Array(uv.count*2);for(let i=0;i<uv.count;i++){uv1[i*2]=uv.getX(i)/5;uv1[i*2+1]=uv.getY(i)/2}
+ mesh.geometry.setAttribute('uv1',new THREE.BufferAttribute(uv1,2));
+ const mat=mesh.material.clone();mat.emissive.set(0xffffff);mat.emissiveMap=tex;mat.emissiveIntensity=0;mesh.material=mat;facadeWashMaterials.push(mat);
+}
 function exteriorShell(){
  const outer=concreteClone(archStone);outer.side=THREE.DoubleSide;
  // The wing roofs terminate in curved gables instead of open gaps.
@@ -2560,7 +2580,7 @@ function exteriorShell(){
    if(i<n)for(let j=0;j<rows;j++){const k=i*(rows+1)+j,l=k+rows+1;idx.push(k,l,k+1,k+1,l,l+1)}
    if(i<n){const t2=(i+1)/n,x2=a[0]+(b[0]-a[0])*t2,z2=a[1]+(b[1]-a[1])*t2;let d=.18+Math.sin((t+t2)*Math.PI/2)*.82+.14;
     walls.push({mesh:null,x0:Math.min(x,x2)+Math.min(0,nx*d)-.09,x1:Math.max(x,x2)+Math.max(0,nx*d)+.09,z0:Math.min(z,z2)+Math.min(0,nz*d)-.09,z1:Math.max(z,z2)+Math.max(0,nz*d)+.09})}
-  }surface(v,idx,outer,uv)
+  }const mesh=surface(v,idx,outer,uv);bakeFacadeWash(mesh,a,b,nx,nz)
  };
  for(const side of [-1,1]){
   const lo=Math.min(side*10.15,side*30.15),hi=Math.max(side*10.15,side*30.15);
@@ -2992,7 +3012,7 @@ function addNightLighting(){
  consolidateGroundLighting();prepareArchitecturalMounts();bakeQuietmanWash();buildArchitecturalFixtures();
  const points=[[-31.6,-5,-29.6,-3],[-31.6,5,-29.6,3],[31.6,-5,29.6,-3],[31.6,5,29.6,3],[-12,-20,-9.6,-20],[12,-20,9.6,-20],[-6.5,-29,-6,-26.8],[6.5,-29,6,-26.8],[-12,21,-9.2,21],[12,21,9.2,21],[0,34,0,30.5]];
  const fixtureMat=material(0x393e3d,.46,.25);const glowMat=new THREE.MeshBasicMaterial({color:0xffe6b5});glowMat.userData.nightFixture=true;
- for(const [x,z,tx,tz] of points){const l=new THREE.SpotLight(0xffdca2,0,19,Math.PI/4,.88,1.6);l.position.set(x,.32,z);l.target.position.set(tx,6.1,tz);scene.add(l,l.target);exteriorLights.push([l,115]);
+ for(const [x,z,tx,tz] of points){// Static facade wash replaces the live spotlight.
   const b=new THREE.Mesh(new THREE.CylinderGeometry(.13,.17,.22,14),fixtureMat);b.position.set(x,.12,z);scene.add(b);
   const a=new THREE.Mesh(new THREE.SphereGeometry(.055,10,8),glowMat);a.position.set(x,.25,z);scene.add(a)
  }
@@ -3087,12 +3107,13 @@ function updateLightVisibility(){
  // Keep the facade bank outdoors and before the entrance opens. Do not spend
  // its light-loop cost inside opaque exhibition rooms.
  // The front entrance pair (indices 6 and 7) must not disappear behind the side-bank cap.
- for(let i=0;i<exteriorLights.length;i++)exteriorLights[i][0].visible=activeFloor>=0&&nightAmount>.015&&(i<8)&&exteriorAllowed&&(!leanGalleryLighting||buildingLightLevel>.001);
+ for(let i=0;i<exteriorLights.length;i++)exteriorLights[i][0].visible=false;
  syncArchitecturalFixtures();
  updateLibraryLighting();
 }
 function applyBuildingLights(){
  ugFloorLightUniform.value=buildingLightLevel;ugMarbleReflection?.invalidate();
+ for(const mat of facadeWashMaterials)mat.emissiveIntensity=nightAmount*buildingLightLevel*.42;
  if(entranceSignMaterial)entranceSignMaterial.emissiveIntensity=.20*nightAmount*buildingLightLevel;
  for(const sign of roomSignLighting){sign.mat.emissiveIntensity=(.13+.24*nightAmount)*buildingLightLevel;sign.glow.opacity=(.25+.49*nightAmount)*buildingLightLevel}
  for(const [light,base] of interiorLights){
