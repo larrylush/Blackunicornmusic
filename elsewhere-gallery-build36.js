@@ -1069,10 +1069,8 @@ function buildJourneyPanel(root){
 function openJourneyPanel(){const p=$('journey-menu');p.hidden=false;loadJourneyTracks()}
 async function startJourney(kind){
  const seat=seated||nearestSeat()||saunaSeats.find(s=>s.inside);if(!seat)return;sitAt(seat);if(!seated)return;
- const status=$('journey-status');status.textContent='Loading soundtrack…';await loadJourneyTracks();
- const track=journeyTracks.find(t=>String(t.title||t.name||t.key||t.url||t).toLowerCase().includes(kind==='astral'?'astral':'elements'));
- const raw=typeof track==='string'?track:track?.url||track?.src||track?.key||track?.path;
- if(!raw){status.textContent='Soundtrack not found in sauna playlist.';return}
+ const status=$('journey-status');status.textContent='Loading soundtrack…';
+ const raw=kind==='astral'?'sauna/Astral%20Journey%20v2.mp3':'sauna/sauna%20journey%20ELEMENTALS%20draft.m4a';
  const a=new Audio(new URL(raw,journeyBase).href);journeyAudio=a;
  try{await a.play()}catch(e){status.textContent='Audio could not start. Tap again.';return}
  $('journey-menu').hidden=true;$('journey-exit').hidden=false;journey={kind,start:performance.now()};a.onended=stopJourney;
