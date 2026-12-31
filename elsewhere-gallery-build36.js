@@ -3531,10 +3531,10 @@ function refreshSaunaChrome(){
  if(!saunaChrome||!saunaChromeParts.length)return;
  const key=[saunaMood,Math.round(daylight*8),Math.round(buildingLightLevel*8),saunaDoorOpen>.5].join(':');
  if(key===saunaReflectionKey)return;
- if(!saunaCube){saunaCubeTarget=new THREE.WebGLCubeRenderTarget(128,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});saunaCube=new THREE.CubeCamera(.08,35,saunaCubeTarget);saunaCube.layers.set(4);for(const c of saunaCube.children)c.layers.set(4);saunaCube.coordinateSystem=renderer.coordinateSystem}
+ if(!saunaCube){saunaCubeTarget=new THREE.WebGLCubeRenderTarget(128,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});saunaCube=new THREE.CubeCamera(.08,35,saunaCubeTarget);saunaCube.layers.set(4);for(const c of saunaCube.children)c.layers=saunaCube.layers}
  saunaRoot.updateWorldMatrix(true,true);saunaChromeParts[0].getWorldPosition(saunaCube.position);saunaCube.position.y=1.85;saunaCube.updateMatrixWorld(true);
  const oldFog=scene.fog,oldBackground=scene.background;scene.fog=null;scene.background=new THREE.Color(0x30251b);
- const hiddenSky=[];scene.traverse(o=>{if(o.material?.uniforms===skyUniforms&&o.visible){hiddenSky.push(o);o.visible=false}});
+ const hiddenSky=[];for(const o of scene.children){if(o!==saunaRoot&&!o.isLight&&o.visible){hiddenSky.push(o);o.visible=false}}saunaRoot.traverse(o=>o.layers.enable(4));for(const c of saunaCube.children)c.layers=saunaCube.layers;
  for(const p of saunaChromeParts)p.visible=false;
  try{saunaCube.update(renderer,scene);saunaPMREM??=new THREE.PMREMGenerator(renderer);const filtered=saunaPMREM.fromCubemap(saunaCubeTarget.texture);saunaChrome.envMap=filtered.texture;saunaChrome.needsUpdate=true;saunaFilteredReflection?.dispose();saunaFilteredReflection=filtered;saunaReflectionKey=key}
  finally{for(const p of saunaChromeParts)p.visible=true;for(const o of hiddenSky)o.visible=true;scene.fog=oldFog;scene.background=oldBackground}
