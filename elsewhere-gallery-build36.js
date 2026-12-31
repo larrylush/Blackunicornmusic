@@ -1071,9 +1071,44 @@ function loadJourneyPanoramas(){
  }
 }
 const journeyBase='https://black-unicorn-radio.blackunirecords.workers.dev/';
-const journeyDefaults={brightness:1,contrast:1.04,saturation:1.08,hue:0,glowGain:1,warpGain:.06,overlayMode:0,overlayGain:.35,starDensity:.34,starSize:1.15,detailGain:.55,motion:1,orbit:1,sauna:5,fade:18,sceneFade:5,quality:'native'};
-const journeyTuning={...journeyDefaults};
-try{const saved=JSON.parse(localStorage.getItem('elsewhere-sauna-tuning-v1')||'{}');for(const k of Object.keys(journeyDefaults)){if(k==='quality'){if(['performance','native','ultra'].includes(saved[k]))journeyTuning[k]=saved[k]}else if(Number.isFinite(saved[k]))journeyTuning[k]=saved[k]}}catch{}
+// Factory presets transcribed from the user's shader-lab screenshots; no v1 global override.
+const journeyPresetKeys=["brightness","contrast","saturation","hue","glowGain","motion","orbit","warpGain","overlayMode","overlayGain","starDensity","starSize","detailGain","sauna","hueDrift"];
+const journeyPresetRows={"0":[0.78,0.65,2,25,2.5,3,2.05,0.22,3,0.52,0.65,2,0,0,0.4],"1":[0.78,0.65,2,25,2.5,3,2.05,0.46,3,0.9,0.65,2,0,9,0],"2":[0.78,0.65,2,1,2.5,0.7,2.05,1.26,1,0.22,0.05,1.7,0,0,0],"3":[0.74,1.09,2,1,0.28,3,2.05,0.32,2,0,0.05,1.7,0,0,0],"4":[1.2,1.11,2,15,0,3,3.8,1.02,0,0.8,0.05,1.7,0,0,0],"5":[0.68,1.79,2,-4,2.5,0.9,2.05,0.06,1,0.9,0.65,0.4,1.45,1,0],"6":[0.96,1.79,2,15,0,3,0.2,0.24,1,0.46,0.05,1.7,0,10,0],"7":[1,1.23,1.08,4,0,2.6,3.7,0,1,0.54,0.65,0.4,0,5,0],"8":[1,1.23,1.08,4,0,1,1,0,0,0,0.65,0.4,0,5,0],"9":[0.78,0.65,2,164,2.5,3,2.05,0,4,0.2,0.05,1.7,0,0,0.4],"10":[1.1,1.45,1.08,4,2.5,2.6,1.05,0,1,0,0.65,0.4,0,9,0],"11":[1.8,1.33,0.98,2,1.98,3,0.2,0,0,0,0.05,0.4,0,4,0]};
+const journeyFactoryPresets=Object.fromEntries(Object.entries(journeyPresetRows).map(([id,row])=>[id,Object.fromEntries(journeyPresetKeys.map((k,i)=>[k,row[i]]))]));
+const journeySharedDefaults={fade:3,sceneFade:15,quality:mobileVisitor?'native':'ultra'};
+const journeyShared={...journeySharedDefaults};
+const journeyModePresets=Object.fromEntries(Object.entries(journeyFactoryPresets).map(([k,v])=>[k,{...v}]));
+const journeyPresetStorage='elsewhere-sauna-per-mode-v2';
+try{
+ const saved=JSON.parse(localStorage.getItem(journeyPresetStorage)||'{}');
+ for(const [id,preset] of Object.entries(journeyModePresets)){
+  const custom=saved.modes?.[id];if(!custom)continue;
+  for(const key of journeyPresetKeys)if(Number.isFinite(custom[key]))preset[key]=custom[key];
+ }
+ if(['performance','native','ultra'].includes(saved.shared?.quality))journeyShared.quality=saved.shared.quality;
+ for(const key of ['fade','sceneFade'])if(Number.isFinite(saved.shared?.[key]))journeyShared[key]=saved.shared[key];
+}catch{}
+let journeyPresetMode=1;
+const journeyTuning={...journeyModePresets[journeyPresetMode],...journeyShared};
+const journeySceneId=mode=>mode===10?6:mode===11?7:mode;
+const journeyIsAstral=mode=>mode===0||mode===9;
+function applyJourneyPreset(mode,force=false){
+ if(!journeyModePresets[mode])mode=1;
+ if(!force&&journeyPresetMode===mode)return;
+ journeyPresetMode=mode;Object.assign(journeyTuning,journeyModePresets[mode],journeyShared);syncJourneyTuningUI();
+}
+function effectiveJourneyTuning(choices){
+ const [a,b,u]=choices,from=journeyModePresets[a]||journeyModePresets[1],to=journeyModePresets[b]||from;
+ const result={...journeyShared};
+ for(const k of journeyPresetKeys)result[k]=from[k]+(to[k]-from[k])*u;
+ // Hue follows the shortest arc. Different overlays fade out before the next fades in.
+ const hueDelta=((to.hue-from.hue+540)%360)-180;result.hue=from.hue+hueDelta*u;
+ if(from.overlayMode!==to.overlayMode){
+  result.overlayMode=u<.5?from.overlayMode:to.overlayMode;
+  result.overlayGain=u<.5?from.overlayGain*(1-2*u):to.overlayGain*(2*u-1);
+ }
+ return result;
+}
 const journeyHD=['small_cave','mossy_forest','blue_grotto'].map((name,i)=>({name,uniform:['caveHDMap','forestHDMap','waterHDMap'][i],map:null,readyAt:null,loading:false,failed:false,generation:0}));
 let journeyCustom=null,journeyCustomReadyAt=null;
 const journeySmooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
@@ -1112,25 +1147,33 @@ function journeyScenes(now){
 function chooseJourneyMode(value){
  if(!journey)return;const now=performance.now(),current=journeyScenes(now);
  journey.switchFrom=current[2]>.5?current[1]:current[0];journey.manualMode=value==='auto'?null:Number(value);journey.switchAt=now;
- if(journey.manualMode>=5&&journey.manualMode<=7){journeyHD[journey.manualMode-5].failed=false;loadJourneyHD(journey.manualMode-5)}
- else if(journey.manualMode===8&&!journeyCustom)journeyTextureStatus('Choose a local 2:1 panorama below.');
- else if(journey.manualMode===null||journey.manualMode<5)journeyTextureStatus('Native shader or local fantasy panorama.');
+ const auto=journeyAutoScenes(),selected=journey.manualMode===null?(auto[2]>.5?auto[1]:auto[0]):journey.manualMode;
+ applyJourneyPreset(selected);
+ const visual=journeySceneId(selected);
+ if(visual>=5&&visual<=7){journeyHD[visual-5].failed=false;loadJourneyHD(visual-5)}
+ else if(visual===8&&!journeyCustom)journeyTextureStatus('Choose a local 2:1 panorama below.');
+ else if(visual<5||visual===9)journeyTextureStatus('Native shader or local fantasy panorama.');
 }
 function syncJourneyTuningUI(){
  for(const el of document.querySelectorAll('[data-journey-tune]')){
-  const k=el.dataset.journeyTune;el.value=String(journeyTuning[k]);const out=document.querySelector('[data-journey-out="'+k+'"]');if(out)out.textContent=k==='hue'?Math.round(journeyTuning[k])+'°':k==='sauna'?Math.round(journeyTuning[k])+'%':k==='fade'||k==='sceneFade'?journeyTuning[k]+'s':String(Math.round(journeyTuning[k]*100)/100);
+  const k=el.dataset.journeyTune;el.value=String(journeyTuning[k]);const out=document.querySelector('[data-journey-out="'+k+'"]');if(out)out.textContent=k==='hue'?Math.round(journeyTuning[k])+'°':k==='hueDrift'?journeyTuning[k]+'°/s':k==='sauna'?Math.round(journeyTuning[k])+'%':k==='fade'||k==='sceneFade'?journeyTuning[k]+'s':String(Math.round(journeyTuning[k]*100)/100);
  }
 }
-function persistJourneyTuning(){try{localStorage.setItem('elsewhere-sauna-tuning-v1',JSON.stringify(journeyTuning))}catch{}}
+function persistJourneyTuning(){try{localStorage.setItem(journeyPresetStorage,JSON.stringify({modes:journeyModePresets,shared:journeyShared}))}catch{}}
+function writeJourneyTuning(key,value){
+ if(Object.hasOwn(journeySharedDefaults,key))journeyShared[key]=value;
+ else if(journeyPresetKeys.includes(key))journeyModePresets[journeyPresetMode][key]=value;
+ journeyTuning[key]=value;persistJourneyTuning();
+}
 function bindJourneyTuning(){
  const panel=$('journey-tuning');if(!panel)return;
  $('journey-tune-toggle').onclick=()=>{panel.hidden=!panel.hidden;clearMovement()};
  $('journey-tune-close').onclick=()=>panel.hidden=true;
  $('journey-mode').onchange=e=>chooseJourneyMode(e.target.value);
  for(const el of panel.querySelectorAll('[data-journey-tune]')){
-  el.oninput=()=>{const k=el.dataset.journeyTune;journeyTuning[k]=k==='quality'?el.value:Number(el.value);syncJourneyTuningUI();if(k==='quality'&&journey)resize();persistJourneyTuning()};
+  el.oninput=()=>{const k=el.dataset.journeyTune;writeJourneyTuning(k,k==='quality'?el.value:Number(el.value));syncJourneyTuningUI();if(k==='quality'&&journey)resize()};
  }
- $('journey-tune-reset').onclick=()=>{Object.assign(journeyTuning,journeyDefaults);syncJourneyTuningUI();persistJourneyTuning();if(journey)resize()};
+ $('journey-tune-reset').onclick=()=>{journeyModePresets[journeyPresetMode]={...journeyFactoryPresets[journeyPresetMode]};applyJourneyPreset(journeyPresetMode,true);persistJourneyTuning()};
  $('journey-custom-map').onchange=e=>{
   const file=e.target.files?.[0];if(!file||!journey)return;
   const url=URL.createObjectURL(file);journeyTextureStatus('Loading local panorama…');
@@ -1161,7 +1204,7 @@ async function startJourney(kind){
  const raw=kind==='astral'?'sauna/Astral%20Journey%20v2.mp3':'sauna/sauna%20journey%20ELEMENTALS%20draft.m4a';
  const a=new Audio(new URL(raw,journeyBase).href);journeyAudio=a;
  try{await a.play()}catch(e){status.textContent='Audio could not start. Tap again.';return}
- $('journey-menu').hidden=true;$('journey-exit').hidden=false;journey={kind,start:performance.now(),heading:yaw,fovFrom:camera.fov,opacity:0,fadeEnvelope:0,exitAt:null,manualMode:null,switchAt:null,switchFrom:0,visualTime:0,orbitAngle:0};$('journey-tune-toggle').hidden=false;$('journey-tuning').hidden=true;$('journey-mode').value='auto';syncJourneyTuningUI();journeyTextureStatus('Native shader or local fantasy panorama.');resize();a.onended=()=>{if(journey?.exitAt!==null)return;if(journey&&journey.opacity>.01)stopJourney();else finishJourney()};
+ $('journey-menu').hidden=true;$('journey-exit').hidden=false;journey={kind,start:performance.now(),heading:yaw,fovFrom:camera.fov,opacity:0,fadeEnvelope:0,exitAt:null,manualMode:null,switchAt:null,switchFrom:0,visualTime:0,orbitAngle:0,hueAngle:0};applyJourneyPreset(kind==='astral'?0:1,true);$('journey-tune-toggle').hidden=false;$('journey-tuning').hidden=true;$('journey-mode').value='auto';syncJourneyTuningUI();journeyTextureStatus('Native shader or local fantasy panorama.');resize();a.onended=()=>{if(journey?.exitAt!==null)return;if(journey&&journey.opacity>.01)stopJourney();else finishJourney()};
 }
 function finishJourney(){const wasActive=!!journey;journey=null;if(wasActive&&camera){applyCameraFov();resize()}$('journey-tune-toggle').hidden=true;$('journey-tuning').hidden=true;releaseJourneyHD();if(journeyAudio){journeyAudio.onended=null;journeyAudio.pause();journeyAudio=null}$('journey-exit').hidden=true;$('journey-menu').hidden=true}
 function stopJourney(immediate=false){
@@ -1169,7 +1212,7 @@ function stopJourney(immediate=false){
  if(journey.exitAt!==null)return;
  journey.exitAt=performance.now();journey.exitOpacity=journey.opacity;journey.exitEnvelope=journey.fadeEnvelope;journey.exitVolume=journeyAudio?.volume??1;$('journey-exit').hidden=true;
 }
-function journeyOpacity(now){
+function journeyOpacity(now,tuning=journeyTuning){
  const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
  const t=journeyAudio?.currentTime??0,d=journeyAudio?.duration;
  if(journey.exitAt!==null){
@@ -1178,13 +1221,16 @@ function journeyOpacity(now){
   journey.fadeEnvelope=journey.exitEnvelope*remaining;return journey.exitOpacity*remaining;
  }
  const arrival=smooth(t/Math.max(1,journeyTuning.fade)),departure=Number.isFinite(d)&&d>0?smooth((d-t)/Math.max(1,Math.min(10,journeyTuning.fade))):1;
- journey.fadeEnvelope=arrival*departure;return (1-journeyTuning.sauna/100)*journey.fadeEnvelope;
+ journey.fadeEnvelope=arrival*departure;return (1-tuning.sauna/100)*journey.fadeEnvelope;
 }
 function renderJourney(now,dt){
  // Keep the isolated live sauna behind the directional, translucent journey.
  if(!isolateSaunaView()||!seated?.sauna||!seated.inside){finishJourney();return}
  updateSunleaf(dt);
- journey.opacity=journeyOpacity(now);applyCameraFov();
+ const choices=journeyScenes(now),autoChoice=journeyAutoScenes(),selected=journey.manualMode===null?(autoChoice[2]>.5?autoChoice[1]:autoChoice[0]):journey.manualMode;
+ applyJourneyPreset(selected);
+ const effective=effectiveJourneyTuning(choices);
+ journey.opacity=journeyOpacity(now,effective);applyCameraFov();
  const previousFog=scene.fog;scene.fog=saunaMist??(saunaMist=new THREE.Fog(0xb9a99a,1.5,16));
  try{renderer.render(scene,camera)}finally{scene.fog=previousFog}
  if(journey.exitAt!==null&&now-journey.exitAt>=8000){finishJourney();return}
@@ -1399,13 +1445,15 @@ void main(){
   journeyScene.add(new THREE.Mesh(new THREE.SphereGeometry(32,64,40),journeyMaterial));
  }
  const mesh=journeyScene.children[0];mesh.position.copy(camera.position);mesh.layers.mask=camera.layers.mask;
- const u=journeyMaterial.uniforms,choices=journeyScenes(now);
- journey.visualTime+=dt*journeyTuning.motion;journey.orbitAngle+=dt*journeyTuning.orbit*.004;
+ const u=journeyMaterial.uniforms;
+ journey.visualTime+=dt*effective.motion;journey.orbitAngle+=dt*effective.orbit*.004;
+ const astralWeight=(journeyIsAstral(choices[0])?1-choices[2]:0)+(journeyIsAstral(choices[1])?choices[2]:0);
+ if(astralWeight>0)journey.hueAngle+=dt*effective.hueDrift;
  u.t.value=journey.visualTime;u.orbitAngle.value=journey.orbitAngle;u.heading.value=journey.heading;u.opacity.value=journey.opacity;
- u.sceneA.value=choices[0];u.sceneB.value=choices[1];u.sceneBlend.value=choices[2];
- for(const key of ['brightness','contrast','saturation','glowGain','warpGain','overlayMode','overlayGain','starDensity','starSize','detailGain'])u[key].value=journeyTuning[key];
- u.hue.value=journeyTuning.hue*Math.PI/180;
- const active=[choices[0],...(choices[2]>.001?[choices[1]]:[])];
+ const a=journeySceneId(choices[0]),b=journeySceneId(choices[1]);u.sceneA.value=a;u.sceneB.value=b;u.sceneBlend.value=a===b?0:choices[2];
+ for(const key of ['brightness','contrast','saturation','glowGain','warpGain','overlayMode','overlayGain','starDensity','starSize','detailGain'])u[key].value=effective[key];
+ u.hue.value=(effective.hue+journey.hueAngle*astralWeight)*Math.PI/180;
+ const active=[a,...(choices[2]>.001?[b]:[])];
  if(active.some(x=>x>=1&&x<=3||x>=5&&x<=7))loadJourneyPanoramas();
  const keep=active.filter(x=>x>=5&&x<=7).map(x=>x-5);
  for(const i of keep)loadJourneyHD(i);
