@@ -1543,7 +1543,7 @@ function buildSunleaf(){
  // Two timber-clad entrance panels, softly lit sign, and a clear central gateway.
  for(const sign of [-1,1]){const x=sign*2.15;add(2.72,2.85,.19,x,1.52,5.08,frontScreen);add(2.83,.08,.29,x,2.99,5.08,black);block(x,5.08,2.72,.23);for(let i=0;i<19;i++){const px=x-1.30+i*.144;add(.014,2.77,.018,px,1.51,5.185,dark,root,false);add(.014,2.77,.018,px,1.51,4.975,dark,root,false)}}
  const logoMat=new THREE.MeshBasicMaterial({map:surfaceMap('sunleaf-logo',()=>saunaLogo(),false),transparent:true,depthWrite:false,toneMapped:false});
- makePlane(2.48,2.48,logoMat,-2.15,1.65,5.215,0,root).name='Original Sunleaf copper logo';
+ makePlane(1.24,1.24,logoMat,-2.15,1.65,5.215,0,root).name='Original Sunleaf copper logo';
  const lanternGlow=new THREE.MeshBasicMaterial({color:0xffb86f,toneMapped:false});saunaLanternGlow=lanternGlow;
  // A confined, diffuse pool of light on the receiving surface. Unlike an
  // unshadowed point light, this cannot leak through the table or deck.
@@ -1642,22 +1642,22 @@ function buildSunleaf(){
  // Timber privacy panels and climbing greenery wrap around the retreat.
  // Keep the entire front entry and existing bench exits clear.
  const fenceSlatTexture=saunaTimberTexture(['#85705e','#8d7865','#796653','#907b66'],15);
+ // Photo-cutout trellis panels use three shared alpha-tested materials.
+ // The existing timber posts, rails and collision boundaries remain.
+ const trellisMats=['ivy','dense','flowers'].map(id=>material(0xffffff,.91,0,{map:surfaceMap('sauna-trellis-'+id,()=>null,false),alphaTest:.40,side:THREE.DoubleSide,envMapIntensity:.12}));
  function fencePanel(x,z,rot,length,trellis){
   const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;root.add(g);const height=2.28,lo=-length/2,hi=length/2;
   for(const xx of [lo+.04,hi-.04])add(.13,height+.13,.14,xx,height/2+.065,0,screen,g);
   for(const yy of [.22,height-.04])add(length,.105,.12,0,yy,0,screen,g);
   if(!trellis){const m=screen.clone();m.map=fenceSlatTexture;m.normalMap=null;m.roughnessMap=null;m.color.set(0xffffff);m.side=THREE.DoubleSide;const p=new THREE.Mesh(new THREE.PlaneGeometry(length-.14,height-.31),m);p.position.set(0,height/2+.08,0);p.receiveShadow=true;g.add(p)}
   else{
-   const bar=(x0,y0,x1,y1)=>{const dx=x1-x0,dy=y1-y0,len=Math.hypot(dx,dy);if(len<.04)return;const m=add(.037,len,.040,(x0+x1)/2,(y0+y1)/2,0,trim,g,false);m.rotation.z=-Math.atan2(dx,dy)};
-   const L=lo+.095,R=hi-.095,B=.27,T=height-.11;
-   for(const slope of [-1,1])for(let b=B-length;b<T+length;b+=.34){const candidates=[[L,b+slope*L],[R,b+slope*R],[(B-b)/slope,B],[(T-b)/slope,T]].filter(([x,y])=>x>=L-1e-6&&x<=R+1e-6&&y>=B-1e-6&&y<=T+1e-6);if(candidates.length>=2)bar(...candidates[0],...candidates[candidates.length-1])}
-   // One small real three-dimensional leaf mesh per panel; no alpha cards,
-   // animations or separate objects for hundreds of leaves.
-   const v=[],idx=[],colors=[];let seed=Math.floor((x+10)*1239+(z+10)*7221);const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
-   for(let vine=0;vine<5;vine++){const baseX=L+.15+(R-L-.30)*vine/4;for(let i=0;i<26;i++){const t=i/25,y=.26+t*(T-.22),xx=Math.max(L+.04,Math.min(R-.04,baseX+.17*Math.sin(t*7+vine)+(rand()-.5)*.24)),zz=(rand()-.5)*.25;
-    for(const dir of [-1,1]){const a=rand()*Math.PI*.65+.16,dx=dir*Math.cos(a),dy=Math.sin(a),l=.085+rand()*.10,w=l*(.35+rand()*.19),q=v.length/3,k=.73+rand()*.36;v.push(xx,y,zz,xx+dx*l*.48-dy*w,y+dy*l*.48+dx*w,zz+.026,xx+dx*l,y+dy*l,zz+.018,xx+dx*l*.48+dy*w,y+dy*l*.48-dx*w,zz-.025);for(let j=0;j<4;j++)colors.push(.10*k,.25*k+.035*(j===1),.065*k);idx.push(q,q+1,q+2,q,q+2,q+3)}
-   }}
-   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(idx);geo.computeVertexNormals();const leaf=new THREE.Mesh(geo,material(0xffffff,.93,0,{vertexColors:true,side:THREE.DoubleSide,envMapIntensity:.10}));g.add(leaf);
+   const count=length>1.5?2:1,span=(length-.14)/count,h=height-.31;
+   const variant=Math.abs(Math.round((x+10)*11)+Math.round((z+10)*7))%trellisMats.length;
+   for(let i=0;i<count;i++){
+    const mat=trellisMats[(variant+i)%trellisMats.length];
+    const panel=makePlane(span,h,mat,-(length-.14)/2+span*(i+.5),height/2+.08,0,0,g);
+    panel.name='Photographic timber trellis and climbing plants';panel.castShadow=false;panel.receiveShadow=true;
+   }
   }
   batchFurniture(g);
   if(Math.abs(Math.cos(rot))<.1)block(x,z,.16,length);else block(x,z,length,.16);
