@@ -1740,7 +1740,7 @@ function buildGarden(){
  // The distant photograph is set on a large curved horizon, not attached to the camera.
  // The continuous world panorama is built by buildWorld().
  // Quiet forest clearing: no billboard vegetation or ornamental planters.
- bench(-12.4,-39,true);bench(12.1,-49,true);bench(-4.2,-55.2);bench(4.2,-32.1);
+ bench(-12.4,-39,true);bench(12.1,-49,true);bench(-4.2,-55.2);
  buildEntranceSign();buildSunleaf();buildGardenNature();
  // The meditation garden is part of the photographic world backdrop.
  // The lawn stays open; the pond and vegetation are photographic.
@@ -2226,7 +2226,7 @@ function buildLiftPanel(){
  const c=document.createElement('canvas');c.width=128;c.height=512;const cx=c.getContext('2d'),im=cx.createImageData(128,512);let seed=93221;
  const rand=()=>((seed=seed*16807%2147483647)/2147483647);
  for(let y=0;y<512;y++){const streak=rand()*22;for(let x=0;x<128;x++){const k=(y*128+x)*4,v=224+streak+rand()*5;im.data[k]=im.data[k+1]=im.data[k+2]=v;im.data[k+3]=255}}
- cx.putImageData(im,0,0);const brushing=new THREE.CanvasTexture(c);brushing.colorSpace=THREE.SRGBColorSpace;const brass=material(0xbda16b,.34,.72,{map:brushing,envMapIntensity:.7}),rim=material(0xb69b66,.24,.8,{envMapIntensity:.7}),buttonMetal=material(0x7d673d,.40,.65,{envMapIntensity:.55}),slotMat=material(0x51412e,.58,.45);
+ cx.putImageData(im,0,0);const brushing=new THREE.CanvasTexture(c);brushing.colorSpace=THREE.SRGBColorSpace;const brass=material(0xffffff,.48,.60,{map:surfaceMap('lift-brass',()=>brushing,false),envMapIntensity:.55}),rim=material(0xb69b66,.24,.8,{envMapIntensity:.7}),buttonMetal=material(0x7d673d,.40,.65,{envMapIntensity:.55}),slotMat=material(0x51412e,.58,.45);
  const w=.64,h=1.14,r=.024,shape=new THREE.Shape();shape.moveTo(-w/2+r,-h/2);shape.lineTo(w/2-r,-h/2);shape.quadraticCurveTo(w/2,-h/2,w/2,-h/2+r);shape.lineTo(w/2,h/2-r);shape.quadraticCurveTo(w/2,h/2,w/2-r,h/2);shape.lineTo(-w/2+r,h/2);shape.quadraticCurveTo(-w/2,h/2,-w/2,h/2-r);shape.lineTo(-w/2,-h/2+r);shape.quadraticCurveTo(-w/2,-h/2,-w/2+r,-h/2);
  const plateGeo=new THREE.ExtrudeGeometry(shape,{depth:.019,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.004,bevelThickness:.004,curveSegments:5});
  // Normalize the face UVs for the fine brushed-metal grain.
@@ -2255,12 +2255,18 @@ function buildLiftPanel(){
 function selectLiftFloor(floor){if(liftTravel||!insideLift())return;stopGuidedWalk();clearMovement();if(floor===level){yaw=Math.PI/2;pitch=0;camera.rotation.set(pitch,yaw,0,'YXZ');return}liftCall(floor);}
 function buildLift(){
  const shaftMat=concreteClone(archStone);shaftMat.side=THREE.DoubleSide;
+ // V6: shared lift-only albedo maps. Existing static environment and lighting;
+ // no additional lights, geometry, reflection captures or rendering passes.
+ const steelMap=surfaceMap('lift-steel',()=>metal.map),walnutMap=surfaceMap('lift-walnut',()=>wood.map),floorMap=surfaceMap('lift-floor',()=>plinth.map);
+ const cabinSteel=material(0xffffff,.48,.56,{map:steelMap,envMapIntensity:.52});
+ const cabinWalnut=material(0xffffff,.82,0,{map:walnutMap,envMapIntensity:.18});
+ const cabinFloor=material(0xffffff,.88,0,{map:floorMap,envMapIntensity:.13});
  // A thick architectural pier surrounding the elevator. Doors face the atrium.
  const shaftTop=LEVEL*2+3.95,shaftH=shaftTop+LEVEL,shaftY=(shaftTop-LEVEL)/2;box(.42,shaftH,3.42,10.43,shaftY,LIFT.z,shaftMat,{collide:true});
  for(const z of [3.04,6.36])box(3.52,shaftH,.34,8.78,shaftY,z,shaftMat,{collide:true});
  box(3.65,.24,3.68,8.8,shaftTop,4.7,shaftMat);
- for(const y of [-LEVEL,0,LEVEL,LEVEL*2]){const frameMat=metal;for(const z of [3.35,6.05])box(.15,3.08,.14,7.32,y+1.54,z,frameMat);
-  box(.18,.28,2.84,7.32,y+3.1,LIFT.z,frameMat);box(.10,.026,2.8,7.26,y+.025,LIFT.z,metal,{shadow:false});
+ for(const y of [-LEVEL,0,LEVEL,LEVEL*2]){const frameMat=cabinSteel;for(const z of [3.35,6.05])box(.15,3.08,.14,7.32,y+1.54,z,frameMat);
+  box(.18,.28,2.84,7.32,y+3.1,LIFT.z,frameMat);box(.10,.026,2.8,7.26,y+.025,LIFT.z,cabinSteel,{shadow:false});
   doorwayPlaque(y===-LEVEL?['ELEVATOR','GROUND · GALLERIES · LIBRARY']:y===0?['ELEVATOR','GALLERIES · LIBRARY']:y===LEVEL?['UPPER GALLERY','WILF FROST · EXHIBITION']:['THE LIBRARY','READING ROOM · TERRACE'],7.16,y+3.62,LIFT.z,-Math.PI/2,2.74)
  }
  // Close the vertical shaft face between the actual floor openings.
@@ -2269,13 +2275,13 @@ function buildLift(){
  box(.20,LEVEL-3.24,3.28,7.325,(LEVEL*3+3.24)/2,LIFT.z,shaftMat);
  box(.20,shaftTop-(LEVEL*2+3.24),3.28,7.325,(shaftTop+LEVEL*2+3.24)/2,LIFT.z,shaftMat);
  liftCabin=new THREE.Group();liftCabin.position.set(LIFT.x,0,LIFT.z);liftCabin.rotation.y=-Math.PI/2;scene.add(liftCabin);
- const base=box(2.65,.17,2.55,0,-.055,0,plinth,{parent:liftCabin});box(2.65,.14,2.55,0,2.96,0,metal,{parent:liftCabin});
- box(2.66,2.84,.12,0,1.42,-1.2,wall,{parent:liftCabin});
- for(const x of [-1.25,1.25])box(.12,2.85,2.52,x,1.42,0,wall,{parent:liftCabin});
+ const base=box(2.65,.17,2.55,0,-.055,0,cabinFloor,{parent:liftCabin});box(2.65,.14,2.55,0,2.96,0,cabinSteel,{parent:liftCabin});
+ box(2.66,2.84,.12,0,1.42,-1.2,cabinWalnut,{parent:liftCabin});
+ for(const x of [-1.25,1.25])box(.12,2.85,2.52,x,1.42,0,cabinWalnut,{parent:liftCabin});
  // Glazed lift leaves, built from shared low-poly meshes. A single pane
  // and a slim continuous aluminium surround avoid a costly transmission pass.
  const doorGlass=glass.clone();doorGlass.color.set(0xc8d7d9);doorGlass.opacity=.22;doorGlass.roughness=.12;doorGlass.metalness=.08;doorGlass.envMapIntensity=.6;doorGlass.depthWrite=false;doorGlass.forceSinglePass=true;
- const doorFrame=material(0x626963,.35,.64),w=1.28,h=2.82,rim=.055;
+ const doorFrame=cabinSteel,w=1.28,h=2.82,rim=.055;
  const shape=new THREE.Shape();shape.moveTo(-w/2,-h/2);shape.lineTo(w/2,-h/2);shape.lineTo(w/2,h/2);shape.lineTo(-w/2,h/2);shape.closePath();
  const hole=new THREE.Path();hole.moveTo(-w/2+rim,-h/2+rim);hole.lineTo(-w/2+rim,h/2-rim);hole.lineTo(w/2-rim,h/2-rim);hole.lineTo(w/2-rim,-h/2+rim);hole.closePath();shape.holes.push(hole);
  const borderGeometry=new THREE.ExtrudeGeometry(shape,{depth:.052,bevelEnabled:false,steps:1,curveSegments:1});borderGeometry.translate(0,0,-.026);
