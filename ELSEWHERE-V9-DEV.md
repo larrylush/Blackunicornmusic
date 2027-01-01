@@ -28,3 +28,8 @@ Preview: elsewhere-gallery-v9-dev.html (module elsewhere-gallery-v9-dev.js).
 - Lift relief reduced to 3.40m high, 1.63m wide, back aligned with lift pier face. Checked against shop wall and ceiling bounds.
 - Tripled scale of the eight indoor pot plants and moved them toward the atrium and shop corners / library perimeter; sauna plant sizes unchanged to preserve the trellis and doors.
 - Node module syntax and measured source-model bounds verified. Full interactive WebGL/device smoke test still required.
+
+## V9.1.1 — Table orientation
+- Rotated the atrium slatted table -90 degrees about its local X axis, re-normalized to 0.76m high and floor-grounded by its angled leg. Confirmed orientation with the offline model render.
+- Removed two unrelated scene/backdrop meshes from the round library table asset; actual pedestal, base and tabletop remain, upright and floor-grounded.
+- All four imported black sofas remain removed.
