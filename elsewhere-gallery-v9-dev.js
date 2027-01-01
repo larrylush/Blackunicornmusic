@@ -2485,7 +2485,7 @@ function makeBasementMarbleReflection(y){
 }
 function basementGalleryFinishes(y,H){
  const plasterMap=amandaFinishTexture('assets/images/gallery-materials/amanda-plaster-v38.webp');
- const marbleMap=amandaFinishTexture('assets/images/gallery-materials/amanda-marble-v38.webp');
+ const marbleMap=amandaFinishTexture(textureV1+'concrete.webp');
  const plaster=material(0xffffff,.91,0,{map:plasterMap,bumpMap:plasterMap,bumpScale:.035,envMapIntensity:.12,fog:false});
  const polished=new THREE.MeshPhysicalMaterial({color:0xffffff,map:marbleMap,roughness:.37,metalness:.015,clearcoat:.28,clearcoatRoughness:.34,envMapIntensity:.25,fog:false});
  ugFloorLightUniform.value=buildingLightLevel;ugMarbleReflection=makeBasementMarbleReflection(y);
@@ -4129,7 +4129,7 @@ function v9MarbleFountain(){
  // Real veined marble already used in the lower gallery. World-scale
  // triplanar UVs avoid the source's extremely dense, mismatched 3DS repeats.
  const map=amandaFinishTexture('assets/images/gallery-materials/amanda-marble-v38.webp');
- const mat=material(0xf6f1e7,.35,.035,{map,envMapIntensity:.55,emissive:0xc2b7a3,emissiveIntensity:.08});
+ const mat=material(0xc5c2bb,.78,0,{map,envMapIntensity:.15,emissive:0x000000,emissiveIntensity:0});
  mat.onBeforeCompile=shader=>{
   shader.uniforms.v9FountainSpotPower=v9FountainSpotPower;
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vV9MarbleWorld; varying vec3 vV9MarbleNormal;').replace('#include <project_vertex>','#include <project_vertex>\nvV9MarbleWorld=(modelMatrix*vec4(transformed,1.0)).xyz;vV9MarbleNormal=normalize(mat3(modelMatrix)*objectNormal);');
@@ -4159,27 +4159,17 @@ function v9MarbleFountain(){
   }
   `);
  };
- mat.customProgramCacheKey=()=> 'v914-fountain-marble-three-uplights';return mat
+ mat.customProgramCacheKey=()=> 'v915-fountain-cement-three-uplights';return mat
 }
 function v9FountainWater(model){
  const group=new THREE.Group();group.position.set(0,0,-44);group.name='Fountain continuous water and filled basin';scene.add(group);
  const uniforms={time:{value:0},night:{value:0}};
- // One indexed mesh of six continuous streams: three from the top bowl,
- // three rising inwards from the lower basin. Smooth glints travel along
- // each water column instead of detached white sprites.
- const pos=[],uv=[],idx=[],N=36,M=7;
- for(let jet=0;jet<6;jet++){
-  const upper=jet<3,a=(jet%3)*Math.PI*2/3+(upper?.23:Math.PI/3+.23),r0=upper?.69:2.43,r1=upper?2.16:1.04,y0=upper?1.90:1.075,y1=1.054,rise=upper?.28:.70,base=pos.length/3,side=new THREE.Vector3(-Math.sin(a),0,Math.cos(a));
-  for(let i=0;i<=N;i++){
-   const t=i/N,r=r0+(r1-r0)*t,y=y0+(y1-y0)*t+4*rise*t*(1-t),rad=(upper?.026:.033)*(1-.18*t);
-   const p=new THREE.Vector3(Math.cos(a)*r,y,Math.sin(a)*r),tangent=new THREE.Vector3(Math.cos(a)*(r1-r0),y1-y0+4*rise*(1-2*t),Math.sin(a)*(r1-r0)).normalize(),cross=new THREE.Vector3().crossVectors(tangent,side).normalize();
-   for(let j=0;j<=M;j++){const ang=j/M*2*Math.PI,q=p.clone().addScaledVector(side,rad*Math.cos(ang)).addScaledVector(cross,rad*Math.sin(ang));pos.push(q.x,q.y,q.z);uv.push(j/M,t)}
-   if(i<N)for(let j=0;j<M;j++){const k=base+i*(M+1)+j,l=k+M+1;idx.push(k,l,k+1,k+1,l,l+1)}
-  }
- }
- const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();geo.computeBoundingSphere();
- const mat=new THREE.ShaderMaterial({uniforms,transparent:true,depthWrite:false,side:THREE.DoubleSide,toneMapped:false,vertexShader:`varying vec3 w;varying vec3 n;varying vec2 v;void main(){v=uv;w=(modelMatrix*vec4(position,1.)).xyz;n=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,fragmentShader:`uniform float time,night;varying vec3 w,n;varying vec2 v;void main(){vec3 eye=normalize(cameraPosition-w);float rim=pow(1.-abs(dot(normalize(n),eye)),2.);float flow=.5+.5*sin(v.y*34.-time*9.+sin(v.y*7.-time*1.7));float glint=.5+.5*sin(v.x*6.283+v.y*8.-time*4.);vec3 c=mix(vec3(.32,.64,.72),vec3(.30,.39,.45),night);c=mix(c,mix(vec3(.88,.96,.98),vec3(.66,.80,.85),night),.28+.47*rim+.14*flow);float alpha=.38+.27*rim+.10*glint+.08*flow;gl_FragColor=vec4(c,alpha);}`});
- const streams=new THREE.Mesh(geo,mat);streams.name='Continuous flowing water arcs';streams.castShadow=false;group.add(streams);
+ // GPU animated soft water droplets, six ballistic streams.
+ const pos=[],params=[];
+ for(let jet=0;jet<6;jet++)for(let i=0;i<100;i++){pos.push(0,0,0);params.push(jet,i/100,((i*37+jet*13)%101)/101);}
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('drop',new THREE.Float32BufferAttribute(params,3));
+ const mat=new THREE.ShaderMaterial({uniforms,transparent:true,depthWrite:false,toneMapped:false,vertexShader:`uniform float time;attribute vec3 drop;varying float seed;void main(){float j=drop.x;bool upper=j<3.;float t=fract(drop.y+time*(upper?.64:.52));float a=mod(j,3.)*2.0943951+(upper?.23:1.2772);float r=mix(upper?.69:2.43,upper?2.16:1.04,t);float y=mix(upper?1.90:1.075,1.054,t)+4.*(upper?.28:.70)*t*(1.-t);float spread=(drop.z-.5)*(.035+.12*t*t);vec3 p=vec3(cos(a)*r-sin(a)*spread,y+spread*.3,sin(a)*r+cos(a)*spread);vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp((35.+drop.z*24.)/max(1.,-mv.z),2.,24.);seed=drop.z;}`,fragmentShader:`uniform float night;varying float seed;void main(){float r=length(gl_PointCoord-.5)*2.;float a=(1.-smoothstep(.15,1.,r))*(.42+.35*seed);vec3 c=mix(vec3(.86,.95,.98),vec3(.65,.78,.85),night);gl_FragColor=vec4(c,a);}`});
+ const streams=new THREE.Points(geo,mat);streams.frustumCulled=false;streams.name='Soft flowing water sprites';group.add(streams);
  // Water in the actual raised basin, below the marble coping. Cheap
  // directional reflection and concentric ripples in a single shader draw.
  const waterMat=new THREE.ShaderMaterial({uniforms,toneMapped:false,side:THREE.DoubleSide,vertexShader:`varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,fragmentShader:`uniform float time,night;varying vec3 w;void main(){vec2 p=w.xz-vec2(0.,-44.);float a=sin(dot(p,vec2(8.7,6.1))+time*2.9),b=sin(dot(p,vec2(-10.2,12.5))-time*2.1);float ring=sin(length(p-vec2(.55,.3))*36.-time*7.);vec3 N=normalize(vec3(.048*a+.020*ring,1.,.049*b+.018*ring));vec3 V=normalize(cameraPosition-w);float f=.13+.77*pow(1.-clamp(dot(N,V),0.,1.),3.);vec3 deep=mix(vec3(.070,.23,.25),vec3(.017,.048,.067),night),sky=mix(vec3(.52,.72,.76),vec3(.11,.18,.26),night);float g=pow(max(dot(reflect(-normalize(vec3(-.4,.85,.35)),N),V),0.),26.);vec3 c=mix(deep,sky,f)+g*mix(vec3(.28,.29,.26),vec3(.16,.11,.06),night);c+=.012*(a+b)+.008*ring;gl_FragColor=vec4(c,1.);}`});
