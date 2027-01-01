@@ -2061,9 +2061,7 @@ function buildLibrary(){
    const line=[[-.29,.43,.475],[-.18,.43,.499],[0,.43,.507],[.18,.43,.499],[.29,.43,.475]].map(([a,b,c])=>new THREE.Vector3(xx+a,b,c));
    tube(line,.008,seamMat,sofa);
   }
-  const pillowMat=fabric.clone();pillowMat.map=surfaceMap('library-linen',()=>fabric.map);pillowMat.bumpMap=pillowMat.map;pillowMat.color.set(0x98aa9b);pillowMat.userData.weave=true;
-  const left=pad(.47,.47,.18,.086,4,-1.02,.92,-.13,pillowMat);left.rotation.set(-.19,-.16,-.19);
-  const right=pad(.44,.44,.17,.081,4,1.03,.90,-.12,pillowMat);right.rotation.set(-.18,.14,.18);batchFurniture(sofa);
+  batchFurniture(sofa);
  }
  // Reading pools: shaded fixtures, metal stems and small walnut side tables.
  for(const [x,z] of [[1.95,2.7]]){
