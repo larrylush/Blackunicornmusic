@@ -301,7 +301,7 @@ window.__galleryMusic={
  bridge:()=>getAudioBridge(),token:()=>gallerySession,prepare:()=>warmMeditationGarden(),
  toggle(){const b=getAudioBridge();if(b)b.togglePlayback(gallerySession);else {warmMeditationGarden();gardenFrame.addEventListener('load',()=>gardenFrame.contentWindow.__gardenPlayer?.togglePlayback(),{once:true})}}
 };
-function goRoom(n){if(n==='meditation'&&MEDITATION_GARDEN_CUT){enterMeditationGarden();return}if(!camera||liftTravel)return;closeMobileMenus();clearMovement();standUp();const d=guideDestination(n);if(!d)return;
+function goRoom(n){if(journeyStarting)cancelJourneyStart(true);if(n==='meditation'&&MEDITATION_GARDEN_CUT){enterMeditationGarden();return}if(!camera||liftTravel)return;closeMobileMenus();clearMovement();standUp();const d=guideDestination(n);if(!d)return;
  if(stairProgress!==null){showGuideStatus('Finish the stairs before selecting a room');return}
  guidedWalk={name:n,floor:d.floor,point:d.point,phase:'plan',path:null,index:0,blocked:0};planGuidedLeg();
 }
@@ -348,7 +348,7 @@ for(const b of document.querySelectorAll('[data-move]')){
  for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,e=>releaseTouch(e.pointerId));
  b.addEventListener('contextmenu',e=>e.preventDefault());
 }
-function inputKey(e,down){if(dialog.open||!started||gardenReturning)return;const k=e.key.toLowerCase();if(journeyStarting)return;if(journey){if(k==='escape'&&down){e.preventDefault();requestJourneyStandUp()}return;}
+function inputKey(e,down){if(dialog.open||!started||gardenReturning)return;const k=e.key.toLowerCase();if(journeyStarting&&k==='escape'&&down){cancelJourneyStart(true);e.preventDefault();return}if(journey){if(k==='escape'&&down){e.preventDefault();requestJourneyStandUp()}return;}
 
  if(k==='escape'&&down&&gardenRequested){try{gardenFrame?.contentWindow?.__garden?.cancelGraphics?.()}catch{}gardenEntryFailed('Entry cancelled');e.preventDefault();return}if(down&&e.target?.closest?.('select,input'))return;if(k==='escape'&&down&&guidedWalk){stopGuidedWalk();e.preventDefault();return}if(k==='escape'&&down&&artworkOrbit){stopArtworkOrbit();e.preventDefault();return}if(k==='escape'&&down&&seated){standUp();return}const map={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};if(k==='e'&&down&&!e.repeat){pick(renderer.domElement.clientWidth/2,renderer.domElement.clientHeight/2);return}const v=map[k]||k;if('wasd'.includes(v)&&v.length===1){e.preventDefault();if(down){stopArtworkOrbit();stopGuidedWalk()}down?keys.add(v):keys.delete(v)}}
 window.addEventListener('keydown',e=>inputKey(e,true));window.addEventListener('keyup',e=>inputKey(e,false));
@@ -1159,25 +1159,36 @@ function buildJourneyPanel(root){
  const c=document.createElement('canvas');c.width=512;c.height=640;const g=c.getContext('2d');g.fillStyle='#182022';g.fillRect(0,0,512,640);g.strokeStyle='#ad9270';g.lineWidth=8;g.strokeRect(12,12,488,616);g.fillStyle='#eee4d4';g.font='32px sans-serif';g.textAlign='center';g.fillText('SOUND JOURNEYS',256,100);g.font='25px sans-serif';for(const [i,t] of ['Astral Journey','Elements'].entries()){g.fillStyle='#344447';g.fillRect(35,170+i*150,442,110);g.fillStyle='#fff';g.fillText(t+'  ›',256,235+i*150)}g.fillStyle='#b8b8b8';g.fillText('Touch to begin',256,560);
  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const m=makePlane(.48,.60,new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}),1.78,1.53,-.42,-Math.PI/2,root);m.userData.journeyPanel=true;targets.push(m);
 }
-function toggleSaunaDoor(){if(journey||journeyStarting||!camera||!isSaunaInterior(camera.position.x,camera.position.z))return;const opening=saunaDoorHeld||(!saunaDoorManual&&saunaDoorOpen<.68);saunaDoorHeld=!opening;saunaDoorManual=opening;}
+function toggleSaunaDoor(){if(journey||!camera||!isSaunaInterior(camera.position.x,camera.position.z))return;if(journeyStarting)cancelJourneyStart(true);const opening=saunaDoorHeld||(!saunaDoorManual&&saunaDoorOpen<.68);saunaDoorHeld=!opening;saunaDoorManual=opening;}
 function openJourneyPanel(){if(journey||journeyStarting||!camera||!isSaunaInterior(camera.position.x,camera.position.z))return;const p=$('journey-menu');p.hidden=false;journeyPanoramas.forEach(e=>e.failed=false)}
-let journeyStarting=false;
+let journeyStarting=false,journeyStartRequest=null;
+function setJourneyLoading(loading,message=''){
+ $('journey-astral').disabled=loading;$('journey-elements').disabled=loading;$('journey-close').textContent=loading?'Cancel loading':'Close';$('journey-status').textContent=message;
+}
+function cancelJourneyStart(hide=true,message='Loading cancelled. Tap a journey to retry.'){
+ const req=journeyStartRequest;if(!req)return;journeyStartRequest=null;journeyStarting=false;clearTimeout(req.timer);req.audio.onwaiting=req.audio.onstalled=req.audio.onprogress=null;req.audio.pause();req.audio.removeAttribute('src');req.audio.load();if(journeyAudio===req.audio)journeyAudio=null;setJourneyLoading(false,message);if(hide)$('journey-menu').hidden=true;
+}
 async function startJourney(kind){
  if(journey||journeyStarting)return;
  journeyHD.forEach(e=>e.failed=false);
  const status=$('journey-status');if(level!==0||!isSaunaInterior(camera.position.x,camera.position.z))return;
  const seat=seated?.sauna&&seated.inside?seated:saunaSeats.filter(x=>x.inside).sort((a,b)=>Math.hypot(a.x-camera.position.x,a.z-camera.position.z)-Math.hypot(b.x-camera.position.x,b.z-camera.position.z))[0];if(!seat){status.textContent='Move closer to a bench.';return}if(seated!==seat)sitAt(seat);if(!seated?.sauna||!seated.inside){status.textContent='Move closer to a bench.';return}
  saunaDoorHeld=true;saunaDoorManual=false;saunaDoorOpen=0;saunaDoor.rotation.y=0;stopGuidedWalk();clearMovement();camera.rotation.set(pitch,yaw,0);
- status.textContent='Loading soundtrack…';
+ setJourneyLoading(true,'Connecting to soundtrack…');
  const raw=kind==='astral'?'sauna/Astral%20Journey%20v2.mp3':'sauna/sauna%20journey%20ELEMENTALS%20draft.m4a';
- journeyStarting=true;const a=new Audio();a.preload='metadata';a.src=new URL(raw,journeyBase).href;journeyAudio=a;
- try{await a.play()}catch(e){status.textContent='Audio could not start. Tap again.';journeyAudio=null;return}finally{journeyStarting=false}
+ journeyStarting=true;const a=new Audio();a.preload='auto';a.src=new URL(raw,journeyBase).href;journeyAudio=a;const req={audio:a,timer:null};journeyStartRequest=req;
+ const waiting=()=>{if(journeyStartRequest===req)status.textContent='Buffering soundtrack… You can cancel or use the controls.'};a.onwaiting=waiting;a.onstalled=waiting;a.onprogress=waiting;
+ req.timer=setTimeout(()=>{if(journeyStartRequest===req)cancelJourneyStart(false,'Connection is slow. Tap a journey to retry.')},45000);
+ try{await a.play()}catch(e){if(journeyStartRequest===req)cancelJourneyStart(false,'Audio could not start. Tap again.');return}
+ if(journeyStartRequest!==req){a.pause();return}if(seated!==seat||level!==0||!isSaunaInterior(camera.position.x,camera.position.z)){cancelJourneyStart(true);return}
+ clearTimeout(req.timer);journeyStartRequest=null;journeyStarting=false;a.onwaiting=a.onstalled=a.onprogress=null;setJourneyLoading(false);
  $('journey-menu').hidden=true;journey={kind,start:performance.now(),heading:yaw,fovFrom:camera.fov,opacity:0,fadeEnvelope:0,exitAt:null,manualMode:null,switchAt:null,switchFrom:0,visualTime:0,orbitAngle:0,hueAngle:0,standAfterExit:false,standFrom:null};
  applyJourneyPreset(kind==='astral'?0:6,true);clearMovement();closeMobileMenus();document.body.classList.add('immersive-journey');
  const exit=$('journey-exit');exit.hidden=false;exit.disabled=false;exit.textContent='Stand up';
  resize();a.onended=()=>{if(journey?.exitAt!==null)return;if(journey&&journey.opacity>.01)stopJourney();else finishJourney()};
 }
 function finishJourney(){
+ if(journeyStarting)cancelJourneyStart(true);
  const wasActive=!!journey,shouldStand=!!journey?.standAfterExit;
  journey=null;document.body.classList.remove('immersive-journey');
  const exit=$('journey-exit');exit.hidden=true;exit.disabled=false;exit.textContent='Stand up';$('journey-menu').hidden=true;
@@ -1477,7 +1488,7 @@ void main(){
  const autoClear=renderer.autoClear;renderer.autoClear=journey.opacity>=1;
  try{renderer.render(journeyScene,camera)}finally{renderer.autoClear=autoClear}
 }
-$('journey-astral').onclick=()=>startJourney('astral');$('journey-elements').onclick=()=>startJourney('elements');$('journey-exit').onclick=e=>{e.stopPropagation();requestJourneyStandUp()};$('journey-exit').addEventListener('pointerup',e=>{e.stopPropagation();requestJourneyStandUp()});$('journey-close').onclick=()=>{if(!journeyStarting)$('journey-menu').hidden=true};$('sauna-door-toggle').onclick=toggleSaunaDoor;$('sauna-journeys').onclick=openJourneyPanel;
+$('journey-astral').onclick=()=>startJourney('astral');$('journey-elements').onclick=()=>startJourney('elements');$('journey-exit').onclick=e=>{e.stopPropagation();requestJourneyStandUp()};$('journey-exit').addEventListener('pointerup',e=>{e.stopPropagation();requestJourneyStandUp()});$('journey-close').onclick=()=>{if(journeyStarting)cancelJourneyStart(true);else $('journey-menu').hidden=true};$('sauna-door-toggle').onclick=toggleSaunaDoor;$('sauna-journeys').onclick=openJourneyPanel;
 
 function buildSunleaf(){
  const a=SAUNA,H=a.y1-a.y0,mid=(a.y1+a.y0)/2,root=new THREE.Group();root.name='Sunleaf Sauna';root.position.set(a.x,0,a.z);root.rotation.y=Math.PI;scene.add(root);saunaRoot=root;buildJourneyPanel(root);
@@ -1667,7 +1678,7 @@ function updateSunleaf(dt){
   const enabled=visible&&power>.001&&(outside?!inside&&(l.kind==='exterior'||near):near);l.light.intensity=enabled?power:0;l.light.visible=enabled;
   if(l.kind==='mood')l.light.color.set(mood)
  }
- const control=$('sauna-controls');if(control)control.hidden=!inside;const doorButton=$('sauna-door-toggle');if(doorButton){doorButton.textContent=saunaDoorManual||(!saunaDoorHeld&&saunaDoorOpen>.68)?'Close door':'Open door';doorButton.disabled=!!journey||journeyStarting;}
+ const control=$('sauna-controls');if(control)control.hidden=!inside;const doorButton=$('sauna-door-toggle');if(doorButton){doorButton.textContent=saunaDoorManual||(!saunaDoorHeld&&saunaDoorOpen>.68)?'Close door':'Open door';doorButton.disabled=!!journey;}
 }
 
 let gardenNature=null;
@@ -2093,7 +2104,7 @@ function buildLibrary(){
 }
 function nearestSeat(){if(!camera)return null;const p=camera.position,inside=isSaunaInterior(p.x,p.z),pool=level===2?librarySeats:level===0&&isSaunaArea(p.x,p.z)?saunaSeats.filter(s=>s.inside===inside&&Math.hypot(s.x-p.x,s.z-p.z)<2.1):[];return pool.reduce((best,s)=>!best||Math.hypot(s.x-p.x,s.z-p.z)<Math.hypot(best.x-p.x,best.z-p.z)?s:best,null)}
 function sitAt(s){if(!s||liftTravel)return;if(s.sauna){if(level!==0||!isSaunaArea(camera.position.x,camera.position.z)||s.inside!==isSaunaInterior(camera.position.x,camera.position.z)||Math.hypot(s.x-camera.position.x,s.z-camera.position.z)>2.7)return;clearMovement();seated=s;camera.position.set(s.x,s.y,s.z);yaw=s.rot;pitch=-.035;updateSeatUI();return}if(level!==2)return;clearMovement();seated=s;camera.position.set(s.x,LEVEL*2+1.13,s.z);yaw=s.rot+Math.PI;pitch=-.035;updateSeatUI()}
-function standUp(){if(journeyStarting)return;if(journey)stopJourney(true);if(!seated)return;const s=seated;seated=null;if(camera){if(s.sauna)camera.position.set(s.exitX,1.68,s.exitZ);else camera.position.set(s.x+Math.sin(s.rot)*1.13,LEVEL*2+1.68,s.z+Math.cos(s.rot)*1.13);pitch=0}updateSeatUI()}
+function standUp(){if(journeyStarting)cancelJourneyStart(true);if(journey)stopJourney(true);if(!seated)return;const s=seated;seated=null;if(camera){if(s.sauna)camera.position.set(s.exitX,1.68,s.exitZ);else camera.position.set(s.x+Math.sin(s.rot)*1.13,LEVEL*2+1.68,s.z+Math.cos(s.rot)*1.13);pitch=0}updateSeatUI()}
 function updateSeatUI(){const b=$('sit-control'),books=$('library-books');if(!b)return;b.hidden=!!liftTravel||!(level===2&&room!=='terrace'||level===0&&room==='sauna'&&(seated||nearestSeat()));b.textContent=seated?'Stand up':'Sit down';b.setAttribute('aria-pressed',String(!!seated));if(books)books.hidden=level!==2||!!liftTravel||room==='terrace'}
 function showBooks(){const content=el('div','book-list');for(const b of libraryBooks){const card=el('button','book-choice');card.append(el('strong',null,b.title),el('span',null,b.author));card.onclick=()=>readBook(b);content.append(card)}showDialog('The library',content)}
 let readRequest=0;
@@ -2912,7 +2923,7 @@ function outsideAcousticGain(){
  return 0;
 }
 function updateAmbience(dt){
- if(!pondCtx||!ambienceAudio.length)return;const target=!journey&&!journeyStarting&&soundEnabled&&!dialog.open&&!document.hidden?.58*(gardenActive?1:outsideAcousticGain())*fxLevel:0;
+ if(!pondCtx||!ambienceAudio.length)return;const target=!journey&&soundEnabled&&!dialog.open&&!document.hidden?.58*(gardenActive?1:outsideAcousticGain())*fxLevel:0;
  const weights=[daylight,1-daylight];for(let i=0;i<ambienceAudio.length;i++){const a=ambienceAudio[i],v=target*weights[i];if(Math.abs(v-a.last)>.002){a.gain.gain.setTargetAtTime(v,pondCtx.currentTime,.45);a.last=v}}
 }
 const gallerySession=new URL(location.href).searchParams.get('gallerySession');
@@ -2924,7 +2935,7 @@ let galleryGain=1,lastGalleryGain=-1,bridge=getAudioBridge();
 function updateGalleryMusic(dt){
  const currentBridge=getAudioBridge();if(bridge!==currentBridge){bridge=currentBridge;lastGalleryGain=-1}if(!bridge)return;
  const filmPlaying=(domeInside&&domeVideo&&!domeVideo.paused&&!domeVideo.ended)||(dialog.open&&dialog.classList.contains('film-view'));
- const target=journey||journeyStarting||filmPlaying?0:room==='cinema'?.22:room==='garden'||room==='meditation'||room==='terrace'||room==='sauna'?.42:1;
+ const target=journey||filmPlaying?0:room==='cinema'?.22:room==='garden'||room==='meditation'||room==='terrace'||room==='sauna'?.42:1;
  galleryGain+=(target-galleryGain)*Math.min(1,dt*3);if(Math.abs(galleryGain-target)<.006)galleryGain=target;
  if(Math.abs(galleryGain-lastGalleryGain)>.006||galleryGain===target&&lastGalleryGain!==target){try{bridge.setGain(gallerySession,galleryGain);lastGalleryGain=galleryGain}catch{}}
 }
@@ -3605,7 +3616,7 @@ function updatePondAudio(){
  if(!pondCtx||!pondGain||!pondPan||!camera)return;
  const p=camera.position,dx=p.x,dz=p.z+44,d=Math.hypot(dx/5.34,dz/7.34);
  const reach=Math.max(0,(d-1)*Math.min(5.34,7.34));
- const volume=!journey&&!journeyStarting&&soundEnabled&&!dialog.open&&!document.hidden&&!gardenActive&&!level&&!liftTravel&&stairProgress===null&&reach<22?outsideAcousticGain()*.42*fxLevel*Math.pow(1-THREE.MathUtils.clamp(reach/22,0,1),2.3):0;
+ const volume=!journey&&soundEnabled&&!dialog.open&&!document.hidden&&!gardenActive&&!level&&!liftTravel&&stairProgress===null&&reach<22?outsideAcousticGain()*.42*fxLevel*Math.pow(1-THREE.MathUtils.clamp(reach/22,0,1),2.3):0;
  const t=pondCtx.currentTime;pondGain.gain.setTargetAtTime(volume,t,.35);
  const scale=1/Math.max(1,d);const sx=gardenActive?p.x:dx*scale,sz=gardenActive?p.z-1:-44+dz*scale;
  if(pondPan.positionX){pondPan.positionX.value=sx;pondPan.positionY.value=.16;pondPan.positionZ.value=sz}
@@ -3751,7 +3762,7 @@ function updateArtworkOrbitUI(){
  b.setAttribute('aria-pressed',String(active));b.setAttribute('aria-label',active?'Stop artwork orbit':label+' · '+(orbitCandidate?.title||'artwork'));b.title=b.getAttribute('aria-label');
  $('orbit-symbol').textContent=active?'■':'⟳';$('orbit-label').textContent=label;
 }
-function pick(x,y){if(journey||journeyStarting||dialog.open||!renderer)return;const rect=renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();ray.layers.mask=camera.layers.mask;ray.setFromCamera(new THREE.Vector2(x/rect.width*2-1,-y/rect.height*2+1),camera);const hit=ray.intersectObjects([...targets,...walls.map(w=>w.mesh).filter(Boolean)],false)[0];if(hit?.object.userData.journeyPanel){openJourneyPanel();return}if(hit?.object.userData.liftFloor!==undefined){selectLiftFloor(hit.object.userData.liftFloor);return}else if(hit?.object.userData.postcard&&room==='shop')openPostcard(hit.object.userData.postcard);else if(hit?.object.userData.rackSpin&&room==='shop'&&postcardRack)postcardRack.velocity=3.0;else if(hit?.object.userData.wilfBio)showWilfBio();else if(hit?.object.userData.amandaBio)showAmandaBio();else if(hit?.object.userData.producerDeck&&level===2)openProducerDeck();else if(hit?.object.userData.book)readBook(hit.object.userData.book);else if(hit?.object.userData.seat)sitAt(hit.object.userData.seat);else if(hit?.object.userData.item)inspect(hit.object.userData.item);else if(hit?.object.userData.product)openProduct(hit.object.userData.product);else if(hit?.object.userData.film)openFilm(hit.object.userData.film);else if(hit?.object.userData.shop)openShop(hit.object.userData.shop)}
+function pick(x,y){if(journey||dialog.open||!renderer)return;const rect=renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();ray.layers.mask=camera.layers.mask;ray.setFromCamera(new THREE.Vector2(x/rect.width*2-1,-y/rect.height*2+1),camera);const hit=ray.intersectObjects([...targets,...walls.map(w=>w.mesh).filter(Boolean)],false)[0];if(hit?.object.userData.journeyPanel){openJourneyPanel();return}if(hit?.object.userData.liftFloor!==undefined){selectLiftFloor(hit.object.userData.liftFloor);return}else if(hit?.object.userData.postcard&&room==='shop')openPostcard(hit.object.userData.postcard);else if(hit?.object.userData.rackSpin&&room==='shop'&&postcardRack)postcardRack.velocity=3.0;else if(hit?.object.userData.wilfBio)showWilfBio();else if(hit?.object.userData.amandaBio)showAmandaBio();else if(hit?.object.userData.producerDeck&&level===2)openProducerDeck();else if(hit?.object.userData.book)readBook(hit.object.userData.book);else if(hit?.object.userData.seat)sitAt(hit.object.userData.seat);else if(hit?.object.userData.item)inspect(hit.object.userData.item);else if(hit?.object.userData.product)openProduct(hit.object.userData.product);else if(hit?.object.userData.film)openFilm(hit.object.userData.film);else if(hit?.object.userData.shop)openShop(hit.object.userData.shop)}
 function controls(){
  const canvas=renderer.domElement;
  $('art-orbit').onclick=startArtworkOrbit;
@@ -3965,7 +3976,7 @@ async function start(){
   if(!isSaunaInterior(camera.position.x,camera.position.z))warmPondReflection();renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);
   galleryProgress(100,'Gallery ready');await paintLoading();
   started=true;$('loading').hidden=true;try{sessionStorage.setItem('elsewhere-gallery-public-ready','1')}catch{}saveGalleryVisit(true);requestAnimationFrame(frame);setTimeout(warmMeditationGarden,mobileVisitor?2600:1200);
-  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();if(journey)stopJourney(true);started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};$('load-status').textContent='Restoring the gallery graphics…';$('gallery-load-meter').hidden=true;$('loading').hidden=false});
+  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();if(journeyStarting)cancelJourneyStart(true);if(journey)stopJourney(true);started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};$('load-status').textContent='Restoring the gallery graphics…';$('gallery-load-meter').hidden=true;$('loading').hidden=false});
   renderer.domElement.addEventListener('webglcontextrestored',()=>{resize();activeLightLevel='';lastLibraryLighting=-1;setTimeOfDay(galleryClockMode==='auto'?localGalleryTime():dayHour);prepareGalleryView(performance.now());renderer.shadowMap.needsUpdate=true;pondReflection?.invalidate();ugMarbleReflection?.invalidate();started=true;$('loading').hidden=true});
   const refreshAfterResume=()=>{if(document.hidden||!started)return;activeLightLevel='';lastLibraryLighting=-1;setTimeOfDay(galleryClockMode==='auto'?localGalleryTime():dayHour);prepareGalleryView(performance.now());renderer.shadowMap.needsUpdate=true;pondReflection?.invalidate();ugMarbleReflection?.invalidate()};document.addEventListener('visibilitychange',refreshAfterResume);window.addEventListener('pageshow',refreshAfterResume);
  }catch(e){console.warn('Elsewhere gallery:',e);$('load-status').textContent='3D graphics could not start. You can still browse the exhibition and shop.';$('gallery-load-meter').hidden=true}
