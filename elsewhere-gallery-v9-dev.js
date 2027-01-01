@@ -4095,7 +4095,7 @@ function v9UpdateFountain(now){
 async function loadV9Assets(){
  // Use the same Three module as the existing renderer through the page import map.
  v9TheatrePanels();let Loader;try{Loader=(await import('https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/GLTFLoader.js')).GLTFLoader}catch(e){console.warn('V9 model loader unavailable',e);return}
- const loader=new Loader(galleryLoadingManager),names=['sculpture-v91','lift-panel','atrium-table','library-table-v91','plants','fountain'];
+ const loader=new Loader(galleryLoadingManager),names=['sculpture-v91','lift-panel','atrium-table','library-table-v91','plants','fountain','atrium-bench-v912'];
  const results=await Promise.allSettled(names.map(async n=>[n,(await loader.loadAsync(V9_ASSETS+n+'.glb')).scene]));
  const assets={};results.forEach((v,i)=>{if(v.status==='fulfilled')assets[v.value[0]]=v.value[1];else{v9ModelWarnings.push(names[i]);console.warn('V9 model unavailable',names[i],v.reason)}});
  const use=(key,fn)=>{try{if(assets[key])fn(assets[key]);}catch(e){v9ModelWarnings.push(key);console.warn('V9 model placement skipped',key,e)}};
@@ -4108,6 +4108,12 @@ async function loadV9Assets(){
   const l=new THREE.SpotLight(0xfff4e8,85,13,Math.PI/5,.8,2);l.position.set(-5.1,5.75,3.7);l.target.position.set(0,3.4,0);l.userData.sculptureAccent=true;l.castShadow=false;scene.add(l,l.target);interiorLights.push([l,85]);
  });
  use('atrium-table',a=>v9Place(a,'Atrium corner table',-5.8,0,-7.35,{height:.76,tip:-Math.PI/2},scene,'ground'));
+ // Three shared copies of the supplied curved bench, opposite the lift.
+ // Keep the near sides of the archways and the main cross-axis clear.
+ use('atrium-bench-v912',a=>{
+  for(const [x,z,rot] of [[-8.65,-4.50,Math.PI/2],[-8.65,4.20,Math.PI/2],[4.4,-8.05,0]])
+   v9Place(a,'Curved oak and aluminium atrium bench',x,0,z,{width:2.0,rot},scene,'ground');
+ });
  use('lift-panel',a=>{
   // 3.40m tall (was 5.74m), centred on the lift side, wholly within the
   // pier's free width before the shop wall at x=9.85. Back is flush with z=2.87.

@@ -33,3 +33,7 @@ Preview: elsewhere-gallery-v9-dev.html (module elsewhere-gallery-v9-dev.js).
 - Rotated the atrium slatted table -90 degrees about its local X axis, re-normalized to 0.76m high and floor-grounded by its angled leg. Confirmed orientation with the offline model render.
 - Removed two unrelated scene/backdrop meshes from the round library table asset; actual pedestal, base and tabletop remain, upright and floor-grounded.
 - All four imported black sofas remain removed.
+
+## V9.1.2 — Replacement atrium seating
+- Three copies of the supplied curved ODESD2 B1 bench, 2.0m wide (0.50m high). The two west-wall positions and one north-wall position preserve portal and elevator routes; nothing placed near the lift. The source MTL image files were missing, so the two original material regions use warm oak and satin aluminium.
+- Original 37,380 triangles reduced to 6,500 per shared bench, with weighted normals. No extra light or shadow render pass; shared contact shadow and bench footprint colliders only.
