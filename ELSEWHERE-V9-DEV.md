@@ -19,3 +19,12 @@ Preview: elsewhere-gallery-v9-dev.html (module elsewhere-gallery-v9-dev.js).
 - Node syntax check performed.
 - All source GLBs inspected for valid aligned JSON/BIN chunks and triangle counts; texture package verified.
 - Browser/mobile regression and actual frame-rate measurements remain mandatory before public promotion.
+
+## V9.1 — Atrium corrections
+- Replaced the source sculpture with a separately prepared 8.7m tall satin-steel GLB. Actual tube surfaces offset inward by 22mm, preserving the original truss composition and triangle count. Centred exactly at (0,0); protrudes 1.05m through the upper gallery floor level into the central void, with full geometric clearance from the rail.
+- Removed all sculpture navigation collision code, kept all architectural collision, and moved atrium spawn and guide destination to (0,5.6), over 3m outside the sculpture footprint. Dev visit persistence is now separate from the public build.
+- Baked actual sculpture geometry onto a 768px alpha WebP floor shadow. Existing static environment reflection only; no new rendering passes.
+- Removed the four imported atrium sofas; the original designed library sofa remains.
+- Lift relief reduced to 3.40m high, 1.63m wide, back aligned with lift pier face. Checked against shop wall and ceiling bounds.
+- Tripled scale of the eight indoor pot plants and moved them toward the atrium and shop corners / library perimeter; sauna plant sizes unchanged to preserve the trellis and doors.
+- Node module syntax and measured source-model bounds verified. Full interactive WebGL/device smoke test still required.

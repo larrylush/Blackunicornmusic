@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id);
 const mobileVisitor=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
-const visitKey='elsewhere-gallery-public-visit-v1';
+const visitKey='elsewhere-gallery-v9-visit-v2';
 let lowRes=matchMedia('(pointer:coarse)').matches;
 try{const saved=localStorage.getItem('elsewhere-low-res');if(saved!==null)lowRes=saved==='1'}catch{}
 function syncLowRes(){const b=$('low-res');if(b){b.textContent='Mobile / Low Res: '+(lowRes?'On':'Off');b.setAttribute('aria-pressed',String(lowRes))}}
@@ -31,7 +31,7 @@ const films=[{id:'Rp7op43eUYw',title:'Light Machine'},{id:'ObaIEBai33Q',title:'C
 const SAUNA={x:10,z:62,half:2.08,y0:.10,y1:2.86,depth:3.85,doorX:-.94,doorW:1.08};
 const saunaWorld=(x,z)=>({x:SAUNA.x-x,z:SAUNA.z-z});
 const saunaLocal=(x,z)=>({x:SAUNA.x-x,z:SAUNA.z-z});
-const places={atrium:[0,0,0],north:[0,-12,0],west:[-13,0,Math.PI/2],shop:[13,0,-Math.PI/2],cinema:[0,16.3,Math.PI],garden:[0,-30.5,0],meditation:[0,-81.4,0],sauna:[SAUNA.x,SAUNA.z-7.2,Math.PI],upper:[8.75,4.7,Math.PI/2]};
+const places={atrium:[0,5.6,0],north:[0,-12,0],west:[-13,0,Math.PI/2],shop:[13,0,-Math.PI/2],cinema:[0,16.3,Math.PI],garden:[0,-30.5,0],meditation:[0,-81.4,0],sauna:[SAUNA.x,SAUNA.z-7.2,Math.PI],upper:[8.75,4.7,Math.PI/2]};
 let THREE,scene,camera,renderer,started=false,room='atrium',yaw=0,pitch=0,keys=new Set(),walls=[],targets=[],textureLoader,dialog=$('detail'),productsPromise,projected=[],outlooks=[],gardenPlants=[],gardenWater=null;
 const el=(tag,cls,text)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(text)a.textContent=text;return a};
 const touchMoves=new Map();let sceneGesture=null,holdTimer=null;
@@ -3694,7 +3694,7 @@ function walkable(x,z,planning=false){
  const d=Math.hypot(x,z-DOME.z),inDoor=Math.abs(x)<2.26&&z<DOME.z&&z>8.6;
  if(!inDoor&&Math.abs(d-DOME.r)<.43)return false;
  if((x/5.65)**2+((z+44)/7.65)**2<1)return false;
- if((!planning&&(saunaDoorBlocked(x,z,r)||grandEntranceBlocked(x,z,r)))||saunaBenchBlocked(x,z,r)||v9SculptureBlocked(x,z,r))return false;
+ if((!planning&&(saunaDoorBlocked(x,z,r)||grandEntranceBlocked(x,z,r)))||saunaBenchBlocked(x,z,r))return false;
  return !walls.some(b=>b.radius!==undefined?Math.hypot(x-b.cx,z-b.cz)<b.radius+r:x>b.x0-r&&x<b.x1+r&&z>b.z0-r&&z<b.z1+r)
 }
 function getArtworkOrbitCandidate(){
@@ -3871,7 +3871,7 @@ function restoreRoomLink(){
    yaw=heading;pitch=0;camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);return true;
   }
  }
- level=0;escapeActive=false;camera.position.set(0,1.68,0);return false;
+ level=0;escapeActive=false;camera.position.set(places.atrium[0],1.68,places.atrium[1]);return false;
 }
 function restoreGalleryVisit(){
  const v=savedVisit;if(!v||![-1,0,1,2].includes(v.floor)||![v.x,v.y,v.z,v.yaw,v.pitch,v.fov].every(Number.isFinite)||Math.abs(v.x)>60||Math.abs(v.z)>83.1)return false;
@@ -3976,7 +3976,7 @@ async function start(){
   await assetsReady;galleryLoadingManager=null;
   galleryProgress(77,'Preparing shop images…');await preloadShopAssets();lastMaterialScanFloor=null;lastLibraryLighting=-1;activeLightLevel='';
   galleryProgress(86,assetErrors?'Preparing the gallery with available images…':'Preparing lighting and reflections…');await paintLoading();
-  resize();window.addEventListener('resize',resize);camera.position.set(0,1.68,0);if(!(new URL(location.href).searchParams.get('resumeMps')==='1'&&restoreGalleryVisit())&&!restoreRoomLink())restoreGalleryVisit();controls();if(liftTravel&&(liftTravel.from===-1||liftTravel.to===-1))ensureUnderground();prepareGalleryView(performance.now());
+  resize();window.addEventListener('resize',resize);camera.position.set(places.atrium[0],1.68,places.atrium[1]);if(!(new URL(location.href).searchParams.get('resumeMps')==='1'&&restoreGalleryVisit())&&!restoreRoomLink())restoreGalleryVisit();controls();if(liftTravel&&(liftTravel.from===-1||liftTravel.to===-1))ensureUnderground();prepareGalleryView(performance.now());
   // Build shader programs and upload visible assets before exposing the viewport.
   galleryProgress(92,'Preparing the first render…');await paintLoading();
   if(typeof renderer.compileAsync==='function')await renderer.compileAsync(scene,camera);else renderer.compile(scene,camera);
@@ -3990,7 +3990,7 @@ async function start(){
 }
 // V9 environment pass. All additions live in this preview, never the public build.
 const V9_ASSETS='assets/elsewhere-v9/';
-let v9Terrain=null,v9Sky=null,v9Bake=null,v9BakeBusy=false,v9BakeLast=0,v9BakeKey='',v9Skylight=null,v9SculptureCells=new Set(),v9Fountain=null;
+let v9Terrain=null,v9Sky=null,v9Bake=null,v9BakeBusy=false,v9BakeLast=0,v9BakeKey='',v9Skylight=null,v9Fountain=null;
 const v9ModelWarnings=[];
 function v9Texture(file,repeat=false){
  const tex=textureLoader.load(V9_ASSETS+file);tex.colorSpace=THREE.SRGBColorSpace;
@@ -4032,7 +4032,7 @@ function v9Model(source,{height,width,depth,rot=0,tip=0,finish=null}={}){
  let b=new THREE.Box3().setFromObject(model),s=b.getSize(new THREE.Vector3()),k=height?height/s.y:width?width/s.x:depth?depth/s.z:1;
  if(!Number.isFinite(k)||k<=0)throw Error('Invalid model bounds');
  model.scale.multiplyScalar(k);g.updateMatrixWorld(true);b.setFromObject(model);const mid=b.getCenter(new THREE.Vector3());model.position.sub(new THREE.Vector3(mid.x,b.min.y,mid.z));
- g.rotation.y=rot;g.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true;if(finish)o.material=finish;for(const m of Array.isArray(o.material)?o.material:[o.material]){if(m){m.envMapIntensity=.18;if(m.transparent)m.forceSinglePass=true}}}});
+ g.rotation.y=rot;g.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true;if(finish)o.material=finish;for(const m of Array.isArray(o.material)?o.material:[o.material]){if(m){if(!finish)m.envMapIntensity=.18;if(m.transparent)m.forceSinglePass=true}}}});
  g.updateMatrixWorld(true);return g
 }
 function v9Place(source,name,x,y,z,opts,parent=scene,collide=false){
@@ -4043,26 +4043,14 @@ function v9Place(source,name,x,y,z,opts,parent=scene,collide=false){
  if(collide){const shadow=new THREE.Mesh(new THREE.PlaneGeometry(s.x+.3,s.z+.3),softShadow);shadow.rotation.x=-Math.PI/2;shadow.position.set(c.x,y+.013,c.z);scene.add(shadow)}
  return g
 }
-function v9SculptureMap(root){
- // Rasterize only solid geometry below head height. Upper spans do not
- // obstruct movement, and open cells remain genuinely walkable.
- const cell=.16;v9SculptureCells.clear();root.updateMatrixWorld(true);
- const verts=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()];
- root.traverse(o=>{
-  if(!o.isMesh)return;const p=o.geometry.getAttribute('position'),ix=o.geometry.index;if(!p)return;
-  for(let i=0,n=ix?ix.count:p.count;i+2<n;i+=3){
-   for(let j=0;j<3;j++)verts[j].fromBufferAttribute(p,ix?ix.getX(i+j):i+j).applyMatrix4(o.matrixWorld);
-   if(verts.every(v=>v.y>1.92)||verts.every(v=>v.y<.015))continue;
-   const poly=[];for(let j=0;j<3;j++){const a=verts[j],b=verts[(j+1)%3];if(a.y<=1.92)poly.push(a.clone());if((a.y<=1.92)!==(b.y<=1.92))poly.push(a.clone().lerp(b,(1.92-a.y)/(b.y-a.y)))}
-   if(!poly.length)continue;
-   const loX=Math.floor(Math.min(...poly.map(v=>v.x))/cell),hiX=Math.floor(Math.max(...poly.map(v=>v.x))/cell),loZ=Math.floor(Math.min(...poly.map(v=>v.z))/cell),hiZ=Math.floor(Math.max(...poly.map(v=>v.z))/cell);
-   for(let x=loX;x<=hiX;x++)for(let z=loZ;z<=hiZ;z++)v9SculptureCells.add(x+','+z)
-  }
- });
-}
-function v9SculptureBlocked(x,z,r=.33){
- if(!v9SculptureCells.size||Math.abs(x)>6||Math.abs(z)>6)return false;
- const c=.16;for(let i=Math.floor((x-r)/c);i<=Math.floor((x+r)/c);i++)for(let j=Math.floor((z-r)/c);j<=Math.floor((z+r)/c);j++)if(v9SculptureCells.has(i+','+j)&&Math.hypot(Math.max(i*c-x,0,x-(i+1)*c),Math.max(j*c-z,0,z-(j+1)*c))<=r)return true;return false;
+// The central installation is deliberately traversable: no collision grid,
+ // no AABB, no physical footprint in the navigation system.
+function v9SculptureShadow(){
+ const map=v9Texture('sculpture-shadow-v91.webp');
+ const mat=new THREE.MeshBasicMaterial({map,transparent:true,opacity:.85,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,toneMapped:false});
+ const shadow=new THREE.Mesh(new THREE.PlaneGeometry(12,12),mat);
+ shadow.rotation.x=-Math.PI/2;shadow.position.set(0,.014,0);
+ shadow.name='Baked central steel sculpture floor shadow';shadow.castShadow=false;shadow.receiveShadow=false;scene.add(shadow);
 }
 function v9TheatrePanels(){
  const theatre=ugRooms.theatre;if(!theatre)return;
@@ -4079,9 +4067,11 @@ function v9Plants(source){
  // All seven varieties around the sauna privacy screens, without blocking the pod, gate or bench exits.
  const saunaSlots=[[-3.97,0,-3.65,.85,.2],[3.91,0,-3.65,1.10,1.6],[-4.0,0,-.96,.72,2.1],[4.0,0,-.80,.96,3.8],[-3.90,0,3.53,.81,4.2],[3.90,0,3.53,1.18,5.1],[2.95,0,5.72,.66,.8]];
  for(let i=0;i<types.length;i++){const a=saunaSlots[i%saunaSlots.length];put(i,a[0],.115,a[2],a[3],a[4],saunaRoot)}
- // Plants share geometry/textures with the sauna kit; only a few in other rooms.
- for(const [i,x,z,h,rot] of [[0,-8.6,3.4,1.34,.4],[1,-8.6,-3.4,1.10,1.1],[3,8.6,-3.3,1.25,2.3],[6,5.8,7.8,1.01,3.4],[2,11.8,-7.7,.74,.5],[4,28.0,7.5,1.02,1.6]])put(i,x,0,z,h,rot);
- for(const [i,x,z,h,rot] of [[1,-5.7,-5.6,.93,.6],[5,4.5,-5.8,1.12,2.5]])put(i,x,LEVEL*2,z,h,rot);
+ // Triple the original indoor plant heights, concentrating them in room
+ // corners / perimeter bays, not in portal approaches or on the lift landing.
+ for(const [i,x,z,h,rot] of [[0,-8.1,-7.0,4.02,.4],[1,-7.9,6.9,3.30,1.1],[3,7.85,-7.0,3.75,2.3],[6,5.45,7.1,3.03,3.4],[2,12.0,7.2,2.22,.5],[4,26.8,7.05,3.06,1.6]])put(i,x,0,z,h,rot);
+ // Library's 'corners' are the curved glass perimeter, clear of the balcony route.
+ for(const [i,x,z,h,rot] of [[1,-5.25,-4.75,2.79,.6],[5,5.30,-4.65,3.36,2.5]])put(i,x,LEVEL*2,z,h,rot);
 }
 function v9FountainWater(model){
  const group=new THREE.Group();group.position.set(0,.15,-44);group.name='Fountain water - one GPU point draw';scene.add(group);
@@ -4105,20 +4095,25 @@ function v9UpdateFountain(now){
 async function loadV9Assets(){
  // Use the same Three module as the existing renderer through the page import map.
  v9TheatrePanels();let Loader;try{Loader=(await import('https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/GLTFLoader.js')).GLTFLoader}catch(e){console.warn('V9 model loader unavailable',e);return}
- const loader=new Loader(galleryLoadingManager),names=['sculpture','sofa-a','sofa-b','lift-panel','atrium-table','library-table','plants','fountain'];
+ const loader=new Loader(galleryLoadingManager),names=['sculpture-v91','lift-panel','atrium-table','library-table','plants','fountain'];
  const results=await Promise.allSettled(names.map(async n=>[n,(await loader.loadAsync(V9_ASSETS+n+'.glb')).scene]));
  const assets={};results.forEach((v,i)=>{if(v.status==='fulfilled')assets[v.value[0]]=v.value[1];else{v9ModelWarnings.push(names[i]);console.warn('V9 model unavailable',names[i],v.reason)}});
  const use=(key,fn)=>{try{if(assets[key])fn(assets[key]);}catch(e){v9ModelWarnings.push(key);console.warn('V9 model placement skipped',key,e)}};
- use('sculpture',a=>{
-  const g=v9Place(a,'Five metre walk-through atrium sculpture',-1.6,0,1.25,{height:5,tip:-Math.PI/2,finish:material(0xc3b9a2,.52,.24,{side:THREE.DoubleSide})});
-  v9SculptureMap(g);floorShadow(-1.6,1.25,3.6,2.9);
-  // One existing architectural sculpture accent, no shadow map.
-  const l=new THREE.SpotLight(0xffe6c6,85,11,Math.PI/5,.8,2);l.position.set(-5.1,5.75,3.7);l.target.position.set(-1.6,2.3,1.25);l.userData.sculptureAccent=true;l.castShadow=false;scene.add(l,l.target);interiorLights.push([l,85]);
+ use('sculpture-v91',a=>{
+  // True centre, 1.05m above the upper gallery floor. Slender members
+  // are already baked into the new GLB; the entire installation is walk-through.
+  const steel=material(0xc0c7ca,.31,.67,{side:THREE.DoubleSide,envMapIntensity:.80});
+  v9Place(a,'8.7m walk-through satin steel sculpture',0,0,0,{height:8.7,finish:steel});
+  v9SculptureShadow();
+  const l=new THREE.SpotLight(0xfff4e8,85,13,Math.PI/5,.8,2);l.position.set(-5.1,5.75,3.7);l.target.position.set(0,3.4,0);l.userData.sculptureAccent=true;l.castShadow=false;scene.add(l,l.target);interiorLights.push([l,85]);
  });
- const woven=surfaceMap('library-woven',()=>wood.map),sofaMatA=material(0x9ca5a0,.92,0,{map:woven}),sofaMatB=material(0xc6b7a3,.92,0,{map:woven});
- for(const [key,x,z,rot,finish] of [['sofa-a',-8.6,-6.2,Math.PI/2,sofaMatA],['sofa-b',-8.6,6.1,Math.PI/2,sofaMatB],['sofa-a',8.6,-6.2,-Math.PI/2,sofaMatA],['sofa-b',5.9,7.6,Math.PI,sofaMatB]])use(key,a=>v9Place(a,'Atrium sofa',x,0,z,{width:2.55,rot,finish},scene,'ground'));
  use('atrium-table',a=>v9Place(a,'Atrium corner table',-5.8,0,-7.35,{height:.76},scene,'ground'));
- use('lift-panel',a=>v9Place(a,'Three quarter height lift relief',8.76,LEVEL*.125,2.824,{height:LEVEL*.75,rot:Math.PI},scene));
+ use('lift-panel',a=>{
+  // 3.40m tall (was 5.74m), centred on the lift side, wholly within the
+  // pier's free width before the shop wall at x=9.85. Back is flush with z=2.87.
+  const panel=v9Place(a,'Reduced lift side relief',8.42,.58,2.82,{height:3.40,rot:Math.PI},scene);
+  const b=new THREE.Box3().setFromObject(panel);panel.position.z+=2.862-b.max.z;
+ });
  use('library-table',a=>v9Place(a,'Round table beside balcony',2.45,LEVEL*2,-6.15,{height:.76},scene,'library'));
  use('plants',v9Plants);
  use('fountain',a=>{const g=v9Place(a,'Three figures fountain',0,.02,-44,{width:7.8});v9FountainWater(g)});
