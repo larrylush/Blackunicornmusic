@@ -1878,7 +1878,7 @@ function furnitureBox(w,h,d,r,detail,mat,x,y,z,parent){
  const soft=!!mat.userData.weave,n=2*detail+(soft?2:1),geo=new THREE.BoxGeometry(1,1,1,n,n,n),p=geo.attributes.position,no=geo.attributes.normal,uv=geo.attributes.uv;
  const hw=w/2,hh=h/2,hd=d/2; r=Math.min(r,hw*.96,hh*.96,hd*.96);
  const remap=(v,half)=>{const i=Math.round((v+.5)*n);return i<=detail?-half+r*i/detail:soft&&i===detail+1?0:half-r*(n-i)/detail};
- const scale=mat.userData.weave?12:mat.userData.leather?5:mat.userData.wood?.55:1,faceCount=(n+1)*(n+1);
+ const scale=mat.userData.weave?(mat.userData.weaveScale||12):mat.userData.leather?5:mat.userData.wood?.55:1,faceCount=(n+1)*(n+1);
  for(let i=0;i<p.count;i++){
   const a=remap(p.getX(i),hw),b=remap(p.getY(i),hh),c=remap(p.getZ(i),hd);
   const u=THREE.MathUtils.clamp(a,-hw+r,hw-r),v=THREE.MathUtils.clamp(b,-hh+r,hh-r),q=THREE.MathUtils.clamp(c,-hd+r,hd-r);
@@ -1901,7 +1901,8 @@ function wovenUpholstery(){
   im.data[k]=v;im.data[k+1]=v;im.data[k+2]=v;im.data[k+3]=255;
  }
  ctx.putImageData(im,0,0);const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
- const fabric=material(0xbeb3a4,.94,0,{map,bumpMap:map,bumpScale:.00028,envMapIntensity:.22});fabric.userData.weave=true;return fabric
+ const cloth=surfaceMap('library-woven',()=>map);
+ const fabric=material(0xffffff,.94,0,{map:cloth,bumpMap:cloth,bumpScale:.00028,envMapIntensity:.22});fabric.userData.weave=true;fabric.userData.weaveScale=2.2;return fabric
 }
 // Batch the high-detail furniture by material and interaction target. This
 // keeps the shader and draw-call cost of the new furniture close to the old one.
@@ -2001,8 +2002,9 @@ function buildLibrary(){
  for(const a of [TERRACE_A-TERRACE_GAP,TERRACE_A+TERRACE_GAP]){const points=[1,1.26].map(r=>new THREE.Vector3(9.8*r*Math.cos(a),y+1.16,8.75*r*Math.sin(a)));tube(points,.06,metal);const v=[points[0].x,y+.05,points[0].z,points[1].x,y+.05,points[1].z,points[0].x,y+1.12,points[0].z,points[1].x,y+1.12,points[1].z];surface(v,[0,1,2,2,1,3],glass,null,false);const post=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,1.15,10),metal);post.position.set(points[1].x,y+.58,points[1].z);scene.add(post)}
  // A single, purpose-built walnut library cabinet. Solid beveled timber,
  // recessed black plinth, divided bays, and individually bound volumes.
- const shelfMat=wood.clone();shelfMat.color.set(0xd2c7b9);shelfMat.roughness=.87;shelfMat.roughnessMap=null;shelfMat.normalScale.set(.09,.09);shelfMat.envMapIntensity=.20;shelfMat.userData.wood=true;
- const rearMat=shelfMat.clone();rearMat.color.set(0xb1a69a);const bookTrim=material(0x332c27,.69),pageMat=material(0xc9bd9e,.96);
+ const shelfMap=surfaceMap('library-walnut',()=>wood.map);
+ const shelfMat=material(0xffffff,.87,0,{map:shelfMap,envMapIntensity:.20});shelfMat.userData.wood=true;
+ const rearMat=shelfMat.clone();rearMat.color.set(0xc3b9ab);const bookTrim=material(0x332c27,.69),pageMat=material(0xc9bd9e,.96);
  const g=new THREE.Group(),x=-.8,z=7.65,rot=Math.PI,w=5.15,d=.67;g.name='bespoke-walnut-bookcase';g.position.set(x,y,z);g.rotation.y=rot;scene.add(g);libraryBlock(x,z,rot,w,d);
  furnitureContact(g,w+.38,d+.3);
  const cabinet=(ww,hh,dd,r,xx,yy,zz,mat=shelfMat)=>furnitureBox(ww,hh,dd,r,2,mat,xx,yy,zz,g);
@@ -2024,28 +2026,19 @@ function buildLibrary(){
   const label=makePlane(bw-.025,bookH-.025,titleMat,xx,base+bookH*.50,.166,0,g);label.userData.book=book;targets.push(label);
   for(const oy of [.10,.23,bookH-.11]){const band=box(.049,.019,thick+.035,xx-bw/2+.011,base+oy,.095,cover,{parent:g,shadow:false});band.userData.book=book;targets.push(band)}
  }
- // Three small groups of unlabelled decorative volumes beneath the readable books.
- // Vary the thickness, height and muted jewel tones; use small book-shaped solids.
- for(let bay=0;bay<3;bay++){
-  let cx=(bay-1)*w/3-.54;
-  for(let j=0;j<6;j++){
-   const bw=.105+.062*((j*7+bay*3)%5)/4,bh=.51+.26*((j*3+bay)%7)/6,dep=.36+.045*(j%3),color=bindings[(j+bay*2)%colors.length];
-   cx+=bw/2;
-   // Real page blocks and paired leather boards with rounded, ribbed spines.
-   box(bw-.023,bh-.035,dep-.045,cx,.242+bh*.5,.014,pageMat,{parent:g});
-   for(const side of [-1,1])box(.014,bh,dep,cx+side*(bw/2-.007),.242+bh*.5,.035,color,{parent:g});
-   furnitureBox(bw,bh,.068,.015,1,color,cx,.242+bh*.5,.035+dep*.5-.026,g);
-   for(const pos of [.09,bh*.32,bh*.67,bh-.085]){
-    box(bw*.96,.018,.012,cx,.242+pos,.035+dep*.5+.009,color,{parent:g,shadow:false});
-    box(bw*.76,.006,.003,cx,.242+pos+.023,.035+dep*.5+.011,accent,{parent:g,shadow:false});
-   }
-   cx+=bw/2+.017;
-  }
+ // Three unique photographic book-spine rows on the lower shelf, with
+ // genuine alpha gaps. The six interactive 3D titles above remain unchanged.
+ for(const [bay,id] of ['01','03','04'].entries()){
+  const map=surfaceMap('library-books-'+id,()=>null,false);
+  const booksMat=material(0xffffff,.88,0,{map,alphaTest:.35,envMapIntensity:.14});
+  const rowW=1.59,rowH=rowW*900/2048;
+  const row=makePlane(rowW,rowH,booksMat,(bay-1)*w/3,.242+rowH/2,.22,0,g);
+  row.name='Decorative photographic bookshelf '+id;row.receiveShadow=true;row.castShadow=false;
  }
  batchFurniture(g);
  // One designed three-seat upholstered sofa, with rounded tailored cushions,
  // layered back and arm upholstery, woven material, discreet recessed base.
- const fabric=wovenUpholstery(),baseFabric=fabric.clone();baseFabric.color.set(0xa69b8c);baseFabric.userData.weave=true;
+ const fabric=wovenUpholstery(),baseFabric=fabric.clone();baseFabric.color.set(0xdbd1c4);baseFabric.userData.weave=true;
  const seamMat=material(0x948678,.89),feet=material(0x373431,.48,.42);
  for(const [x,z,rot] of [[0,2.7,Math.PI]]){
   const sofa=new THREE.Group();sofa.name='tailored-three-seat-sofa';sofa.position.set(x,y,z);sofa.rotation.y=rot;scene.add(sofa);libraryBlock(x,z,rot,3.18,1.38);furnitureContact(sofa,3.6,1.75);
@@ -2068,7 +2061,7 @@ function buildLibrary(){
    const line=[[-.29,.43,.475],[-.18,.43,.499],[0,.43,.507],[.18,.43,.499],[.29,.43,.475]].map(([a,b,c])=>new THREE.Vector3(xx+a,b,c));
    tube(line,.008,seamMat,sofa);
   }
-  const pillowMat=fabric.clone();pillowMat.color.set(0x8e9b90);pillowMat.userData.weave=true;
+  const pillowMat=fabric.clone();pillowMat.map=surfaceMap('library-linen',()=>fabric.map);pillowMat.bumpMap=pillowMat.map;pillowMat.color.set(0x98aa9b);pillowMat.userData.weave=true;
   const left=pad(.47,.47,.18,.086,4,-1.02,.92,-.13,pillowMat);left.rotation.set(-.19,-.16,-.19);
   const right=pad(.44,.44,.17,.081,4,1.03,.90,-.12,pillowMat);right.rotation.set(-.18,.14,.18);batchFurniture(sofa);
  }
@@ -2085,7 +2078,7 @@ function buildLibrary(){
  // A low walnut magazine table beside the sofa, with the real MPS card deck.
  {
   const x=-2.30,z=2.42,g=new THREE.Group();g.name='Modern Producer Strategies card table';g.position.set(x,y,z);scene.add(g);libraryBlock(x,z,0,.92,.72);furnitureContact(g,1.08,.88);
-  const walnut=shelfMat.clone();walnut.color.set(0x9b7758);walnut.roughness=.86;
+  const walnut=shelfMat.clone();walnut.color.set(0xe4cfb3);walnut.roughness=.86;
   furnitureBox(.92,.065,.72,.035,3,walnut,0,.535,0,g);
   furnitureBox(.78,.045,.58,.018,2,walnut,0,.16,0,g);
   for(const xx of [-.38,.38])for(const zz of [-.28,.28])box(.065,.52,.065,xx,.26,zz,feet,{parent:g});
