@@ -214,7 +214,7 @@ function warmMeditationGarden(){
  gardenFrame=document.createElement('iframe');gardenFrame.id='meditation-viewer';gardenFrame.title='Elsewhere meditation garden';
  gardenFrame.allow='autoplay; fullscreen';gardenFrame.allowFullscreen=true;gardenFrame.tabIndex=-1;
  gardenFrame.setAttribute('aria-hidden','true');
- gardenFrame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:10000;opacity:0;pointer-events:none;background:#101914;';
+ gardenFrame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:10000;visibility:hidden;opacity:0;pointer-events:none;background:#101914;';
  gardenFrame.addEventListener('load',()=>{
   try{
    if(gardenRequested||gardenPrewarmRequested)gardenFrame.contentWindow.__garden?.startGraphics?.();
@@ -239,7 +239,7 @@ function gardenEntryFailed(reason){
  if(gardenRequested){
   console.warn('Meditation garden:',reason||'Graphics startup failed');
   gardenRequested=false;clearMovement();
-  if(gardenFrame){gardenFrame.style.opacity='0';gardenFrame.style.pointerEvents='none'}
+  if(gardenFrame){gardenFrame.style.opacity='0';gardenFrame.style.visibility='hidden';gardenFrame.style.pointerEvents='none'}
   if($('meditation-seat'))$('meditation-seat').textContent='Retry pond';
  }
 }
@@ -249,7 +249,7 @@ function revealMeditationGarden(){
  if(gardenLoadTimer!==null){clearTimeout(gardenLoadTimer);gardenLoadTimer=null}
  gardenRequested=false;gardenActive=true;clearMovement();guidedWalk=null;artworkOrbit=null;
  saveGalleryClock();updateAmbience(0);updatePondAudio();
- gardenFrame.style.transition='none';gardenFrame.style.opacity='1';gardenFrame.style.pointerEvents='auto';gardenFrame.removeAttribute('aria-hidden');gardenFrame.tabIndex=0;
+ gardenFrame.style.transition='none';gardenFrame.style.visibility='visible';gardenFrame.style.opacity='1';gardenFrame.style.pointerEvents='auto';gardenFrame.removeAttribute('aria-hidden');gardenFrame.tabIndex=0;
  gardenFrame.contentWindow.__gardenPlayer?.activate();if(!upstreamAudio)gardenFrame.contentWindow.__gardenPlayer?.setGain(null,1);gardenFrame.contentWindow.__garden?.setView(0,-10);
  gardenFrame.focus();$('meditation-seat').textContent='Sit by the pool';
 }
@@ -261,7 +261,7 @@ function enterMeditationGarden(){
  // Make the loading iframe visible so its first animation frame cannot be
  // deferred simply because it is transparent. The gallery pauses drawing
  // while the requested pond is loading; its audio bridge remains resident.
- frame.style.transition='none';frame.style.opacity='1';frame.style.pointerEvents='none';showGardenCancel();
+ frame.style.transition='none';frame.style.visibility='visible';frame.style.opacity='1';frame.style.pointerEvents='none';showGardenCancel();
  $('meditation-seat').textContent='Preparing pond…';
  requestGardenGraphics();
  gardenLoadTimer=setTimeout(()=>{
@@ -292,7 +292,7 @@ function fadeGardenReturn(){
  if(!gardenReturnPending||!gardenFrame)return;
  gardenReturnPending=false;const f=gardenFrame,duration=matchMedia('(prefers-reduced-motion: reduce)').matches?80:750;
  f.style.transition='opacity '+duration+'ms ease-in-out';
- let finished=false;const finish=()=>{if(finished||!gardenReturning)return;finished=true;gardenReturning=false;updateMeditationControl();f.style.pointerEvents='none';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.style.transition='none';clearMovement();window.focus();renderer?.domElement?.focus?.({preventScroll:true});};
+ let finished=false;const finish=()=>{if(finished||!gardenReturning)return;finished=true;gardenReturning=false;updateMeditationControl();f.style.pointerEvents='none';f.style.visibility='hidden';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.style.transition='none';clearMovement();window.focus();renderer?.domElement?.focus?.({preventScroll:true});};
  f.addEventListener('transitionend',finish,{once:true});setTimeout(finish,duration+160);
  // Set opacity after the destination frame has been submitted.
  requestAnimationFrame(()=>{if(gardenReturning)f.style.opacity='0'});
@@ -3936,15 +3936,18 @@ function isolateSaunaView(){
   saunaIsolationReady=true;
  }
  const inside=level===0&&!liftTravel&&isSaunaInterior(camera.position.x,camera.position.z);
- if(inside)camera.layers.set(4);
- return inside;
+ // Restore the exterior *before* light can pass through an opening door.
+ // During a sound journey the door is held shut and the room stays isolated.
+ const isolated=inside&&(!!journey||(!saunaDoorManual&&saunaDoorOpen<=.015));
+ if(isolated)camera.layers.set(4);
+ return isolated;
 }
 function frame(now){requestAnimationFrame(frame);if(!started||document.hidden||gardenActive||gardenRequested){last=now;return}const elapsed=now-(last||now),dt=Math.min(.05,elapsed/1000);last=now;if(elapsed>180&&elapsed<3500&&!dialog.open&&!liftTravel&&!lastRenderLift)markRenderBusy(300);updateRenderBusy(now);
  if(guideStatusUntil&&now>=guideStatusUntil){guideStatusUntil=0;showGuideStatus('');guideStatusUntil=0}
  if(guidedWalk)advanceGuidedWalk(dt);else if(artworkOrbit)advanceArtworkOrbit(dt);
  if(!gardenReturning&&!guidedWalk&&!artworkOrbit&&!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
  camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
- if(journey){updateGalleryMusic(dt);updateAmbience(dt);updatePondAudio();renderJourney(now,dt);return}if(!galleryWarmPrepared&&elapsed<25)prepareGalleryWarmQueue();if(elapsed<25&&!journeyStarting&&!isSaunaInterior(camera.position.x,camera.position.z))warmGalleryTexture();updateLift(now,liftTravel?Math.min(.2,elapsed/1000):dt);updateUgDoors(dt);const p=camera.position;setRoom(currentGalleryRoom());updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();updateSculptureLighting(dt);saveGalleryVisit();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}const saunaIsolated=isolateSaunaView();if(!dialog.open){const zone=(room==='garden'||room==='meditation'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const inLift=!!liftTravel,wasLift=lastRenderLift;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone);lastRenderMask=mask;lastRenderZone=zone;lastRenderLift=inLift;if(transition&&!inLift&&!wasLift){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly&&!saunaIsolated){pondReflection?.sampleFrame(elapsed);pondReflection?.refresh(camera)}scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);if(ug.below&&!escapeActive&&(room==='underground'||room==='extra'||inLift||room==='lift'||(room==='theatre'&&ugDoors.some(d=>Math.abs(d.x+12.08)<.2&&d.open>.015)))){ugMarbleReflection?.sampleFrame(elapsed);ugMarbleReflection?.refresh(camera,false,inLift||room==='lift'||room==='theatre')}renderer.render(scene,camera);if(gardenReturnPending)fadeGardenReturn();window.ElsewhereVision?.paint(renderer.domElement);if(!projectionOnly&&!ug.below&&!inLift)updateProjected();else if(ug.below||inLift)for(const a of projected)if(a.img.style.display!=='none')a.img.style.display='none'}
+ if(journey){updateGalleryMusic(dt);updateAmbience(dt);updatePondAudio();renderJourney(now,dt);return}if(!galleryWarmPrepared&&elapsed<25)prepareGalleryWarmQueue();if(elapsed<25&&!journeyStarting&&!isSaunaInterior(camera.position.x,camera.position.z))warmGalleryTexture();updateLift(now,liftTravel?Math.min(.2,elapsed/1000):dt);updateUgDoors(dt);const p=camera.position;setRoom(currentGalleryRoom());updateSlidingDoors(dt);updatePostcardRack(dt);updateSunleaf(dt);updateSeatUI();updateArtworkOrbitUI();syncReadingLamp();updateGalleryMusic(dt);updateAmbience(dt);updateGarden(now);updateOutlooks();updateDome(dt,now);updateCameraFov(dt);updatePondAudio();updateLightVisibility();updateSculptureLighting(dt);saveGalleryVisit();const domeDoor=slidingDoors[0],projectionOnly=level===0&&domeInside&&p.z>15.2&&domeDoor&&!domeDoor.want&&domeDoor.open<.02;const ug=updateUnderground();if(ug.pending)return;camera.layers.set(ug.below?3:projectionOnly?2:0);if(ug.needed&&(ug.nearExit||escapeActive)){camera.layers.enable(3);if(escapeActive&&camera.position.y>-1.8)camera.layers.enable(0)}const saunaIsolated=isolateSaunaView();if(!dialog.open){const zone=(room==='garden'||room==='meditation'||room==='sauna')?'garden':room==='escape'?'escape':'interior',mask=camera.layers.mask;const inLift=!!liftTravel,wasLift=lastRenderLift;const transition=lastRenderMask!==null&&(mask!==lastRenderMask||zone!==lastRenderZone),saunaTransition=transition&&(lastRenderMask===(1<<4)||mask===(1<<4));lastRenderMask=mask;lastRenderZone=zone;lastRenderLift=inLift;if(transition&&!inLift&&!wasLift&&!saunaTransition){markRenderBusy(300);return}if(level===0&&!liftTravel&&!projectionOnly&&!saunaIsolated){pondReflection?.sampleFrame(elapsed);pondReflection?.refresh(camera)}scene.background.set(ug.below&&!escapeActive?0x101416:0xc9dce7);if(ug.below&&!escapeActive&&(room==='underground'||room==='extra'||inLift||room==='lift'||(room==='theatre'&&ugDoors.some(d=>Math.abs(d.x+12.08)<.2&&d.open>.015)))){ugMarbleReflection?.sampleFrame(elapsed);ugMarbleReflection?.refresh(camera,false,inLift||room==='lift'||room==='theatre')}renderer.render(scene,camera);if(gardenReturnPending)fadeGardenReturn();window.ElsewhereVision?.paint(renderer.domElement);if(!projectionOnly&&!ug.below&&!inLift)updateProjected();else if(ug.below||inLift)for(const a of projected)if(a.img.style.display!=='none')a.img.style.display='none'}
 }
 // Loading progress is driven by actual preparation phases and tracked assets.
 let galleryLoadingManager=null,loadingPercent=0,returningGallery=false;
