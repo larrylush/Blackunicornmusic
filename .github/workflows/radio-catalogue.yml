@@ -1,0 +1,38 @@
+name: Refresh radio catalogue
+on:
+  push:
+    branches: [nov26]
+    paths:
+      - 'arcade-music/**'
+      - '.github/workflows/radio-catalogue.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: radio-catalogue
+  cancel-in-progress: false
+jobs:
+  catalogue:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: nov26
+      - name: Generate catalogue
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          folder = Path('arcade-music')
+          extensions = {'.mp3','.wav','.m4a','.aac','.aif','.aiff','.flac'}
+          names = sorted(p.name for p in folder.iterdir() if p.is_file() and p.suffix.lower() in extensions)
+          (folder / 'tracks.json').write_text(json.dumps(names, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+          PY
+      - name: Commit catalogue
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add arcade-music/tracks.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Refresh radio track catalogue"
+          git push origin HEAD:nov26

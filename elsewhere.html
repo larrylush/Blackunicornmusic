@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="description" content="Elsewhere — ambient music, deep listening, fiction and art from Black Unicorn Music.">
+<meta name="theme-color" content="#101a22">
+<title>Elsewhere — Black Unicorn Music</title>
+<style>
+:root{color-scheme:dark;--ink:#091219;--text:#eef2ec;--muted:#a3b8ba;--line:#c5e3df26;--accent:#cbede0;--serif:Georgia,'Times New Roman',serif}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:20px}body{margin:0;color:var(--text);background:var(--ink);font:15px/1.6 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button,a,input,select{-webkit-tap-highlight-color:transparent}a{color:inherit;text-decoration:none}button,select{font:inherit;color:inherit;cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #e4f9ef;outline-offset:5px}button:disabled{opacity:.5;cursor:not-allowed}[hidden]{display:none!important}.wrap{max-width:1220px;margin:auto;padding-inline:clamp(20px,5vw,72px)}
+.scene{min-height:100svh;position:relative;display:flex;flex-direction:column;isolation:isolate;overflow:hidden;background:#142b36}/* A live, procedural WebGL world. Static fallback only if graphics are unavailable. */
+.visual-stage{position:absolute;inset:0;z-index:-3;overflow:hidden;background:#142b36;pointer-events:none}
+#visual-fallback{position:absolute;inset:0;background:url('assets/images/elsewhere-landscape.webp') center/cover no-repeat}
+#visual-canvas,#visual-canvas-2d{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity 1s}
+.visual-stage.ready:not([data-engine="canvas"]) #visual-canvas,.visual-stage.ready[data-engine="canvas"] #visual-canvas-2d{opacity:1}
+.scene::before{content:"";position:absolute;inset:0;z-index:-2;background:linear-gradient(90deg,rgba(5,14,21,.68),rgba(7,18,24,.22) 57%,rgba(7,18,24,.02)),linear-gradient(0deg,#091219,rgba(9,18,25,.07) 48%,rgba(9,18,25,.19));transition:background .3s}
+.scene::after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 68% 42%,#c6ebdb07,transparent 58%);pointer-events:none}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}#visual-canvas,#visual-canvas-2d{transition:none!important}}
+.top{width:100%;display:flex;justify-content:space-between;align-items:center;padding-top:27px;padding-bottom:24px;gap:12px}.brand{display:inline-flex;align-items:center;gap:10px;font-size:10px;font-weight:650;line-height:1.15;letter-spacing:.16em}.brand img{height:34px;width:34px;object-fit:contain;filter:grayscale(1);border-radius:50%}.top nav{display:flex;align-items:center;gap:24px;font-size:12px;color:#e3e9e7;letter-spacing:.06em}.top nav a:hover,.text-button:hover{color:#fff;text-decoration:underline;text-underline-offset:5px}
+.hero{width:100%;flex:1;display:grid;align-content:center;justify-items:start;padding-block:clamp(48px,8vw,125px);padding-bottom:clamp(48px,6vw,82px)}.kicker{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:#d0dfda;margin:0 0 15px}.hero h1{font:400 clamp(68px,11vw,154px)/.93 var(--serif);letter-spacing:-.075em;margin:0 0 24px;text-shadow:0 3px 30px #04141855}.hero .sub{font:400 clamp(22px,3vw,34px)/1.2 var(--serif);margin:0 0 13px;color:#f4f4ec}.hero .intro{color:#c7d7d4;margin:0 0 30px;max-width:430px;font-size:16px}.primary{display:inline-flex;gap:13px;align-items:center;justify-content:center;min-height:50px;border:0;border-radius:100px;padding:12px 25px;background:#d7eee3;color:#132b29;font-weight:650}.primary:hover{background:#fff}.primary .triangle{font-size:16px}.hero-controls{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.text-button{background:none;border:0;padding:10px 0;color:#dce7e2;font-size:13px}.little-note{font-size:12px;color:#b9cccb;margin:12px 0 0}
+/* Scene chooser remains available in the listening view and the visual lounge. */
+.visual-controls{margin-top:22px;display:grid;gap:8px;max-width:100%;width:fit-content}
+.visual-title{color:#c3d6d3;font-size:10px;font-weight:650;letter-spacing:.15em;text-transform:uppercase}
+.worlds{display:flex;flex-wrap:wrap;gap:6px;max-width:100%;width:fit-content}
+.worlds button,.scene-next{border:1px solid #d5e7e53b;background:#0818207a;min-height:33px;padding:6px 12px;border-radius:100px;font-size:12px;line-height:1.35;color:#e3eeea;transition:background .2s,border-color .2s;white-space:nowrap;backdrop-filter:blur(8px)}
+.worlds button:hover,.scene-next:hover{background:#d7eee326;border-color:#d7eee3}
+.worlds button[aria-pressed=true]{background:#d7eee3;color:#132b29;border-color:#d7eee3;font-weight:650}
+.scene-meta{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;color:#c6d9d4;font-size:12px;min-height:30px}.drift-speed{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}.drift-speed input{width:85px}.abstract-style{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.abstract-style select{border:1px solid #d5e7e53b;background:#102329;color:#e3eeea;border-radius:100px;padding:4px 9px;font-size:12px;max-width:155px}
+.scene-next{min-height:28px;padding:3px 10px}
+body.lounge .scene::before{background:linear-gradient(0deg,#091219e8 0%,#09121988 21%,#0912190c 52%,#09121925),linear-gradient(90deg,#09121950,transparent 62%)}
+body.lounge .hero h1{font-size:clamp(38px,5vw,67px)!important;margin:0 0 7px!important;opacity:.82}
+body.lounge .hero{padding-block:26px 20px;align-content:end}
+body.lounge .hero-controls{gap:12px}
+body.lounge .visual-controls{margin-top:12px}
+body.lounge .visual-title{display:none}
+body.lounge .radio{backdrop-filter:blur(15px)}
+@media(max-width:470px){.visual-controls{margin-top:16px}.worlds{gap:5px}.worlds button{padding:6px 9px;font-size:11px}.scene-meta{font-size:11px}.scene-next{font-size:11px}}
+.radio-wrap{width:100%;padding-bottom:clamp(22px,4vw,48px)}.radio{display:grid;grid-template-columns:1fr 1.15fr;gap:24px;align-items:center;background:rgba(9,22,29,.76);border:1px solid var(--line);border-radius:20px;padding:clamp(16px,3vw,28px);backdrop-filter:blur(20px);box-shadow:0 15px 70px #0003}.playing{display:flex;align-items:center;gap:17px;min-width:0}.cover{width:90px;aspect-ratio:1;object-fit:cover;border-radius:9px;flex-shrink:0;background:#233c45}.track-name{font:400 clamp(19px,2.2vw,27px)/1.15 var(--serif);margin:3px 0 0;overflow-wrap:anywhere}.artist{font-size:12px;color:#b4c6c3;margin:4px 0}.state{display:flex;align-items:center;gap:7px;letter-spacing:.17em;font-size:10px;text-transform:uppercase;color:#c3dfd5}.dot{width:7px;height:7px;border-radius:50%;background:#7c9e98}.playing-on .dot{background:#c9f3dc;box-shadow:0 0 10px #c9f3dc;text-shadow:0 0 2px #fff}.transport{display:grid;gap:10px}.buttons{display:flex;align-items:center;gap:10px}.round{width:37px;height:37px;display:grid;place-items:center;flex-shrink:0;border:1px solid var(--line);border-radius:50%;background:transparent;font-size:15px}.round:hover,.small:hover{border-color:#d4ede1;background:#ffffff0d}.round.main{width:46px;height:46px;background:#d7eee3;color:#142c2b;border:0;font-size:19px}.round[aria-pressed=true],.small[aria-pressed=true]{color:#e1fff1;border-color:#cfe8dc;background:#cfe8dc22}.timer-tools{margin-left:auto;display:flex;align-items:center;gap:9px}.small{background:none;border:1px solid var(--line);border-radius:50px;padding:6px 12px;font-size:12px;white-space:nowrap}select.small{max-width:112px;background:#102329}.volume{display:flex;align-items:center;gap:5px;font-size:12px;color:#c5d5d0}.volume input{width:68px}.progress{display:flex;align-items:center;gap:9px}.progress span{font-size:11px;color:#b7c8c3;font-variant-numeric:tabular-nums}.progress input{flex:1;min-width:50px}input[type=range]{accent-color:#cdeadd;cursor:pointer;margin:0;height:22px}.feedback{font-size:12px;color:#c8ded4;min-height:1.35em;margin:0}.section{padding-block:clamp(52px,7vw,85px);border-bottom:1px solid #ffffff0c}.section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:22px;margin-bottom:26px}.section h2{margin:0;font:400 clamp(35px,5vw,56px)/1.08 var(--serif);letter-spacing:-.045em}.section-head p{margin:5px 0 0;color:var(--muted);max-width:470px}.queue{display:grid;grid-template-columns:1fr 1fr;gap:8px 24px}.queue button{display:flex;align-items:center;text-align:left;width:100%;gap:12px;padding:13px 15px;background:#18292e70;border:1px solid #c5e3df13;border-radius:10px;min-width:0}.queue button:hover,.queue button[aria-current=true]{border-color:#9bbfb9a0;background:#28423e75}.queue img{width:44px;height:44px;border-radius:5px;flex-shrink:0;object-fit:cover}.q-copy{flex:1;min-width:0}.q-copy strong{font-weight:550;display:block;font-size:14px;line-height:1.3}.q-copy small{color:var(--muted);font-size:11px;display:block;margin-top:3px;line-height:1.25}.q-icon{color:#cdeadd;font-size:12px}.q-role{display:block;color:var(--accent);font-size:10px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}.albums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}.album{min-width:0}.album a{display:block}.album img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block;background:#23383c;transition:opacity .2s}.album a:hover img{opacity:.8}.album h3{margin:12px 0 3px;font-size:15px;font-weight:550;line-height:1.35}.album p{margin:0;color:var(--muted);font-size:12px}.album .action{margin-top:9px;color:var(--accent);font-size:12px}.bottom{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:36px;color:var(--muted);font-size:12px}.bottom a:hover{text-decoration:underline}
+body.lounge .scene{min-height:100svh}body.lounge .content,body.lounge .bottom,body.lounge .top nav,body.lounge .hero .intro,body.lounge .hero .kicker,body.lounge .hero .sub,body.lounge .hero .little-note,body.lounge .hero .primary{display:none}body.lounge .hero h1{font-size:clamp(64px,9vw,115px);opacity:.83}body.lounge .hero{align-content:end}.close-lounge{display:none}body.lounge .close-lounge{display:inline-block}body.lounge #lounge{display:none}
+@media(min-width:1450px){.hero,.top,.radio-wrap{max-width:1370px}}@media(max-width:850px){.radio{grid-template-columns:1fr;gap:18px}.hero{padding-block:54px}.albums{grid-template-columns:repeat(2,minmax(0,1fr))}.queue{grid-template-columns:1fr}.scene{min-height:100svh}.cover{width:75px}.section-head{align-items:flex-start;flex-direction:column;gap:5px}}
+.buttons{flex-wrap:wrap}
+@media(max-width:470px){.top{padding-top:18px}.top nav{gap:12px;font-size:11px}.top nav a:first-child{display:none}.hero h1{font-size:clamp(58px,15vw,80px)}.hero .sub{font-size:23px}.hero .intro{font-size:14px}.hero{padding-block:42px}.hero-controls{gap:12px}.radio{padding:14px;gap:12px}.round{width:32px;height:32px}.round.main{width:42px;height:42px}.buttons{gap:6px}.timer-tools{gap:7px}.volume input{width:48px}.small{padding:5px 8px}select.small{max-width:90px}.radio-wrap{padding-bottom:20px}.albums{gap:16px 12px}.album h3{font-size:14px}.bottom{align-items:flex-start;flex-direction:column}}
+
+/* Compact mobile listening view; lounge and desktop remain unchanged. */
+@media(max-width:600px){
+body:not(.lounge) .top{padding-block:14px;}
+body:not(.lounge) .top nav{display:none}
+body:not(.lounge) .hero{align-content:end;padding-block:24px 18px;}
+body:not(.lounge) .hero h1{font-size:clamp(48px,12vw,70px);margin-bottom:10px}
+body:not(.lounge) .hero .kicker,body:not(.lounge) .hero .intro,body:not(.lounge) .hero .little-note{display:none}
+body:not(.lounge) .hero .sub{font-size:18px;margin-bottom:12px;max-width:290px}
+body:not(.lounge) .hero .primary{display:none}
+body:not(.lounge) .hero-controls{gap:16px}
+body:not(.lounge) .visual-controls{margin-top:8px;gap:4px}
+body:not(.lounge) .visual-title{display:none}
+body:not(.lounge) .radio{gap:8px;padding:12px;border-radius:14px}
+body:not(.lounge) .cover{width:52px}
+body:not(.lounge) .playing{gap:10px}
+body:not(.lounge) .track-name{font-size:19px}
+body:not(.lounge) .transport{gap:4px}
+body:not(.lounge) .feedback:empty{display:none}
+body:not(.lounge) .scene::before{background:linear-gradient(0deg,#091219ed 0%,#09121988 30%,#0912190c 70%,#09121925)}
+body:not(.lounge) .section{padding-block:36px}
+body:not(.lounge) .section-head{margin-bottom:16px}
+}
+
+/* Editorial fiction collection — independent of the listening controls. */
+.fiction-feature{display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center;padding:clamp(18px,3vw,32px);border:1px solid var(--line);border-radius:16px;background:#15252b}
+.fiction-feature img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px}
+.fiction-copy h3,.fiction-card h3{margin:8px 0;font:400 clamp(25px,3.8vw,40px)/1.15 var(--serif);letter-spacing:-.025em}
+.fiction-copy p,.fiction-card p{color:var(--muted);margin:8px 0 16px}
+.fiction-copy .kicker,.fiction-card .kicker{margin:0;color:var(--accent)}
+.fiction-link{display:inline-block;color:var(--accent);border-bottom:1px solid #c5e3df75;padding:5px 0;font-size:14px}
+.fiction-link:hover{border-color:var(--accent)}
+.fiction-shelf{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+.fiction-card{min-width:0;border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2.5vw,25px);background:#101d23}
+.fiction-card h3{font-size:clamp(24px,3vw,32px)}
+.fiction-card summary{cursor:pointer;color:var(--accent);padding-block:7px;list-style-position:inside}
+.fiction-card summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.fiction-story{max-width:65ch;padding-top:12px;border-top:1px solid var(--line)}
+.fiction-story p{font:400 17px/1.8 var(--serif);color:var(--text);margin:0 0 15px}
+.fiction-art{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.fiction-art a{display:block;min-width:0}
+.fiction-art img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;border-radius:8px;transition:opacity .2s}
+.fiction-art a:hover img{opacity:.8}
+@media(max-width:600px){
+.fiction-feature{grid-template-columns:108px minmax(0,1fr);gap:14px;padding:14px;align-items:start}
+.fiction-copy h3{font-size:25px;margin:6px 0}
+.fiction-copy p{font-size:13px;margin:6px 0 8px}
+.fiction-shelf{grid-template-columns:1fr;gap:12px;margin-top:12px}
+.fiction-card h3{margin:6px 0}
+}
+@media(max-width:340px){.fiction-feature{grid-template-columns:1fr}.fiction-feature img{max-width:160px}}
+
+
+/* Keep visual settings out of the way until requested. */
+.visual-gear{width:44px;height:44px;display:inline-grid;place-items:center;flex:none;border:1px solid transparent;border-radius:50%;background:#09121938;color:#dce7e2;font-size:23px;line-height:1;opacity:.78;transition:opacity .2s,background .2s,border-color .2s}
+.visual-gear:hover,.visual-gear:focus-visible,.visual-gear[aria-expanded=true]{opacity:1;background:#09121990;border-color:#c5e3df55}
+#visual-settings-panel{padding:14px 16px;border:1px solid #c5e3df35;border-radius:14px;background:#091219c9;backdrop-filter:blur(16px);max-width:100%;margin-top:10px;gap:10px}
+#visual-settings-panel .visual-actions{display:flex;align-items:center}
+#visual-settings-panel #motion{padding:5px 0;color:var(--accent)}
+@media(max-width:600px){#visual-settings-panel{padding:12px;gap:8px}.visual-gear{font-size:21px}}
+
+.collection-fold{margin-top:16px;border:1px solid var(--line);border-radius:14px;background:#101d23}.collection-fold>summary{display:flex;align-items:center;gap:12px;padding:17px 20px;cursor:pointer;color:var(--accent);list-style:none;font-weight:550}.collection-fold>summary::-webkit-details-marker{display:none}.collection-fold>summary::after{content:'+';font-size:23px;font-weight:400;margin-left:auto}.collection-fold[open]>summary::after{content:'−'}.collection-fold>summary span{font-size:12px;color:var(--muted);font-weight:400}.collection-fold[open]>summary{border-bottom:1px solid var(--line)}.collection-fold>.albums,.collection-fold>.fiction-shelf{padding:18px;margin:0}@media(max-width:600px){.collection-fold>summary{padding:12px 14px}.collection-fold>.albums,.collection-fold>.fiction-shelf{padding:12px}}
+/* Watch: swipeable editorial film shelf, with on-demand YouTube playback. */
+.watch-mobile{display:none}.watch-heading{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:16px}.watch-heading .section-head{margin:0;flex:1}.watch-arrows{display:flex;gap:8px;flex-shrink:0}.watch-track{display:flex;gap:15px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-inline:contain;scrollbar-width:thin;scrollbar-color:#66827e transparent;padding:8px 4px 16px;cursor:grab}.watch-track.dragging{cursor:grabbing;scroll-snap-type:none;user-select:none}.watch-card{flex:0 0 clamp(235px,31%,360px);min-width:0;scroll-snap-align:start;text-align:left;background:#12242b;border:1px solid var(--line);border-radius:12px;overflow:hidden;padding:0;cursor:pointer;transition:border-color .2s,background .2s}.watch-card:hover,.watch-card:focus-visible{border-color:var(--accent);background:#1b3037}.watch-thumb{display:block;position:relative;aspect-ratio:16/9;background:#21363e;overflow:hidden}.watch-thumb img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}.watch-play{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(0deg,#0005,transparent 70%)}.watch-play span{display:grid;place-items:center;border:1px solid #fff9;border-radius:50%;width:48px;height:48px;background:#091219be;color:white;font-size:19px;padding-left:3px}.watch-caption{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;font-size:14px;color:var(--accent)}.watch-dialog{width:min(960px,94vw);max-height:92vh;padding:clamp(12px,2.4vw,25px);margin:auto;border:1px solid var(--line);border-radius:16px;background:#101d23;color:var(--text);box-shadow:0 20px 80px #000b;overflow:auto}.watch-dialog::backdrop{background:#000d;backdrop-filter:blur(8px)}.watch-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.watch-dialog-head h3{margin:0;font:400 25px var(--serif)}.watch-player{aspect-ratio:16/9;background:#000}.watch-player iframe{border:0;width:100%;height:100%;display:block}.watch-external{display:inline-block;margin-top:12px;color:var(--accent);font-size:13px;text-decoration:underline;text-underline-offset:4px}body.lounge .watch-mobile{display:none}@media(max-width:600px){body:not(.lounge) .watch-mobile{display:inline-block}.watch-card{flex-basis:78%}.watch-heading{align-items:center}.watch-arrows .round{width:32px;height:32px}}
+/* Full-window cinema mode also works when native fullscreen is unavailable. */
+.watch-dialog{position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#000;overflow:hidden}.watch-shell{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;width:100%;height:100%;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:#000}.watch-shell:fullscreen,.watch-shell:-webkit-full-screen{width:100%;height:100%;background:#000}.watch-dialog-head{margin:0}.watch-player{aspect-ratio:auto;min-width:0;min-height:0;display:grid;place-items:center}.watch-player iframe{max-width:100%;max-height:100%}.watch-external{margin:0;justify-self:center}.watch-dialog-head .round{background:#242424;color:#fff;width:44px;height:44px;font-size:26px}
+.watch-feature{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(16px,4vw,48px);align-items:center;width:100%;text-align:left;background:#12242b;border:1px solid var(--line);border-radius:16px;overflow:hidden;padding:0;margin:0 0 24px;color:var(--text);cursor:pointer}.watch-feature:hover,.watch-feature:focus-visible{border-color:var(--accent);background:#1b3037}.watch-feature .watch-thumb{height:100%;width:100%}.watch-feature-copy{padding:20px 24px 20px 0}.watch-feature-copy h3{margin:4px 0 14px;font:400 clamp(27px,4vw,45px)/1.1 var(--serif)}.watch-feature-copy .kicker{margin:0}.watch-feature-copy .watch-action{display:inline-flex;align-items:center;gap:8px;color:var(--accent)}@media(max-width:600px){.watch-feature{grid-template-columns:1fr;gap:0}.watch-feature-copy{padding:16px}.watch-feature-copy h3{margin-bottom:8px}}
+.watch-feature-title{display:block;margin:4px 0 14px;font:400 clamp(27px,4vw,45px)/1.1 var(--serif)}.watch-shelf-title{font:400 22px/1.2 var(--serif);margin:0}.watch-card{flex-basis:clamp(235px,36%,420px)}@media(max-width:600px){.watch-card{flex-basis:78%}.watch-feature-title{margin-bottom:8px}}
+/* Cinema / windowed player share a single iframe, so resizing never restarts playback. */
+.watch-dialog:not(.cinema){inset:0;width:min(960px,94vw);height:auto;max-height:92vh;margin:auto;border:1px solid var(--line);border-radius:16px;background:#101d23}.watch-dialog:not(.cinema) .watch-shell{height:auto;grid-template-rows:auto auto auto;background:#101d23;padding:clamp(10px,2vw,20px)}.watch-dialog:not(.cinema) .watch-player{aspect-ratio:16/9;max-height:70vh}.watch-dialog:not(.cinema) .watch-player iframe{width:100%;height:100%}.watch-dialog-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}.watch-size{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:50px;background:#242424;color:#fff;font-size:13px}.watch-size:hover{border-color:var(--accent)}@media(max-width:420px){.watch-size{padding-inline:10px;font-size:12px}.watch-dialog-head h3{font-size:21px}}
+/* Compact mobile transport: fine monochrome icons, generous tap areas, native timer menu. */
+.timer-control{position:relative;display:inline-flex;align-items:center}.timer-icon{display:none}
+@media(max-width:600px){
+ .radio .buttons{gap:4px;flex-wrap:nowrap}
+ .radio .round{width:36px;height:44px;min-width:0;padding:0;border:0;border-radius:12px;background:transparent;color:#d5e8e1;font-size:17px}
+ .radio .round.main{width:43px;height:44px;background:transparent;border:0;color:#e4faee;font-size:20px}
+ .radio .round:active,.radio .round:hover{background:#ffffff0b}
+ .radio .round[aria-pressed=true]{color:#e5fff2;background:#d7eee310}
+ .radio #prev,.radio #next{position:relative;font-size:0}
+ .radio #prev::before,.radio #next::before{content:'';position:absolute;top:17px;width:9px;height:9px;border-top:1.5px solid currentColor;border-right:1.5px solid currentColor;border-radius:1px}
+ .radio #prev::before{left:16px;transform:rotate(-135deg)}.radio #next::before{left:12px;transform:rotate(45deg)}
+ .radio #prev::after,.radio #next::after{content:'';position:absolute;top:16px;height:12px;width:1px;background:currentColor;border-radius:1px}
+ .radio #prev::after{left:11px}.radio #next::after{right:11px}
+ .radio #shuffle{font-size:19px;font-weight:400}
+ .radio .timer-tools{gap:4px;min-width:0;flex-shrink:1}
+ .radio .volume{gap:4px;min-width:0}.radio .volume input{width:clamp(34px,10vw,64px);min-width:28px}
+ .timer-control{width:40px;height:44px;flex:0 0 40px;justify-content:center;color:#c4d9d4}
+ .timer-icon{display:block;position:relative;width:19px;height:19px;border:1.4px solid currentColor;border-radius:50%;pointer-events:none}
+ .timer-icon::before{content:'';position:absolute;left:8px;top:3px;width:1.4px;height:6px;border-radius:1px;background:currentColor}
+ .timer-icon::after{content:'';position:absolute;left:8px;top:8px;width:5px;height:1.4px;border-radius:1px;background:currentColor;transform:rotate(28deg);transform-origin:left center}
+ .timer-control #timer{position:absolute;inset:0;width:100%;height:100%;max-width:none;opacity:0;cursor:pointer;padding:0;border:0}
+ .timer-control:focus-within{outline:2px solid #e4f9ef;outline-offset:1px;border-radius:12px}
+ .timer-control.active{color:#e1fff1}.timer-control.active .timer-icon{box-shadow:0 0 9px #c9f3dc65}
+ .timer-control.active::after{content:'';position:absolute;top:8px;right:7px;width:5px;height:5px;border-radius:50%;background:#c9f3dc;pointer-events:none}
+ .watch-arrows .round{width:40px;height:40px;border:0;border-radius:12px;background:transparent;font-size:0;position:relative}
+ .watch-arrows .round::before{content:'';position:absolute;width:9px;height:9px;border-top:1.5px solid currentColor;border-right:1.5px solid currentColor;top:15px;left:15px}
+ .watch-arrows #watch-prev::before{transform:rotate(-135deg);left:17px}.watch-arrows #watch-next::before{transform:rotate(45deg);left:13px}
+}
+@media(max-width:350px){.radio .round{width:32px}.radio .round.main{width:38px}.radio .buttons{gap:2px}.timer-control{width:36px;flex-basis:36px}.radio .timer-tools{gap:2px}}
+.gallery-preview{display:grid;grid-template-columns:1.55fr 1fr;gap:clamp(20px,4vw,48px);align-items:center;background:#12242b;border:1px solid var(--line);border-radius:16px;overflow:hidden}.gallery-preview img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}.gallery-preview>div{padding:18px 24px 18px 0}.gallery-preview h3{margin:0 0 12px;font:400 clamp(27px,4vw,42px)/1.1 var(--serif)}.gallery-preview p{color:var(--muted);margin:0 0 18px}@media(max-width:600px){.gallery-preview{grid-template-columns:1fr;gap:0}.gallery-preview>div{padding:16px}}
+#gallery-window{position:fixed;inset:0;width:100vw;height:100dvh;border:0;z-index:2147483647;background:#111719}body.gallery-open{overflow:hidden}</style>
+</head>
+<body>
+<section class="scene" id="station" aria-label="Elsewhere radio">
+<div class="visual-stage" id="visual-stage" data-kind="landscape" aria-hidden="true">
+<div id="visual-fallback"></div>
+<canvas id="visual-canvas"></canvas>
+<canvas id="visual-canvas-2d"></canvas>
+</div>
+<header class="wrap top">
+<a class="brand" href="index.html"><img src="assets/images/black-unicorn-footer-300.png" alt="">BLACK UNICORN<br>MUSIC</a>
+<nav aria-label="Elsewhere"><a href="#rotation">The rotation</a><a href="#audio-fiction">Audio drama &amp; fiction</a><a href="#sound-journeys">Sound journeys</a><a href="#deep-listening">Deep listening</a><a href="#watch">Watch</a><a href="#gallery">Gallery</a></nav>
+<button type="button" class="text-button close-lounge" id="close-lounge">Exit lounge ×</button>
+</header>
+<div class="wrap hero">
+<p class="kicker">Black Unicorn Music presents</p>
+<h1>Elsewhere<span style="font-size:.46em;color:#bedbd2">.</span></h1>
+<p class="sub">Somewhere to go when you need to be somewhere else.</p>
+<p class="intro">Ambient music, deep listening, fiction and art. Take a little time away from the noise.</p>
+<div class="hero-controls"><button type="button" class="primary" id="start"><span class="triangle" aria-hidden="true">▶</span><span id="start-label">Listen to Elsewhere</span></button><button type="button" class="text-button" id="lounge">Enter visual lounge ↗</button><a class="text-button watch-mobile" href="#watch">Watch ↓</a><a class="text-button watch-mobile" href="#gallery">Gallery ↓</a><button type="button" class="visual-gear" id="visual-settings" aria-label="Visual settings" aria-expanded="false" aria-controls="visual-settings-panel" title="Visual settings"><span aria-hidden="true">⚙</span></button></div>
+<p class="little-note">Continuous rotation · Remembers your listening</p>
+<div class="visual-controls" id="visual-settings-panel" hidden>
+<span class="visual-title">Visual world</span>
+<div class="worlds" role="group" aria-label="Choose a visual world">
+<button type="button" data-world="mixed" aria-pressed="true">Mix</button>
+<button type="button" data-world="landscape" aria-pressed="false">Landscapes</button>
+<button type="button" data-world="imagined" aria-pressed="false">Imagined spaces</button>
+<button type="button" data-world="forest" aria-pressed="false">Forest</button>
+<button type="button" data-world="abstract" aria-pressed="false">Abstract spaces</button>
+</div>
+<div class="scene-meta"><span id="scene-name">Drifting landscapes</span><button type="button" class="scene-next" id="scene-next" aria-label="Next visual scene">Next scene →</button><label class="abstract-style" id="abstract-style-label" hidden>Style <select id="abstract-style" aria-label="Abstract visual style"><option value="0">Silk currents</option><option value="1">Liquid aurora</option><option value="2">Prismatic glass</option><option value="3">Reflected silk</option><option value="4">Nebula drift</option><option value="5">Chromatic tides</option></select></label><label class="drift-speed" id="drift-speed-label">Drift speed <input id="visual-speed" type="range" min=".15" max="1.25" step=".05" value=".50" aria-label="Visual travel speed"></label></div>
+<div class="visual-actions"><button type="button" class="text-button" id="motion" aria-pressed="false">Pause motion</button></div>
+</div>
+</div>
+<div class="wrap radio-wrap">
+<div class="radio" id="radio">
+<div class="playing">
+<img class="cover" id="cover" alt="" src="assets/images/chill-out-space-art-v2-712x712.webp">
+<div><div class="state" id="state"><span class="dot"></span><span id="status">Ready to listen</span></div><h2 class="track-name" id="track-name">Choosing a track…</h2><p class="artist" id="artist">Elsewhere</p></div>
+</div>
+<div class="transport">
+<div class="buttons">
+<button type="button" class="round" id="prev" aria-label="Previous track" title="Previous track">⏮</button>
+<button type="button" class="round main" id="play" aria-label="Play" title="Play">▶</button>
+<button type="button" class="round" id="next" aria-label="Next track" title="Next track">⏭</button>
+<button type="button" class="round" id="shuffle" aria-label="Shuffle rotation" title="Shuffle rotation" aria-pressed="false">⤨</button>
+<div class="timer-tools"><label class="volume"><span aria-hidden="true">♪</span><input id="volume" type="range" min="0" max="1" step=".01" value=".75" aria-label="Volume"></label><span class="timer-control" id="timer-control"><span class="timer-icon" aria-hidden="true"></span><select class="small" id="timer" aria-label="Sleep timer" title="Sleep timer"><option value="0">Sleep timer (off)</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">60 minutes</option><option value="120">120 minutes</option></select></span></div>
+</div>
+<div class="progress"><span id="elapsed">0:00</span><input id="seek" type="range" min="0" max="1000" value="0" disabled aria-label="Playback position"><span id="duration">–:–</span></div>
+<p class="feedback" id="feedback" role="status" aria-live="polite"></p>
+</div>
+</div>
+</div>
+</section>
+<main class="content">
+<section class="section wrap" id="rotation">
+<div class="section-head"><div><p class="kicker">Elsewhere radio</p><h2>The rotation</h2></div></div>
+<div class="queue" id="queue"></div>
+</section>
+<section class="section wrap" id="audio-fiction">
+<div class="section-head"><div><p class="kicker">Elsewhere stories</p><h2>Audio drama &amp; fiction</h2></div><p>Musical adaptations, imagined worlds, short stories and art to linger over.</p></div>
+<article class="fiction-feature">
+<a href="https://quietmanmusic.bandcamp.com/album/aldous-huxleys-brave-new-world-a-musical-adaptation-by-quietman" target="_blank" rel="noopener"><img src="https://f4.bcbits.com/img/a0779410121_5.jpg" alt="Quietman's Brave New World album cover" loading="lazy"></a>
+<div class="fiction-copy"><p class="kicker">Musical adaptation</p><h3>Brave New World</h3><p>Aldous Huxley’s novel, interpreted through music by Quietman.</p><a class="fiction-link" href="https://quietmanmusic.bandcamp.com/album/aldous-huxleys-brave-new-world-a-musical-adaptation-by-quietman" target="_blank" rel="noopener">Listen on Bandcamp ↗</a></div>
+</article>
+<details class="collection-fold"><summary>Explore stories &amp; artwork</summary><div class="fiction-shelf">
+<article class="fiction-card">
+<p class="kicker">Original short fiction</p><h3>The Station Between</h3><p>A traveller waits for a train that isn't on the timetable.</p>
+<details><summary>Read story · 2 min</summary><div class="fiction-story">
+<p>The station clock had stopped at eleven minutes past midnight. No trains had passed for years, yet someone had left a lamp burning on the platform.</p>
+<p>Mara sat beneath it, listening to the rain. Across the tracks, the fields disappeared into a darkness so complete that it seemed less like night than the edge of a map. She had come to the station with a suitcase and no particular destination.</p>
+<p>A man appeared at the other end of the platform, carrying a small wooden radio. He placed it on the bench, turned the dial, and walked away. For a moment there was only static. Then came the sound of the sea.</p>
+<p>Not the sea as it sounded on recordings, but the sea outside the house where she had grown up, with the loose garden gate rattling in the wind. She could almost smell the salt on the windows.</p>
+<p>She closed her eyes. The rain softened. The radio moved through other sounds: a kettle, distant laughter, a bird she could never name. Each arrived and departed without explanation.</p>
+<p>When the train finally came, it had no lights in its windows. The doors opened quietly.</p>
+<p>Mara looked at her suitcase, then at the lamp. She left the suitcase on the bench and stepped aboard.</p>
+<p>Somewhere, very far away, morning had begun.</p>
+</div></details>
+</article>
+<article class="fiction-card">
+<p class="kicker">Visual art</p><h3>Imagined spaces</h3><div class="fiction-art">
+<a href="assets/images/elsewhere-landscape-2.webp" target="_blank" rel="noopener" aria-label="View landscape artwork at full size"><img src="assets/images/elsewhere-landscape-2.webp" alt="Atmospheric landscape from the Elsewhere visual collection" loading="lazy"></a>
+<a href="assets/images/elsewhere-abstract-1.webp" target="_blank" rel="noopener" aria-label="View abstract artwork at full size"><img src="assets/images/elsewhere-abstract-1.webp" alt="Luminous abstract artwork from the Elsewhere visual collection" loading="lazy"></a>
+</div>
+</article>
+</div></details>
+</section>
+<section class="section wrap" id="sound-journeys">
+<div class="section-head"><div><p class="kicker">Immersive listening</p><h2>Sound journeys</h2></div><p>Take time to explore complete sound journeys and immersive albums from Black Unicorn Recordings and Larry Lush. Listen on Bandcamp and discover the full releases.</p></div>
+<article class="fiction-feature"><a href="https://larrylush.bandcamp.com/album/sound-journeys-vol-1-2" target="_blank" rel="noopener"><img src="https://f4.bcbits.com/img/a1353863127_5.jpg" alt="Sound Journeys Vol. 1 album cover" loading="lazy"></a><div class="fiction-copy"><p class="kicker">Featured release</p><h3>Sound Journeys Vol. 1</h3><p>Black Unicorn Recordings · The first volume of the Black Unicorn Sound Journeys collection.</p><a class="fiction-link" href="https://larrylush.bandcamp.com/album/sound-journeys-vol-1-2" target="_blank" rel="noopener">Listen / explore on Bandcamp ↗</a></div></article>
+<details class="collection-fold"><summary>Explore all sound journeys <span>5 more</span></summary><div class="albums">
+<article class="album"><a href="https://larrylush.bandcamp.com/album/sound-journeys-vol-2" target="_blank" rel="noopener"><img src="https://f4.bcbits.com/img/a2163668804_5.jpg" alt="Sound Journeys Vol.2 cover" loading="lazy"><h3>Sound Journeys Vol.2</h3><p>Black Unicorn Recordings</p><p class="action">Listen / explore on Bandcamp ↗</p></a></article>
+<article class="album"><a href="https://larrylush.bandcamp.com/album/sound-journeys-vol-3" target="_blank" rel="noopener"><img src="https://f4.bcbits.com/img/a0643142913_5.jpg" alt="Sound Journeys Vol.3 cover" loading="lazy"><h3>Sound Journeys Vol.3</h3><p>Black Unicorn Recordings</p><p class="action">Listen / explore on Bandcamp ↗</p></a></article>
+<article class="album"><a href="https://larrylush.bandcamp.com/album/sacred-sines" target="_blank" rel="noopener"><img src="assets/images/a2666312391-16.webp" alt="Sacred Sines cover" loading="lazy"><h3>Sacred Sines</h3><p>Larry Lush</p><p class="action">Listen / explore on Bandcamp ↗</p></a></article>
+<article class="album"><a href="https://larrylush.bandcamp.com/album/crystal-consciousness" target="_blank" rel="noopener"><img src="assets/images/a0756260052-16.webp" alt="Crystal Consciousness cover" loading="lazy"><h3>Crystal Consciousness</h3><p>Larry Lush</p><p class="action">Listen / explore on Bandcamp ↗</p></a></article>
+<article class="album"><a href="https://larrylush.bandcamp.com/album/interiors" target="_blank" rel="noopener"><img src="assets/images/a2404088943-2-350x350.webp" alt="Interiors cover" loading="lazy"><h3>Interiors</h3><p>Larry Lush</p><p class="action">Listen / explore on Bandcamp ↗</p></a></article>
+</div></details>
+</section>
+<section class="section wrap" id="deep-listening">
+<div class="section-head"><div><p class="kicker">The archive</p><h2>Deep listening</h2></div><p>Explore ambient albums and individual tracks from the Black Unicorn catalogue.</p></div>
+<article class="fiction-feature"><a href="https://larrylush.bandcamp.com/album/chill-out-space-expansive-ambient-cosmic-grooves" target="_blank" rel="noopener"><img src="assets/images/chill-out-space-art-v2-712x712.webp" alt="Chill Out Space album cover" loading="lazy"></a><div class="fiction-copy"><p class="kicker">Featured release</p><h3>Chill Out Space</h3><p>Larry Lush · Expansive ambient electronica from Larry Lush.</p><a class="fiction-link" href="https://larrylush.bandcamp.com/album/chill-out-space-expansive-ambient-cosmic-grooves" target="_blank" rel="noopener">Explore album ↗</a></div></article>
+<details class="collection-fold"><summary>Explore the listening archive <span>24 more</span></summary><div class="albums">
+<article class="album"><a href="https://quietmanmusic.bandcamp.com/album/music-to-listen-to" target="_blank" rel="noopener"><img src="assets/images/music20to20-1200x1200.webp" alt="Music to Listen To album cover" loading="lazy"><h3>Music to Listen To</h3><p>Quietman</p><p class="action">Explore album ↗</p></a></article>
+<article class="album"><a href="https://newlondonschoolofelectronics.bandcamp.com/album/the-deepest-cut-21st-anniversary-producer-edition-new-london-school-of-electronics" target="_blank" rel="noopener"><img src="https://f4.bcbits.com/img/a4236162145_5.jpg" alt="The Deepest Cut album cover" loading="lazy"><h3>The Deepest Cut</h3><p>New London School of Electronics</p><p class="action">Explore album ↗</p></a></article>
+<article class="album"><a href="https://larrylush.bandcamp.com/album/machine-dreams" target="_blank" rel="noopener"><img src="assets/images/a3165251442-16.webp" alt="Machine Dreams cover" loading="lazy"><h3>Machine Dreams</h3><p>Larry Lush</p><p class="action">Explore release ↗</p></a></article>
+<article class="album"><a href="https://larrylush.bandcamp.com/album/selected-ambient-works-by-larry-lush-1990-2000" target="_blank" rel="noopener"><img src="assets/images/selected-art-works-1990-2000-larry-lush-v3-596x596.webp" alt="Selected Ambient Works 1990–2000 cover" loading="lazy"><h3>Selected Ambient Works 1990–2000</h3><p>Larry Lush</p><p class="action">Explore release ↗</p></a></article>
+<article class="album"><a href="https://larrylush.bandcamp.com/album/machine-dreams-promo" target="_blank" rel="noopener"><img src="https://f4.bcbits.com/img/a2485468208_5.jpg" alt="Machine Dreams Promo cover" loading="lazy"><h3>Machine Dreams Promo</h3><p>Black Unicorn Recordings</p><p class="action">Explore release ↗</p></a></article>
+<article class="album"><a href="https://larrylush.bandcamp.com/album/still-life-double-album" target="_blank" rel="noopener"><img src="https://f4.bcbits.com/img/a0200032590_5.jpg" alt="Still Life - Double Album cover" loading="lazy"><h3>Still Life - Double Album</h3><p>Black Unicorn Recordings</p><p class="action">Explore release ↗</p></a></article>
+<article class="album"><a href="https://quietmanmusic.bandcamp.com/album/aldous-huxleys-brave-new-world-a-musical-adaptation-by-quietman" target="_blank" rel="noopener"><img src="https://f4.bcbits.com/img/a0779410121_5.jpg" alt="Aldous Huxley's Brave New World a musical adaptation by Quietman cover" loading="lazy"><h3>Aldous Huxley's Brave New World a musical adaptation by Quietman</h3><p>Quietman</p><p class="action">Explore release ↗</p></a></article>
+<article class="album"><a href="https://quietmanmusic.bandcamp.com/album/interiors-ep" target="_blank" rel="noopener"><img src="https://f4.bcbits.com/img/a1478715381_5.jpg" alt="Interiors EP cover" loading="lazy"><h3>Interiors EP</h3><p>Quietman</p><p class="action">Explore release ↗</p></a></article>
+<article class="album"><a href="https://quietmanmusic.bandcamp.com/album/linde-single-release" target="_blank" rel="noopener"><img src="https://f4.bcbits.com/img/a1441915861_5.jpg" alt="Linde (Single Release) cover" loading="lazy"><h3>Linde (Single Release)</h3><p>Quietman</p><p class="action">Explore release ↗</p></a></article>
+<article class="album"><a href="https://quietmanmusic.bandcamp.com/album/trancestors" target="_blank" rel="noopener"><img src="https://f4.bcbits.com/img/a1811352690_5.jpg" alt="Trancestors cover" loading="lazy"><h3>Trancestors</h3><p>Black Unicorn Recordings</p><p class="action">Explore release ↗</p></a></article>
+</div>
+<h3 style="font:400 27px Georgia,serif;margin:38px 0 18px">Individual tracks</h3>
+<div class="albums">
+<article class="album"><a href="https://friendsloversandfamily.bandcamp.com/track/aegean" target="_blank" rel="noopener"><img src="https://f4.bcbits.com/img/a1168234782_5.jpg" alt="Aegean cover" loading="lazy"><h3>Aegean</h3><p>Friends, Lovers &amp; Family</p><p class="action">Explore track ↗</p></a></article>
+<article class="album"><a href="https://friendsloversandfamily.bandcamp.com/track/still-life-dance-side-a-2" target="_blank" rel="noopener"><img src="https://f4.bcbits.com/img/a1886793150_5.jpg" alt="Still Life (Dance Side A) cover" loading="lazy"><h3>Still Life (Dance Side A)</h3><p>Friends, Lovers &amp; Family</p><p class="action">Explore track ↗</p></a></article>
+<article class="album"><a href="https://quietmanmusic.bandcamp.com/track/after-the-fire" target="_blank" rel="noopener"><img src="https://f4.bcbits.com/img/a0503412630_5.jpg" alt="After the Fire cover" loading="lazy"><h3>After the Fire</h3><p>Quietman</p><p class="action">Explore track ↗</p></a></article>
+<article class="album"><a href="https://newlondonschoolofelectronics.bandcamp.com/track/air-check" target="_blank" rel="noopener"><img src="https://f4.bcbits.com/img/a4236162145_5.jpg" alt="Air Check cover" loading="lazy"><h3>Air Check</h3><p>New London School of Electronics</p><p class="action">Explore track ↗</p></a></article>
+<article class="album"><a href="https://newlondonschoolofelectronics.bandcamp.com/track/dream-to-dawn" target="_blank" rel="noopener"><img src="https://f4.bcbits.com/img/a4236162145_5.jpg" alt="Dream To Dawn cover" loading="lazy"><h3>Dream To Dawn</h3><p>New London School of Electronics</p><p class="action">Explore track ↗</p></a></article>
+<article class="album"><a href="https://newlondonschoolofelectronics.bandcamp.com/track/georgia" target="_blank" rel="noopener"><img src="https://f4.bcbits.com/img/a4236162145_5.jpg" alt="Georgia cover" loading="lazy"><h3>Georgia</h3><p>New London School of Electronics</p><p class="action">Explore track ↗</p></a></article>
+<article class="album"><a href="https://newlondonschoolofelectronics.bandcamp.com/track/mandella-with-the-golden-hair" target="_blank" rel="noopener"><img src="https://f4.bcbits.com/img/a4236162145_5.jpg" alt="Mandella With The Golden Hair cover" loading="lazy"><h3>Mandella With The Golden Hair</h3><p>New London School of Electronics</p><p class="action">Explore track ↗</p></a></article>
+<article class="album"><a href="https://newlondonschoolofelectronics.bandcamp.com/track/mistersorphine" target="_blank" rel="noopener"><img src="https://f4.bcbits.com/img/a4236162145_5.jpg" alt="Mistersorphine cover" loading="lazy"><h3>Mistersorphine</h3><p>New London School of Electronics</p><p class="action">Explore track ↗</p></a></article>
+<article class="album"><a href="https://newlondonschoolofelectronics.bandcamp.com/track/off" target="_blank" rel="noopener"><img src="https://f4.bcbits.com/img/a4236162145_5.jpg" alt="Off cover" loading="lazy"><h3>Off</h3><p>New London School of Electronics</p><p class="action">Explore track ↗</p></a></article>
+<article class="album"><a href="https://newlondonschoolofelectronics.bandcamp.com/track/the-deepest-cut" target="_blank" rel="noopener"><img src="https://f4.bcbits.com/img/a4236162145_5.jpg" alt="The Deepest Cut cover" loading="lazy"><h3>The Deepest Cut</h3><p>New London School of Electronics</p><p class="action">Explore track ↗</p></a></article>
+<article class="album"><a href="https://newlondonschoolofelectronics.bandcamp.com/track/the-frenchman-remastered-bonus" target="_blank" rel="noopener"><img src="https://f4.bcbits.com/img/a4236162145_5.jpg" alt="The Frenchman Remastered [BONUS] cover" loading="lazy"><h3>The Frenchman Remastered [BONUS]</h3><p>New London School of Electronics</p><p class="action">Explore track ↗</p></a></article>
+<article class="album"><a href="https://newlondonschoolofelectronics.bandcamp.com/track/the-queen-and-the-eclipse" target="_blank" rel="noopener"><img src="https://f4.bcbits.com/img/a4236162145_5.jpg" alt="The Queen And The Eclipse cover" loading="lazy"><h3>The Queen And The Eclipse</h3><p>New London School of Electronics</p><p class="action">Explore track ↗</p></a></article>
+<article class="album"><a href="https://newlondonschoolofelectronics.bandcamp.com/track/voices-of-the-rainforest-blackout-mix-live-at-erotica-paris-unedited-remaster-bonus" target="_blank" rel="noopener"><img src="https://f4.bcbits.com/img/a4236162145_5.jpg" alt="Voices of the Rainforest - Blackout Mix (Live at Erotica Paris) Unedited Remaster [BONUS] cover" loading="lazy"><h3>Voices of the Rainforest - Blackout Mix (Live at Erotica Paris) Unedited Remaster [BONUS]</h3><p>New London School of Electronics</p><p class="action">Explore track ↗</p></a></article>
+<article class="album"><a href="https://newlondonschoolofelectronics.bandcamp.com/track/voices-of-the-rainforest-full-mix-remastered-bonus" target="_blank" rel="noopener"><img src="https://f4.bcbits.com/img/a4236162145_5.jpg" alt="Voices of the Rainforest Full Mix (Remastered) [BONUS] cover" loading="lazy"><h3>Voices of the Rainforest Full Mix (Remastered) [BONUS]</h3><p>New London School of Electronics</p><p class="action">Explore track ↗</p></a></article>
+</div></details>
+</section>
+<section class="section wrap" id="watch" aria-labelledby="watch-title">
+<div class="section-head"><div><p class="kicker">Elsewhere on screen</p><h2 id="watch-title">Watch</h2></div></div>
+<button type="button" class="watch-feature" data-video="Rp7op43eUYw" data-title="Light Machine" aria-label="Watch Light Machine"><span class="watch-thumb"><img src="https://i.ytimg.com/vi/Rp7op43eUYw/hqdefault.jpg" alt="" loading="lazy" draggable="false"><span class="watch-play" aria-hidden="true"><span>▶</span></span></span><span class="watch-feature-copy"><span class="kicker">Featured video</span><span class="watch-feature-title">Light Machine</span><span class="watch-action">▶ Watch fullscreen</span></span></button>
+<div class="watch-heading"><h3 class="watch-shelf-title">More to watch</h3><div class="watch-arrows"><button type="button" id="watch-prev" class="round" aria-label="Previous videos">‹</button><button type="button" id="watch-next" class="round" aria-label="Next videos">›</button></div></div>
+<div class="watch-track" id="watch-track" aria-label="Watch carousel">
+<button type="button" class="watch-card" data-video="ObaIEBai33Q" data-title="Chill Out Space – Celestial Vision" aria-label="Watch Chill Out Space – Celestial Vision"><span class="watch-thumb"><img src="https://i.ytimg.com/vi/ObaIEBai33Q/hqdefault.jpg" alt="" loading="lazy" draggable="false"><span class="watch-play" aria-hidden="true"><span>▶</span></span></span><span class="watch-caption"><span>Chill Out Space – Celestial Vision</span><span aria-hidden="true">↗</span></span></button>
+<button type="button" class="watch-card" data-video="crDyjXmDb28" data-title="Departures" aria-label="Watch Departures"><span class="watch-thumb"><img src="https://i.ytimg.com/vi/crDyjXmDb28/hqdefault.jpg" alt="" loading="lazy" draggable="false"><span class="watch-play" aria-hidden="true"><span>▶</span></span></span><span class="watch-caption"><span>Departures</span><span aria-hidden="true">↗</span></span></button>
+<button type="button" class="watch-card" data-video="b_eLcfwnf6Y" aria-label="Watch video 4"><span class="watch-thumb"><img src="https://i.ytimg.com/vi/b_eLcfwnf6Y/hqdefault.jpg" alt="" loading="lazy" draggable="false"><span class="watch-play" aria-hidden="true"><span>▶</span></span></span><span class="watch-caption"><span>Watch video</span><span aria-hidden="true">↗</span></span></button>
+</div></section>
+<section class="section wrap" id="gallery" aria-labelledby="gallery-title"><div class="section-head"><div><p class="kicker">Explore</p><h2 id="gallery-title">The Gallery</h2></div></div><article class="gallery-preview"><a href="elsewhere-gallery.html?build=51" data-gallery-entry aria-label="Enter the 3D Gallery"><img src="assets/images/elsewhere-gallery-exterior.webp" loading="lazy" alt="Photorealistic impression based on the Elsewhere 3D gallery, showing its curved concrete wings, glass-domed library, steel arched entrance and garden paths"></a><div><h3>A place to explore, discover and unwind</h3><p>Explore a virtual world of contemporary art, sculpture, immersive cinema, a panoramic library, tranquil gardens and the Sunleaf Sauna. Wander freely and discover what lies beyond each doorway.</p><a href="elsewhere-gallery.html?build=51" class="primary" data-gallery-entry>Enter the Gallery ↗</a></div></article></section>
+</main>
+<dialog class="watch-dialog" id="watch-dialog" aria-labelledby="watch-dialog-title"><div class="watch-shell" id="watch-shell"><div class="watch-dialog-head"><h3 id="watch-dialog-title">Watch</h3><div class="watch-dialog-actions"><button type="button" class="watch-size" id="watch-size" aria-label="Minimise fullscreen">Minimise ⤡</button><button type="button" class="round" id="watch-close" aria-label="Close video" title="Close video">×</button></div></div><div class="watch-player" id="watch-player"></div><a class="watch-external" id="watch-external" target="_blank" rel="noopener noreferrer">Open on YouTube ↗</a></div></dialog>
+<footer class="wrap bottom"><a href="index.html">← Back to Black Unicorn Music</a><span>© 2026 Black Unicorn Records &amp; Audio</span></footer>
+<audio id="audio" preload="none"></audio>
+<script src="elsewhere-visuals.js?v=7"></script>
+<script src="elsewhere-canvas.js?v=7"></script>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+const tracks=[
+ {title:'Celestial Vision',artist:'Larry Lush',album:'Chill Out Space',cover:'assets/images/chill-out-space-art-v2-712x712.webp',file:'Black Unicorn Recordings - Chill Out Space - Expansive Ambient Electronica - 01 Celestial Vision.mp3'},
+ {title:'Chill Out Space',artist:'Larry Lush',album:'Chill Out Space',cover:'assets/images/chill-out-space-art-v2-712x712.webp',file:'Black Unicorn Recordings - Chill Out Space - Expansive Ambient Electronica - 02 Chill Out Space.mp3'},
+ {title:'Air Check',artist:'New London School of Electronics',album:'The Deepest Cut',cover:'https://f4.bcbits.com/img/a4236162145_5.jpg',file:'New London School of Electronics - The Deepest Cut (21st Anniversary Producer Edi - 01 Air Check.mp3'},
+ {title:'The Queen And The Eclipse',artist:'New London School of Electronics',album:'The Deepest Cut',cover:'https://f4.bcbits.com/img/a4236162145_5.jpg',file:'New London School of Electronics - The Deepest Cut (21st Anniversary Producer Edi - 02 The Queen And The Eclipse.mp3'},
+ {title:'Mistersorphine',artist:'New London School of Electronics',album:'The Deepest Cut',cover:'https://f4.bcbits.com/img/a4236162145_5.jpg',file:'New London School of Electronics - The Deepest Cut (21st Anniversary Producer Edi - 05 Mistersorphine.mp3'}
+];
+const cloudRoot=new URL('https://black-unicorn-radio.blackunirecords.workers.dev/');
+const audio=$('audio');let current=0,shuffle=true,bag=[],history=[],sleepUntil=0,timerTick=0,loaded=false;
+const cookieName='bu_elsewhere_state';
+function readState(){
+ try{return JSON.parse(decodeURIComponent(document.cookie.split('; ').find(x=>x.startsWith(cookieName+'='))?.slice(cookieName.length+1)||'null'))||{}}catch{return {}}
+}
+const saved=readState();let wantsPlay=saved.playing!==false,saveAt=0,pendingPosition=null;
+const trackId=t=>t.url||t.file;
+function saveListening(force=false){
+ if(!loaded||(!force&&Date.now()-saveAt<5000))return;
+ saveAt=Date.now();
+ try{document.cookie=cookieName+'='+encodeURIComponent(JSON.stringify({track:trackId(tracks[current]),file:tracks[current].file,position:pendingPosition??(Number.isFinite(audio.currentTime)?Math.max(0,audio.currentTime):0),playing:wantsPlay,volume:Number($('volume').value),shuffle}))+'; Max-Age=2592000; Path='+new URL('.',location.href).pathname+'; SameSite=Lax; Secure'}catch{}
+}
+function pauseListening(){wantsPlay=false;audio.pause();saveListening(true);syncButtons();setStatus('Paused')}
+const titleFromFilename=name=>name.replace(/\.mp3$/i,'').replace(/^\d+\s*(?:[-_.]\s*|\s+)/,'').trim()||name;
+let cloudRefreshing=false;
+async function refreshCloudTracks(){
+ if(cloudRefreshing)return;
+ cloudRefreshing=true;
+ try{
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),6000);
+  const response=await fetch(new URL('playlists/elsewhere.json',cloudRoot),{cache:'no-store',signal:controller.signal}).finally(()=>clearTimeout(timeout));
+  if(!response.ok)return;
+  const data=await response.json();if(!Array.isArray(data))return;
+  const ids=new Set(),cloud=[];
+  for(const entry of data){
+   if(!entry||typeof entry.filename!=='string'||typeof entry.id!=='string'||!/^([a-f0-9]{64})$/.test(entry.id)||entry.key!=='audio/'+entry.id+'.mp3'||ids.has(entry.id))continue;
+   ids.add(entry.id);
+   cloud.push({title:typeof entry.title==='string'&&entry.title.trim()?entry.title:titleFromFilename(entry.filename),artist:typeof entry.artist==='string'&&entry.artist.trim()?entry.artist:'Black Unicorn Music',album:typeof entry.album==='string'?entry.album:'',cover:'assets/images/elsewhere-abstract-1.webp',file:entry.filename,url:new URL(entry.key,cloudRoot).href});
+  }
+  if(!cloud.length)return;
+  const names=new Set(cloud.map(t=>t.file.toLowerCase()));
+  if(loaded){ // Keep the currently loaded track and its queue index stable.
+   const existing=new Set(tracks.filter(t=>t.url).map(t=>t.url));
+   const fresh=cloud.filter(t=>!existing.has(t.url));
+   if(!fresh.length)return;
+   const first=tracks.length;tracks.push(...fresh);
+   if(shuffle&&bag.length){const upcoming=bag.pop();bag.push(...fresh.map((_,i)=>first+i),upcoming)}
+  }else{
+   const legacy=tracks.filter(t=>!names.has(t.file.toLowerCase()));
+   tracks.splice(0,tracks.length,...cloud,...legacy);current=0;bag=[];history=[];
+  }
+  render();
+ }catch{}  // The original local catalogue remains usable if Cloudflare is unavailable.
+ finally{cloudRefreshing=false}
+}
+const fmt=t=>Number.isFinite(t)&&t>=0?Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'):'–:–';
+const announce=msg=>{$('feedback').textContent=msg};
+const setStatus=t=>{$('status').textContent=t};
+function render(){
+ const t=tracks[current];$('cover').src=t.cover;$('track-name').textContent=t.title;$('artist').textContent=[t.artist,t.album].filter(Boolean).join(' · ');
+ renderQueue();
+ if('mediaSession' in navigator&&typeof MediaMetadata==='function'){
+  try{navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist,album:t.album,artwork:[{src:new URL(t.cover,location.href).href}]})}catch{}
+ }
+}
+function load(i,autoplay,offset=0,remember=true){
+ wantsPlay=!!autoplay;pendingPosition=Number.isFinite(offset)&&offset>0?offset:0;
+ const target=(i+tracks.length)%tracks.length;
+ if(loaded&&remember&&target!==current){history.push(current);if(history.length>100)history.shift()}
+ current=target;loaded=true;render();setStatus('Connecting…');
+ $('seek').value=0;$('seek').disabled=true;$('elapsed').textContent='0:00';$('duration').textContent='–:–';
+ audio.src=tracks[current].url||'arcade-music/'+encodeURIComponent(tracks[current].file);announce('');
+ audio.onloadedmetadata=()=>{
+  if(pendingPosition!==null&&Number.isFinite(audio.duration))audio.currentTime=Math.max(0,Math.min(pendingPosition,audio.duration-.1));
+  pendingPosition=null;saveListening(true);
+ };
+ if(autoplay)playAudio();else{audio.preload='metadata';audio.load();setStatus('Paused');syncButtons()}
+ saveListening(true);
+}
+function playAudio(){
+ if($('watch-dialog').open){pauseListening();return}
+ wantsPlay=true;
+ if(!loaded){const choices=tracks.map((_,i)=>i).filter(i=>trackId(tracks[i])!==saved.track&&tracks[i].file!==saved.file);bag=[];history=[];load(choices.length?choices[Math.floor(Math.random()*choices.length)]:0,true);return}
+ saveListening(true);announce('');
+ const src=audio.src;
+ audio.play().catch(e=>{if(src!==audio.src||e.name==='AbortError')return;setStatus('Ready to listen');announce(e.name==='NotAllowedError'?'Press play to begin listening.':'Unable to play this track. Try the next one.');syncButtons()});
+}
+function toggle(){if(!audio.paused)pauseListening();else playAudio()}
+function nextIndex(){
+ if(!shuffle||tracks.length===1)return (current+1)%tracks.length;
+ if(!bag.length){bag=tracks.map((_,i)=>i).filter(i=>i!==current);for(let i=bag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}}
+ return bag[bag.length-1];
+}
+function previousIndex(){return history.length?history[history.length-1]:(current+tracks.length-1)%tracks.length}
+function next(autoplay=true){
+ const i=nextIndex();if(shuffle&&bag.length)bag.pop();load(i,autoplay);
+}
+function goPrevious(autoplay){
+ const i=previousIndex();if(history.length)history.pop();
+ if(shuffle&&i!==current){bag=bag.filter(n=>n!==i&&n!==current);bag.push(current)}
+ load(i,autoplay,0,false);
+}
+function previous(){if(audio.currentTime>4){audio.currentTime=0;return}goPrevious(!audio.paused)}
+function syncButtons(){
+ const active=!audio.paused&&!audio.ended;
+ $('radio').classList.toggle('playing-on',active);
+ $('play').textContent=active?'❚❚':'▶';$('play').setAttribute('aria-label',active?'Pause':'Play');$('play').title=active?'Pause':'Play';
+ $('start-label').textContent=active?'Pause Elsewhere':'Listen to Elsewhere';$('start').firstElementChild.textContent=active?'❚❚':'▶';
+}
+function renderQueue(){
+ const queue=$('queue');queue.replaceChildren();
+ if(!tracks.length)return;
+ for(const [label,i,activate] of [['Previous track',previousIndex(),()=>goPrevious(true)],['Next up',nextIndex(),()=>next(true)]]){
+  const t=tracks[i];const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',label+': '+t.title+' by '+t.artist);
+  const img=document.createElement('img');img.src=t.cover;img.alt='';img.loading='lazy';
+  const copy=document.createElement('span');copy.className='q-copy';const role=document.createElement('span');role.className='q-role';role.textContent=label;
+  const name=document.createElement('strong');name.textContent=t.title;const artist=document.createElement('small');artist.textContent=t.artist;copy.append(role,name,artist);
+  const icon=document.createElement('span');icon.className='q-icon';icon.textContent='▶';icon.setAttribute('aria-hidden','true');b.append(img,copy,icon);
+  b.addEventListener('click',activate);queue.append(b);
+ }
+}
+$('play').onclick=$('start').onclick=toggle;$('prev').onclick=previous;$('next').onclick=()=>next(!audio.paused);
+shuffle=true;$('shuffle').setAttribute('aria-pressed',String(shuffle));
+$('shuffle').onclick=()=>{shuffle=!shuffle;bag=[];$('shuffle').setAttribute('aria-pressed',String(shuffle));renderQueue();saveListening(true);announce(shuffle?'Shuffle on':'Shuffle off')};
+audio.volume=typeof saved.volume==='number'&&Number.isFinite(saved.volume)?Math.max(0,Math.min(1,saved.volume)):Number($('volume').value);
+$('volume').value=audio.volume;
+$('volume').oninput=()=>{applyGalleryGain();saveListening(true)};
+audio.addEventListener('play',()=>{if($('watch-dialog').open){pauseListening();return}syncButtons();saveListening(true)});audio.addEventListener('pause',()=>{syncButtons();if(!audio.ended)setStatus('Paused')});
+audio.addEventListener('playing',()=>{setStatus('Playing · Elsewhere');announce('');syncButtons()});
+audio.addEventListener('waiting',()=>{if(!audio.paused)setStatus('Buffering…')});
+audio.addEventListener('ended',()=>next(true));
+audio.addEventListener('error',()=>{setStatus('Track unavailable');announce('Try the next track.');syncButtons()});
+audio.addEventListener('durationchange',()=>{if(Number.isFinite(audio.duration)&&audio.duration>0){$('duration').textContent=fmt(audio.duration);$('seek').disabled=false}});
+audio.addEventListener('timeupdate',()=>{$('elapsed').textContent=fmt(audio.currentTime);if(Number.isFinite(audio.duration)&&audio.duration>0)$('seek').value=1000*audio.currentTime/audio.duration;saveListening()});
+audio.addEventListener('seeked',()=>saveListening(true));
+window.addEventListener('pagehide',()=>saveListening(true));
+$('seek').oninput=()=>{if(Number.isFinite(audio.duration)&&audio.duration>0)audio.currentTime=Number($('seek').value)*audio.duration/1000};
+function checkTimer(){if(!sleepUntil)return;if(Date.now()>=sleepUntil){pauseListening();sleepUntil=0;clearInterval(timerTick);$('timer').value='0';$('timer-control').classList.remove('active');announce('Sleep timer ended.');setStatus('Sleep timer · paused')}}
+$('timer').onchange=()=>{
+ clearInterval(timerTick);const minutes=Number($('timer').value);sleepUntil=minutes?Date.now()+minutes*60000:0;
+ $('timer-control').classList.toggle('active',minutes>0);
+ if(minutes){announce('Playback will stop in '+minutes+' minutes.');timerTick=setInterval(checkTimer,1000)}else announce('Sleep timer off.');
+};
+document.addEventListener('visibilitychange',checkTimer);
+function visualSettings(open,restoreFocus=false){$('visual-settings-panel').hidden=!open;$('visual-settings').setAttribute('aria-expanded',String(open));if(restoreFocus)$('visual-settings').focus()}
+$('visual-settings').onclick=()=>visualSettings($('visual-settings-panel').hidden);
+function lounge(on){visualSettings(false);document.body.classList.toggle('lounge',on);window.scrollTo(0,0);(on?$('close-lounge'):$('lounge')).focus()}
+$('lounge').onclick=()=>lounge(true);$('close-lounge').onclick=()=>lounge(false);
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('visual-settings-panel').hidden){visualSettings(false,true);return}if(document.body.classList.contains('lounge'))lounge(false)});
+/* Procedural worlds have a separate continuous clock, independent of music. */
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+let motionPaused=reduced.matches;
+const scenes=[
+ {name:'Drifting landscapes',kind:'landscape',src:'assets/images/elsewhere-landscape.webp'},
+ {name:'Otherworldly interiors',kind:'interior',src:'assets/images/elsewhere-interior-1.webp'},
+ {name:'Luminous currents',kind:'abstract',src:'assets/images/elsewhere-abstract-1.webp'},
+ {name:'Dream passage',kind:'infinite',src:'assets/images/elsewhere-abstract-2.webp'},
+ {name:'Through Wilf’s paintings',kind:'wilf',src:'sonic-deck-mobile-assets/wilf-01.webp'},
+ {name:'The airport beyond time',kind:'imagined',src:'assets/images/elsewhere-airport.webp'},
+ {name:'The suspended library',kind:'imagined',src:'assets/images/elsewhere-library.webp'},
+ {name:'Forest cathedral',kind:'forest',src:'assets/images/elsewhere-forest.webp'},
+ {name:'The ocean observatory',kind:'imagined',src:'assets/images/elsewhere-observatory.webp'}
+];
+const worldButtons=Array.from(document.querySelectorAll('[data-world]'));
+let world='mixed',sceneIndex=0,variant=0,sceneTimer=0,renderer=null,available=false;
+const interval=120000;
+const activeScenes=[0,5,6,7,8,2];
+const worldScenes={landscape:[0],abstract:[2],imagined:[5,6,8,1],forest:[7]};
+const nextScene=()=>activeScenes[(activeScenes.indexOf(sceneIndex)+1)%activeScenes.length];
+function syncVisualStatus(){
+ const scene=scenes[sceneIndex];
+ let status=sceneIndex===4?scene.name+' · Fixed slow drift':scene.name;
+ if(!available)status+=' · Still view';
+ else if(sceneIndex===4&&!renderer.artReady)status+=renderer.artFailed?' · Artwork unavailable':' · Loading artwork…';
+ else if(sceneIndex!==4&&!renderer.photoReady)status+=renderer.photoFailed?' · Still view':' · Loading world…';
+ $('scene-name').textContent=status;
+ $('scene-name').hidden=sceneIndex===2&&available&&renderer.photoReady;
+ $('abstract-style-label').hidden=sceneIndex!==2;
+ $('abstract-style').value=String(variant%6);
+ $('abstract-style').disabled=!available;
+ $('drift-speed-label').hidden=sceneIndex===4;
+ $('visual-stage').dataset.kind=scene.kind;
+ $('visual-stage').classList.toggle('ready',available&&(sceneIndex===4?renderer.artReady:renderer.photoReady));
+ const alternative=sceneIndex===0?'assets/images/elsewhere-landscape-2.webp':sceneIndex===1?'assets/images/elsewhere-interior-2.webp':sceneIndex===2?'assets/images/elsewhere-abstract-2.webp':scene.src;
+ $('visual-fallback').style.backgroundImage='url("'+(sceneIndex===4&&variant?'sonic-deck-mobile-assets/wilf-0'+(variant%8+1)+'.webp':variant%2?alternative:scene.src)+'")';
+ $('visual-speed').disabled=!available||sceneIndex===4;
+ $('motion').disabled=!available;
+ $('motion').setAttribute('aria-pressed',String(motionPaused));
+ $('motion').textContent=motionPaused?'Resume motion':'Pause motion';
+}
+function schedule(){
+ clearTimeout(sceneTimer);
+ if(available&&!motionPaused&&!document.hidden&&world==='mixed')sceneTimer=setTimeout(()=>showScene(nextScene()),interval);
+}
+function showScene(index,seed=0,immediate=false){
+ sceneIndex=index;variant=seed;
+ if(available)renderer.change(index,seed,immediate);
+ syncVisualStatus();schedule();
+}
+worldButtons.forEach(button=>button.addEventListener('click',()=>{
+ world=button.dataset.world;
+ worldButtons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+ if(world!=='mixed'){
+   const index=worldScenes[world]?.[0]??scenes.findIndex(s=>s.kind===world);
+   if(index!==sceneIndex)showScene(index);
+ }
+ schedule();
+}));
+$('scene-next').onclick=()=>{
+ if(world==='mixed'){showScene(nextScene());return}
+ const group=worldScenes[world]||[sceneIndex];
+ if(group.length>1){showScene(group[(group.indexOf(sceneIndex)+1)%group.length]);return}
+ showScene(sceneIndex,(variant+1)%([2,2,6,6,8,2,2,2,2][sceneIndex]||2));
+};
+ $('abstract-style').onchange=()=>showScene(2,Number($('abstract-style').value));
+function motion(){
+ document.body.classList.toggle('motion-off',motionPaused);
+ if(available)renderer.setPaused(motionPaused);
+ syncVisualStatus();schedule();
+}
+$('motion').onclick=()=>{motionPaused=!motionPaused;motion()};
+$('visual-speed').oninput=()=>{if(available)renderer.setSpeed($('visual-speed').value)};
+document.addEventListener('visibilitychange',schedule);
+function activate(r,engine){
+ renderer=r;renderer.init();available=true;$('visual-stage').dataset.engine=engine;
+ renderer.change(sceneIndex,variant,true);renderer.setSpeed($('visual-speed').value);motion();renderer.start();
+}
+function canvasFallback(){
+ try{
+  activate(new window.ElsewhereCanvas($('visual-canvas-2d'),{onArtwork:()=>{if(renderer)syncVisualStatus()},onPhotos:()=>{if(renderer)syncVisualStatus()}}),'canvas');
+ }catch(e){console.warn('Elsewhere canvas:',e);available=false;syncVisualStatus();schedule()}
+}
+try{
+ const primary=new window.ElsewhereVisuals($('visual-canvas'),{
+  onLost:()=>{if(renderer===primary)canvasFallback()},
+  onReady:()=>{if(renderer!==primary){primary.setPaused(true);return}available=true;renderer.change(sceneIndex,variant,true);renderer.setSpeed($('visual-speed').value);motion()},
+  onArtwork:()=>{if(renderer)syncVisualStatus()},
+  onPhotos:()=>{if(renderer)syncVisualStatus()}
+ });
+ activate(primary,'webgl');
+}catch(e){console.info('Elsewhere: using Canvas visual engine');canvasFallback()}
+if('mediaSession' in navigator){for(const [action,handler] of [['play',playAudio],['pause',pauseListening],['previoustrack',previous],['nexttrack',()=>next(true)]])try{navigator.mediaSession.setActionHandler(action,handler)}catch{}}
+/* Only one listening source at a time. Video embeds exist only while open. */
+const watchDialog=$('watch-dialog'),watchTrack=$('watch-track'),watchPlayer=$('watch-player');
+let watchTrigger=null,watchNativePending=false,watchNativeWasActive=false,watchSession=0;
+const watchShell=$('watch-shell'),watchSize=$('watch-size');
+function watchFullscreenElement(){return document.fullscreenElement||document.webkitFullscreenElement||null}
+function watchNativeActive(){const active=watchFullscreenElement();return !!(active&&watchDialog.contains(active))}
+function setWatchCinema(on){watchDialog.classList.toggle('cinema',on);watchSize.textContent=on?'Minimise ⤡':'Fullscreen ⤢';watchSize.setAttribute('aria-label',on?'Minimise fullscreen':'Enter fullscreen')}
+function leaveWatchNative(){
+ if(!watchNativeActive())return;
+ const exit=document.exitFullscreen||document.webkitExitFullscreen;
+ if(exit){try{const result=exit.call(document);if(result&&result.catch)result.catch(()=>{})}catch{}}
+}
+function expandWatch(){
+ setWatchCinema(true);watchNativeWasActive=false;
+ const request=watchShell.requestFullscreen||watchShell.webkitRequestFullscreen;
+ if(!request)return;
+ const session=watchSession;watchNativePending=true;
+ try{const result=request.call(watchShell);if(result&&typeof result.then==='function')result.then(()=>{if(session!==watchSession||!watchDialog.open||!watchDialog.classList.contains('cinema'))leaveWatchNative()}).catch(()=>{}).finally(()=>{if(session===watchSession)watchNativePending=false});else watchNativePending=false}catch{watchNativePending=false}
+}
+function minimiseWatch(){setWatchCinema(false);watchNativeWasActive=false;leaveWatchNative()}
+function watchFullscreenChanged(){
+ if(watchNativeActive()){
+  if(!watchDialog.open||!watchDialog.classList.contains('cinema')){leaveWatchNative();return}
+  watchNativeWasActive=true;watchNativePending=false;
+ }else if(watchNativeWasActive){watchNativeWasActive=false;if(watchDialog.open)setWatchCinema(false)}
+}
+document.addEventListener('fullscreenchange',watchFullscreenChanged);
+document.addEventListener('webkitfullscreenchange',watchFullscreenChanged);
+watchSize.onclick=()=>watchDialog.classList.contains('cinema')?minimiseWatch():expandWatch();
+function openVideo(card){
+ const id=card.dataset.video;if(!/^[A-Za-z0-9_-]{11}$/.test(id))return;
+ pauseListening();watchTrigger=card;watchSession++;
+ const iframe=document.createElement('iframe');iframe.title='YouTube video';iframe.allow='autoplay; encrypted-media; picture-in-picture';iframe.referrerPolicy='strict-origin-when-cross-origin';
+ iframe.src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&rel=0&playsinline=1&fs=0';
+ $('watch-external').href='https://www.youtube.com/watch?v='+id;
+ $('watch-dialog-title').textContent=card.dataset.title||'Watch';
+ setWatchCinema(true);watchDialog.showModal();watchPlayer.replaceChildren(iframe);
+ expandWatch();watchSize.focus();
+}
+function closeVideo(){watchSession++;watchNativePending=false;minimiseWatch();watchPlayer.replaceChildren();if(watchDialog.open)watchDialog.close()}
+$('watch-close').onclick=closeVideo;
+watchDialog.addEventListener('cancel',e=>{e.preventDefault();if(watchDialog.classList.contains('cinema'))minimiseWatch();else closeVideo()});
+watchDialog.addEventListener('close',()=>{if(watchDialog.open)return;minimiseWatch();watchPlayer.replaceChildren();if(watchTrigger)watchTrigger.focus({preventScroll:true})});
+watchDialog.addEventListener('click',e=>{if(e.target===watchDialog){const r=watchDialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeVideo()}});
+$('watch-external').addEventListener('click',()=>{pauseListening();closeVideo()});
+document.querySelectorAll('#watch [data-video]').forEach(card=>card.addEventListener('click',()=>openVideo(card)));
+function scrollWatch(dir){watchTrack.scrollBy({left:dir*(watchTrack.querySelector('.watch-card').offsetWidth+15),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}
+$('watch-prev').onclick=()=>scrollWatch(-1);$('watch-next').onclick=()=>scrollWatch(1);
+function watchArrows(){$('watch-prev').disabled=watchTrack.scrollLeft<=2;$('watch-next').disabled=watchTrack.scrollLeft+watchTrack.clientWidth>=watchTrack.scrollWidth-2}
+watchTrack.addEventListener('scroll',watchArrows,{passive:true});window.addEventListener('resize',watchArrows);watchArrows();
+let drag=null,suppressWatchClick=false;
+watchTrack.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0)return;drag={id:e.pointerId,x:e.clientX,left:watchTrack.scrollLeft,moved:false};suppressWatchClick=false});
+watchTrack.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x;if(!drag.moved&&Math.abs(dx)<7)return;if(!drag.moved){drag.moved=true;watchTrack.setPointerCapture(e.pointerId);watchTrack.classList.add('dragging')}watchTrack.scrollLeft=drag.left-dx;e.preventDefault()});
+function finishWatchDrag(){if(!drag)return;suppressWatchClick=drag.moved;drag=null;watchTrack.classList.remove('dragging');if(suppressWatchClick)setTimeout(()=>{suppressWatchClick=false},0)}
+watchTrack.addEventListener('pointerup',finishWatchDrag);watchTrack.addEventListener('pointercancel',finishWatchDrag);watchTrack.addEventListener('pointerleave',()=>{if(drag&&!drag.moved)finishWatchDrag()});
+watchTrack.addEventListener('click',e=>{if(suppressWatchClick){e.preventDefault();e.stopImmediatePropagation()}},true);
+document.querySelectorAll('main a[href*="bandcamp.com/"]').forEach(a=>a.addEventListener('click',pauseListening));
+/* One player owns the music. The gallery adjusts a separate gain multiplier,
+   so the current track, queue, sleep timer and listening position remain intact. */
+let galleryMusicStarted=false;let galleryWindow=null,galleryFrame=null,galleryToken=null,galleryGain=1,galleryWatch=0,galleryVisualWasPaused=false;
+function applyGalleryGain(){audio.volume=Math.max(0,Math.min(1,Number($('volume').value)*galleryGain))}
+function releaseGallery(token,closeFrame=false){
+ if(!galleryToken||token!==galleryToken)return;
+ clearInterval(galleryWatch);galleryToken=null;galleryGain=1;applyGalleryGain();
+ if(galleryFrame){const old=galleryFrame;galleryFrame=null;old.remove();document.body.classList.remove('gallery-open');if(document.fullscreenElement){try{document.exitFullscreen()?.catch(()=>{})}catch{}}}
+ galleryWindow=null;
+ if(renderer&&available&&!motionPaused)renderer.setPaused(false);
+}
+window.ElsewhereGalleryAudio={
+ getState(token){if(token!==galleryToken)return null;const t=tracks[current]||{};return {title:t.title,artist:t.artist,playing:!audio.paused&&!audio.ended,position:audio.currentTime,duration:audio.duration,volume:Number($('volume').value),shuffle,status:$('status').textContent,previous:tracks[previousIndex()]?.title,next:tracks[nextIndex()]?.title,sleepEnd:sleepUntil}},
+ next(token){if(token===galleryToken)next(!audio.paused)},
+ previous(token){if(token===galleryToken)previous()},
+ seek(token,fraction){if(token===galleryToken&&Number.isFinite(audio.duration))audio.currentTime=Math.max(0,Math.min(1,fraction))*audio.duration},
+ volume(token,v){if(token===galleryToken&&Number.isFinite(v)){$('volume').value=String(Math.max(0,Math.min(1,v)));applyGalleryGain();saveListening(true)}},
+ shuffle(token){if(token===galleryToken)$('shuffle').click()},
+ timer(token,mins){if(token===galleryToken){$('timer').value=String(mins);$('timer').dispatchEvent(new Event('change'))}},
+ isPlaying(token){return token===galleryToken&&!audio.paused&&!audio.ended},
+ togglePlayback(token){if(token!==galleryToken)return;if(!audio.paused&&!audio.ended){pauseListening();return}if(!galleryMusicStarted){galleryMusicStarted=true;shuffle=true;bag=[];const pool=tracks.map((t,i)=>t.url?i:-1).filter(i=>i>=0&&i!==current);load(pool.length?pool[Math.floor(Math.random()*pool.length)]:nextIndex(),true)}else playAudio()},
+ setGain(token,gain){if(token!==galleryToken||!Number.isFinite(gain))return;galleryGain=Math.max(0,Math.min(1,gain));applyGalleryGain()},
+ release(token){releaseGallery(token)},
+ close(token){if(token!==galleryToken)return;const popup=galleryWindow;releaseGallery(token,true);try{if(popup&&!popup.closed)popup.close()}catch{}}
+};
+function enterGallery(e){
+ if(e.button&&e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+ e.preventDefault();
+ if(galleryWindow&&!galleryWindow.closed){galleryWindow.focus();return}
+ if(galleryFrame){galleryFrame.focus();return}
+ galleryToken=crypto.randomUUID?.()||String(Date.now())+'-'+Math.random().toString(36).slice(2);
+ const url=new URL('elsewhere-gallery.html',location.href);url.searchParams.set('build','51');url.searchParams.set('gallerySession',galleryToken);
+ galleryMusicStarted=!audio.paused&&!audio.ended;galleryGain=1;applyGalleryGain();visualSettings(false);
+ // If a popup is blocked, the immersive fullscreen iframe retains exactly the same player.
+ try{galleryWindow=window.open(url.href,'ElsewhereGallery','popup=yes,width='+screen.availWidth+',height='+screen.availHeight+',left='+(screen.availLeft||0)+',top='+(screen.availTop||0)+',resizable=yes,scrollbars=no')}catch{}
+ if(galleryWindow&&!galleryWindow.closed){try{galleryWindow.focus()}catch{};galleryWatch=setInterval(()=>{try{if(!galleryWindow||galleryWindow.closed)releaseGallery(galleryToken)}catch{releaseGallery(galleryToken)}},450)}
+ else{
+  galleryWindow=null;galleryFrame=document.createElement('iframe');galleryFrame.id='gallery-window';galleryFrame.title='Elsewhere Gallery';galleryFrame.allow='fullscreen; autoplay';galleryFrame.allowFullscreen=true;galleryFrame.src=url.href;document.body.append(galleryFrame);document.body.classList.add('gallery-open');try{galleryFrame.requestFullscreen?.()?.catch(()=>{})}catch{}
+ }
+ if(audio.paused||audio.ended)window.ElsewhereGalleryAudio.togglePlayback(galleryToken);
+ if(renderer&&available)renderer.setPaused(true);
+}
+document.querySelectorAll('[data-gallery-entry]').forEach(a=>a.addEventListener('click',enterGallery));
+window.addEventListener('pagehide',()=>{if(galleryToken){const popup=galleryWindow;releaseGallery(galleryToken);try{popup?.close()}catch{}}});
+
+syncButtons();
+refreshCloudTracks().finally(()=>{
+ if(loaded)return;
+ const choices=tracks.map((_,i)=>i).filter(i=>trackId(tracks[i])!==saved.track&&tracks[i].file!==saved.file);
+ const index=choices.length?choices[Math.floor(Math.random()*choices.length)]:0;
+ bag=[];history=[];load(index,wantsPlay,0);
+});
+setInterval(refreshCloudTracks,60000);
+})();
+</script>
+<script src="elsewhere-vision.js?v=34"></script>
+</body>
+</html>
+
