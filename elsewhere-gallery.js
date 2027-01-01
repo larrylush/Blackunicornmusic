@@ -2222,7 +2222,7 @@ function insideLift(){return !!camera&&Math.abs(camera.position.x-LIFT.x)<1.17&&
 function buildLiftPanel(){
  const g=new THREE.Group();g.name='Recessed brushed-brass elevator controls';
  // Side wall inner face is x=1.19. The plate sits flush; only its round buttons project.
- g.position.set(1.203,1.58,.70);g.rotation.y=-Math.PI/2;liftCabin.add(g);
+ g.position.set(1.203,1.58,.70);g.rotation.y=-Math.PI/2;g.scale.set(.70,.70,1);liftCabin.add(g);
  const c=document.createElement('canvas');c.width=128;c.height=512;const cx=c.getContext('2d'),im=cx.createImageData(128,512);let seed=93221;
  const rand=()=>((seed=seed*16807%2147483647)/2147483647);
  for(let y=0;y<512;y++){const streak=rand()*22;for(let x=0;x<128;x++){const k=(y*128+x)*4,v=224+streak+rand()*5;im.data[k]=im.data[k+1]=im.data[k+2]=v;im.data[k+3]=255}}
