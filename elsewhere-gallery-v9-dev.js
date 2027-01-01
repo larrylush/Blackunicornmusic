@@ -4119,7 +4119,7 @@ function v9Plants(source){
  // corners / perimeter bays, not in portal approaches or on the lift landing.
  for(const [i,x,z,h,rot] of [[1,-7.9,6.9,3.30,1.1],[3,7.85,-7.0,3.75,2.3],[6,5.45,7.1,3.03,3.4],[2,12.0,7.2,2.22,.5],[4,26.8,7.05,3.06,1.6]])put(i,x,0,z,h,rot);
  // Library's 'corners' are the curved glass perimeter, clear of the balcony route.
- for(const [i,x,z,h,rot] of [[1,-5.25,-4.75,2.79,.6],[5,5.03,-5.62,1.45,2.5]])put(i,x,LEVEL*2,z,h,rot);
+ for(const [i,x,z,h,rot] of [[1,-5.25,-4.75,2.79,.6],[5,7.85,1.65,1.45,2.5]])put(i,x,LEVEL*2,z,h,rot);
 }
 // The three local spot beams are evaluated only in the fountain marble
 // shader: no new scene-global lights, shadow maps, or reflection passes.
