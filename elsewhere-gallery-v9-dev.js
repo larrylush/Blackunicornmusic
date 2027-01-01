@@ -3573,7 +3573,7 @@ function makeReflectingWater(geo,x,z,rx,rz){
  const frustum=new THREE.Frustum(),viewProj=new THREE.Matrix4();let lastReflection=-1,previousPos=new THREE.Vector3(1e6,0,0),previousQuat=new THREE.Quaternion(),dirty=true,reflectionCost=0,nextRetry=0,frameAverage=16.7,resolution=640,lastAspect=0,lastResize=0,insideView=false;
  const refresh=(viewCamera,force=false)=>{
   // A desktop-only live mirror pass. Mobile/low-res retains analytic water.
-  if(lowRes||mobileVisitor){uniforms.uLiveReflection.value=0;dirty=true;insideView=false;return;}
+  if(true){uniforms.uLiveReflection.value=0;dirty=true;insideView=false;return;} // Always use the lightweight pond water, independent of scene resolution.
   if(!force&&(viewCamera.position.y<waterY||viewCamera.position.y>5||viewCamera.position.distanceTo(pond.position)>44)){uniforms.uLiveReflection.value=0;insideView=false;return;}
   viewCamera.updateMatrixWorld(true);if(!force){frustum.setFromProjectionMatrix(viewProj.multiplyMatrices(viewCamera.projectionMatrix,viewCamera.matrixWorldInverse));if(!frustum.intersectsObject(pond)){uniforms.uLiveReflection.value=0;insideView=false;return;}}
   const now=performance.now();if(now<nextRetry)return;
