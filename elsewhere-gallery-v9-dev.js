@@ -4117,7 +4117,7 @@ function v9Plants(source){
  for(let i=0;i<types.length;i++){const a=saunaSlots[i%saunaSlots.length];put(i,a[0],.115,a[2],a[3],a[4],saunaRoot)}
  // Triple the original indoor plant heights, concentrating them in room
  // corners / perimeter bays, not in portal approaches or on the lift landing.
- for(const [i,x,z,h,rot] of [[0,-8.1,-7.0,4.02,.4],[1,-7.9,6.9,3.30,1.1],[3,7.85,-7.0,3.75,2.3],[6,5.45,7.1,3.03,3.4],[2,12.0,7.2,2.22,.5],[4,26.8,7.05,3.06,1.6]])put(i,x,0,z,h,rot);
+ for(const [i,x,z,h,rot] of [[1,-7.9,6.9,3.30,1.1],[3,7.85,-7.0,3.75,2.3],[6,5.45,7.1,3.03,3.4],[2,12.0,7.2,2.22,.5],[4,26.8,7.05,3.06,1.6]])put(i,x,0,z,h,rot);
  // Library's 'corners' are the curved glass perimeter, clear of the balcony route.
  for(const [i,x,z,h,rot] of [[1,-5.25,-4.75,2.79,.6],[5,5.03,-5.62,1.45,2.5]])put(i,x,LEVEL*2,z,h,rot);
 }
@@ -4128,7 +4128,7 @@ const v9FountainSpotAngles=[Math.PI/2,-Math.PI/6,-5*Math.PI/6];
 function v9MarbleFountain(){
  // Real veined marble already used in the lower gallery. World-scale
  // triplanar UVs avoid the source's extremely dense, mismatched 3DS repeats.
- const map=amandaFinishTexture('assets/images/gallery-materials/amanda-marble-v38.webp');
+ const map=amandaFinishTexture(textureV1+'concrete.webp');
  const mat=material(0xc5c2bb,.78,0,{map,envMapIntensity:.15,emissive:0x000000,emissiveIntensity:0});
  mat.onBeforeCompile=shader=>{
   shader.uniforms.v9FountainSpotPower=v9FountainSpotPower;
@@ -4201,7 +4201,12 @@ function v9UpdateFountain(now){
 }
 function v9OutdoorBenches(source){
  for(const [x,z,rot,side] of [[-12.4,-39,-Math.PI/2,true],[12.1,-49,Math.PI/2,true],[-4.2,-55.2,Math.PI,false]]){
-  if(source)v9Place(source,"Burri Maro outdoor bench",x,terrainHeight(x,z),z,{height:.80,rot},scene,"ground");else bench(x,z,side);
+  if(source){
+   const g=v9Place(source,"Burri Maro outdoor bench",x,terrainHeight(x,z),z,{height:.80,rot},scene,"ground");
+   const timber=material(0xb28b60,.78,0),cement=material(0xd0cec6,.92,0);
+   const bounds=new THREE.Box3().setFromObject(g),height=bounds.max.y-bounds.min.y;
+   g.traverse(o=>{if(!o.isMesh)return;const b=new THREE.Box3().setFromObject(o);const label=(o.name+' '+(o.material?.name||'')).toLowerCase();o.material=/wood|slat|timber|seat|back/.test(label)?timber:/concrete|leg|support|base/.test(label)?cement:b.min.y>bounds.min.y+height*.28?timber:cement;});
+  }else bench(x,z,side);
  }
 }
 async function loadV9Assets(){
@@ -4219,11 +4224,11 @@ async function loadV9Assets(){
   v9SculptureShadow();
   const l=new THREE.SpotLight(0xfff4e8,85,13,Math.PI/5,.8,2);l.position.set(-5.1,5.75,3.7);l.target.position.set(0,3.4,0);l.userData.sculptureAccent=true;l.castShadow=false;scene.add(l,l.target);interiorLights.push([l,85]);
  });
- use('atrium-table',a=>v9Place(a,'Atrium corner table',-5.8,0,-7.95,{height:.38,tip:-Math.PI/2},scene,'ground'));
+ use('atrium-table',a=>v9Place(a,'Atrium corner table',-8.0,0,-7.35,{height:.57,tip:-Math.PI/2},scene,'ground'));
  // Three shared copies of the supplied curved bench, opposite the lift.
  // Keep the near sides of the archways and the main cross-axis clear.
  use('atrium-bench-v912',a=>{
-  for(const [x,z,rot] of [[-9.30,-4.75,Math.PI/2],[-9.30,4.75,Math.PI/2],[4.55,-8.30,0]])
+  for(const [x,z,rot] of [[-9.00,-5.20,Math.PI/2],[-9.00,5.20,Math.PI/2],[4.55,-8.30,0]])
    v9Place(a,'Curved oak and aluminium atrium bench',x,0,z,{width:3.0,rot},scene,'ground');
   v9Place(a,'Upper gallery curved bench beside lift wall',8.95,LEVEL,-.30,{width:3.0,rot:-Math.PI/2},scene,'upper');
  });
