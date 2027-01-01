@@ -1743,7 +1743,7 @@ function buildGarden(){
  // The distant photograph is set on a large curved horizon, not attached to the camera.
  // The continuous world panorama is built by buildWorld().
  // Quiet forest clearing: no billboard vegetation or ornamental planters.
- bench(-12.4,-39,true);bench(12.1,-49,true);bench(-4.2,-55.2);
+ // V9: outdoor seats installed after model assets load, with procedural fallback.
  buildEntranceSign();buildSunleaf();buildGardenNature();
  // The meditation garden is part of the photographic world backdrop.
  // The lawn stays open; the pond and vegetation are photographic.
@@ -2646,7 +2646,7 @@ function updateUnderground(){
  return {below:liftVisibleFloor()===-1,nearExit,needed};
 }
 function setUgLighting(mode){
- ugMode=['house','show','blackout'].includes(mode)?mode:'house';const show=ugMode==='show',dark=ugMode==='blackout';
+ ugMode=['house','show','blackout'].includes(mode)?mode:'house';const show=ugMode==='show',dark=ugMode==='blackout';v9SyncTheatrePanels();
  if(ugTheatreFill)ugTheatreFill.intensity=(dark?.025:show?.20:1.62)*buildingLightLevel;
  if(ugFill&&level===-1&&basementRoom(camera.position.x,camera.position.z)==='theatre')ugFill.intensity=(dark?.035:show?.30:.85)*buildingLightLevel;
  
@@ -2825,6 +2825,12 @@ function buildGrandEntrance(){
   const geo=new THREE.ShapeGeometry(shape,24),p=geo.attributes.position,uv=geo.attributes.uv;
   for(let i=0;i<p.count;i++){const t=Math.abs(p.getX(i));uv.setXY(i,sign>0?t/span:1-t/span,(p.getY(i)-bottom)/(archY(0)-bottom));}
   const pane=new THREE.Mesh(geo,leafMat);pane.castShadow=false;pane.receiveShadow=false;pivot.add(pane);
+  // One overlapping dark meeting stile seals the 60mm closed seam. It
+  // is attached to the leaf and swings away with it, never a fixed mullion.
+  if(sign===1){
+   const h=archY(0)-.035-bottom,seal=material(0x323437,.48,.36,{envMapIntensity:.22});
+   box(.125,h,.076,-hinge,bottom+h/2,0,seal,{parent:pivot,shadow:false});
+  }
   batchFurniture(pivot);
  }
  batchFurniture(g);grandDoor={g,leaves,open:0,want:false};
@@ -2838,7 +2844,7 @@ function updateGrandEntrance(dt){
  const want=level===0&&!liftTravel&&q<(d.want?6.4:5.1);
  if(want!==d.want){d.want=want;playDoorSound()}
  d.open+=((want?1:0)-d.open)*Math.min(1,dt*3.1);
- const smooth=d.open*d.open*(3-2*d.open);
+ if(!want&&d.open<.001)d.open=0;const smooth=d.open*d.open*(3-2*d.open);
  for(const {pivot,sign} of d.leaves)pivot.rotation.y=sign*Math.PI*.48*smooth;
 }
 function buildSlidingDoors(){
@@ -3688,7 +3694,7 @@ function walkable(x,z,planning=false){
  if(level===-1)return basementWalkable(x,z,r,planning);
  if(level===0&&escapeGroundZone(x,z)){if(planning&&z>UG.stair.z0)return false;if(!escapeGroundWalkable(x,z,r))return false;return true}
  if(level===2)return libraryWalkable(x,z);
- if(level){const d=ellipse(x,z,9.8,8.75),annex=x>6.70&&x<10.1&&z>3.43&&z<5.96;return annex||(d>.48+r/8.75&&d<1-r/8.75&&!(x>7.23&&z>3.0&&z<3.43)&&!(x>7.23&&z>5.96&&z<6.45))}
+ if(level){const b=v9UpperBenchBounds;if(b&&x>b.x0-r&&x<b.x1+r&&z>b.z0-r&&z<b.z1+r)return false;const d=ellipse(x,z,9.8,8.75),annex=x>6.70&&x<10.1&&z>3.43&&z<5.96;return annex||(d>.48+r/8.75&&d<1-r/8.75&&!(x>7.23&&z>3.0&&z<3.43)&&!(x>7.23&&z>5.96&&z<6.45))}
  if(x<-47||x>47||z<-83.1||z>74||(z>47&&Math.abs(x-SAUNA.x)>18))return false; // stop on the photographic bank, never walk into a flat image
  
  const d=Math.hypot(x,z-DOME.z),inDoor=Math.abs(x)<2.26&&z<DOME.z&&z>8.6;
@@ -3991,7 +3997,7 @@ async function start(){
 // V9 environment pass. All additions live in this preview, never the public build.
 const V9_ASSETS='assets/elsewhere-v9/';
 let v9Terrain=null,v9Sky=null,v9Bake=null,v9BakeBusy=false,v9BakeLast=0,v9BakeKey='',v9Skylight=null,v9Fountain=null;
-const v9ModelWarnings=[];
+const v9ModelWarnings=[];let v9TheatreLighting=null,v9UpperBenchBounds=null;
 function v9Texture(file,repeat=false){
  const tex=textureLoader.load(V9_ASSETS+file);tex.colorSpace=THREE.SRGBColorSpace;
  if(repeat)tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
@@ -4040,6 +4046,7 @@ function v9Place(source,name,x,y,z,opts,parent=scene,collide=false){
  const b=new THREE.Box3().setFromObject(g),s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());
  if(collide==='ground')walls.push({mesh:null,x0:b.min.x,x1:b.max.x,z0:b.min.z,z1:b.max.z});
  if(collide==='library')libraryBlock(c.x,c.z,0,s.x,s.z);
+ if(collide==='upper')v9UpperBenchBounds={x0:b.min.x,x1:b.max.x,z0:b.min.z,z1:b.max.z};
  if(collide){const shadow=new THREE.Mesh(new THREE.PlaneGeometry(s.x+.3,s.z+.3),softShadow);shadow.rotation.x=-Math.PI/2;shadow.position.set(c.x,y+.013,c.z);scene.add(shadow)}
  return g
 }
@@ -4052,14 +4059,55 @@ function v9SculptureShadow(){
  shadow.rotation.x=-Math.PI/2;shadow.position.set(0,.014,0);
  shadow.name='Baked central steel sculpture floor shadow';shadow.castShadow=false;shadow.receiveShadow=false;scene.add(shadow);
 }
+function v9SyncTheatrePanels(){
+ if(!v9TheatreLighting)return;
+ const dark=ugMode==='blackout',show=ugMode==='show',dim=buildingLightLevel;
+ v9TheatreLighting.halo.opacity=dark?0:(show?.24:.84)*Math.sqrt(dim);
+ v9TheatreLighting.face.emissiveIntensity=dark?0:(show?.11:.42)*Math.sqrt(dim);
+ v9TheatreLighting.haloMesh.visible=!dark&&dim>.001;
+}
 function v9TheatrePanels(){
  const theatre=ugRooms.theatre;if(!theatre)return;
- // Baked directly from the supplied three relief meshes. One plane instance
- // per strip (two triangles), rather than reproducing 47k triangles per panel.
- const tex=v9Texture('theatre-relief.webp'),mat=material(0xffffff,.94,0,{map:tex,emissiveMap:tex,emissive:0xffffff,emissiveIntensity:.13,envMapIntensity:0,side:THREE.DoubleSide,fog:false});
+ // One shared precomputed 2700K perimeter wash, a matte shadow-gap carcass,
+ // and a photographic relief face. No live light or shadow render.
+ const W=6.56,H=4.14,pw=6.10,ph=3.55;
+ const canvas=document.createElement('canvas');canvas.width=768;canvas.height=486;
+ const ctx=canvas.getContext('2d'),im=ctx.createImageData(canvas.width,canvas.height);
+ for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){
+  const u=Math.abs((x+.5)/canvas.width*W-W*.5)-pw*.5,v=Math.abs((y+.5)/canvas.height*H-H*.5)-ph*.5;
+  const d=Math.hypot(Math.max(0,u),Math.max(0,v)),edge=Math.max(u,v);
+  const a=edge<-.025?0:.90*Math.exp(-Math.pow((d-.036)/.105,2))*(1-THREE.MathUtils.smoothstep(d,.15,.23));
+  const k=(y*canvas.width+x)*4,t=THREE.MathUtils.clamp(d/.18,0,1);
+  im.data[k]=255;im.data[k+1]=Math.round(207-61*t);im.data[k+2]=Math.round(153-77*t);im.data[k+3]=Math.round(a*255);
+ }
+ ctx.putImageData(im,0,0);const haloTex=new THREE.CanvasTexture(canvas);haloTex.colorSpace=THREE.SRGBColorSpace;
+ const halo=new THREE.MeshBasicMaterial({map:haloTex,transparent:true,opacity:.6,depthWrite:false,toneMapped:false,side:THREE.FrontSide});
+ const tex=v9Texture('theatre-relief.webp'),face=material(0xffffff,.94,0,{map:tex,emissiveMap:tex,emissive:0xffe6ce,emissiveIntensity:.3,envMapIntensity:0,side:THREE.FrontSide,fog:false});
+ const back=material(0x171516,.9,0,{envMapIntensity:0,fog:false});
  const loc=[];for(const z of [-8.30,8.79])for(const x of [-30,-23.4,-16.8])loc.push([x,-LEVEL+2.55,z,z<0?0:Math.PI]);
  for(const z of [-4.7,2.1])loc.push([-38.28,-LEVEL+2.55,z,Math.PI/2]);
- const mesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(6.4,3.73),mat,loc.length),m=new THREE.Matrix4();loc.forEach(([x,y,z,rot],i)=>{m.makeRotationY(rot).setPosition(x,y,z);mesh.setMatrixAt(i,m)});mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.name='Baked supplied theatre relief panels';mesh.layers.set(3);mesh.castShadow=false;mesh.receiveShadow=true;theatre.add(mesh);
+ function instances(geo,mat,offset,name){
+  const mesh=new THREE.InstancedMesh(geo,mat,loc.length),m=new THREE.Matrix4();loc.forEach(([x,y,z,rot],i)=>{m.makeRotationY(rot).setPosition(x+Math.sin(rot)*offset,y,z+Math.cos(rot)*offset);mesh.setMatrixAt(i,m)});
+  mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.name=name;mesh.layers.set(3);mesh.castShadow=false;mesh.receiveShadow=false;theatre.add(mesh);return mesh
+ }
+ // Halo plane just in front of existing acoustic lining, then a 65mm
+ // dark-edged panel mounted forward. The glow remains concealed behind it.
+ const haloMesh=instances(new THREE.PlaneGeometry(W,H),halo,-.035,'Warm concealed theatre LED wall wash');
+ instances(new THREE.BoxGeometry(pw,ph,.065),back,.065,'Theatre floating panel shadow-gap return');
+ instances(new THREE.PlaneGeometry(pw-.025,ph-.025),face,.099,'Baked supplied theatre relief panels');
+ v9TheatreLighting={halo,haloMesh,face};v9SyncTheatrePanels();
+}
+function v9LibraryTable(source){
+ const top=source.getObjectByName('Circle.003');if(top)top.removeFromParent();
+ const black=new THREE.MeshPhysicalMaterial({color:0x151619,metalness:.70,roughness:.16,clearcoat:1,clearcoatRoughness:.10,envMapIntensity:.85});
+ const x=3.45,z=-6.42,y=LEVEL*2;
+ const g=v9Place(source,'Black gloss sculptural glass book table',x,y,z,{height:.748,finish:black});
+ // Clear 1.12m tabletop, real glass edge thickness, no transmission pass.
+ const glassTop=new THREE.MeshPhysicalMaterial({color:0xd9e7e5,roughness:.065,metalness:.05,transparent:true,opacity:.23,depthWrite:false,envMapIntensity:.92,clearcoat:1,clearcoatRoughness:.08,side:THREE.FrontSide,forceSinglePass:true});
+ const edge=glassTop.clone();edge.color.set(0xa6c8c0);edge.opacity=.57;edge.roughness=.12;
+ const disk=new THREE.Mesh(new THREE.CylinderGeometry(.56,.56,.020,64),[edge,glassTop,glassTop]);disk.position.y=.758;disk.name='Clear glass top - reserved for book';disk.castShadow=false;disk.receiveShadow=false;g.add(disk);
+ libraryBlock(x,z,0,1.12,1.12);
+ const shadow=new THREE.Mesh(new THREE.PlaneGeometry(1.40,1.40),softShadow);shadow.rotation.x=-Math.PI/2;shadow.position.set(x,y+.013,z);scene.add(shadow)
 }
 function v9Plants(source){
  const types=source.children.filter(o=>o.isMesh||o.children.length);if(!types.length)return;
@@ -4071,31 +4119,67 @@ function v9Plants(source){
  // corners / perimeter bays, not in portal approaches or on the lift landing.
  for(const [i,x,z,h,rot] of [[0,-8.1,-7.0,4.02,.4],[1,-7.9,6.9,3.30,1.1],[3,7.85,-7.0,3.75,2.3],[6,5.45,7.1,3.03,3.4],[2,12.0,7.2,2.22,.5],[4,26.8,7.05,3.06,1.6]])put(i,x,0,z,h,rot);
  // Library's 'corners' are the curved glass perimeter, clear of the balcony route.
- for(const [i,x,z,h,rot] of [[1,-5.25,-4.75,2.79,.6],[5,5.30,-4.65,3.36,2.5]])put(i,x,LEVEL*2,z,h,rot);
+ for(const [i,x,z,h,rot] of [[1,-5.25,-4.75,2.79,.6],[5,5.03,-5.62,1.45,2.5]])put(i,x,LEVEL*2,z,h,rot);
+}
+function v9MarbleFountain(){
+ // Real veined marble already used in the lower gallery. World-scale
+ // triplanar UVs avoid the source's extremely dense, mismatched 3DS repeats.
+ const map=amandaFinishTexture('assets/images/gallery-materials/amanda-marble-v38.webp');
+ const mat=material(0xf6f1e7,.35,.035,{map,envMapIntensity:.55,emissive:0xc2b7a3,emissiveIntensity:.08});
+ mat.onBeforeCompile=shader=>{
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vV9MarbleWorld; varying vec3 vV9MarbleNormal;').replace('#include <project_vertex>','#include <project_vertex>\nvV9MarbleWorld=(modelMatrix*vec4(transformed,1.0)).xyz;vV9MarbleNormal=normalize(mat3(modelMatrix)*objectNormal);');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vV9MarbleWorld; varying vec3 vV9MarbleNormal;').replace('#include <map_fragment>',`
+  vec3 p=vV9MarbleWorld*.72;
+  vec3 blend=pow(abs(normalize(vV9MarbleNormal)),vec3(5.));blend/=max(dot(blend,vec3(1.)),.001);
+  vec4 marble=texture2D(map,p.yz)*blend.x+texture2D(map,p.xz)*blend.y+texture2D(map,p.xy)*blend.z;
+  diffuseColor*=marble;
+  `);
+ };
+ mat.customProgramCacheKey=()=> 'v913-fountain-marble-triplanar';return mat
 }
 function v9FountainWater(model){
- const group=new THREE.Group();group.position.set(0,.15,-44);group.name='Fountain water - one GPU point draw';scene.add(group);
- const height=new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).y,N=420,data=[],seed=[];
- for(let i=0;i<N;i++){const a=i*2.39996323;data.push(0,0,0);seed.push((i*.61803398875)%1,a,(i%7)/6)}
- const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(data,3));geo.setAttribute('seed',new THREE.Float32BufferAttribute(seed,3));geo.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,1.1,0),5);
- const uniforms={time:{value:0},night:{value:0},height:{value:height},size:{value:mobileVisitor?2.8:4.2}};
- const mat=new THREE.ShaderMaterial({uniforms,transparent:true,depthWrite:false,vertexShader:`attribute vec3 seed;uniform float time,height,size;varying float alpha;void main(){float t=fract(time*(.62+seed.z*.15)+seed.x);float a=6.2831853*floor(seed.z*3.)/3.;float top=step(.51,seed.z);float r=mix(2.15*(1.-t)+.38*t,.3+1.65*t,top);float y=mix(.22+3.3*t*(1.-t),height*.72+height*.48*t-height*.96*t*t,top);vec3 p=vec3(cos(a+seed.y*.018)*r,y,sin(a+seed.y*.018)*r);vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(size*18./max(4.,-mv.z),1.,7.);alpha=smoothstep(0.,.07,t)*(1.-smoothstep(.85,1.,t));}`,fragmentShader:`uniform float night;varying float alpha;void main(){float d=length(gl_PointCoord-.5);float a=(1.-smoothstep(.15,.5,d))*alpha*.63;gl_FragColor=vec4(mix(vec3(.77,.91,.98),vec3(.75,.79,.69),night),a);}`});
- const points=new THREE.Points(geo,mat);points.frustumCulled=true;group.add(points);
- const glowGeo=new THREE.CircleGeometry(.65,24),glowMat=new THREE.MeshBasicMaterial({color:0xffd49b,map:softShadow.map,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
- for(let i=0;i<3;i++){const a=i*Math.PI*2/3,g=new THREE.Mesh(glowGeo,glowMat);g.rotation.x=-Math.PI/2;g.position.set(Math.sin(a)*2.1,.015,Math.cos(a)*2.1);group.add(g)}
- v9Fountain={group,uniforms,glowMat,frustum:new THREE.Frustum(),matrix:new THREE.Matrix4(),bounds:new THREE.Sphere(new THREE.Vector3(0,1.2,-44),5.5)};
+ const group=new THREE.Group();group.position.set(0,0,-44);group.name='Fountain continuous water and filled basin';scene.add(group);
+ const uniforms={time:{value:0},night:{value:0}};
+ // One indexed mesh of six continuous streams: three from the top bowl,
+ // three rising inwards from the lower basin. Smooth glints travel along
+ // each water column instead of detached white sprites.
+ const pos=[],uv=[],idx=[],N=36,M=7;
+ for(let jet=0;jet<6;jet++){
+  const upper=jet<3,a=(jet%3)*Math.PI*2/3+(upper?.23:Math.PI/3+.23),r0=upper?.69:2.43,r1=upper?2.16:1.04,y0=upper?1.90:1.075,y1=1.054,rise=upper?.28:.70,base=pos.length/3,side=new THREE.Vector3(-Math.sin(a),0,Math.cos(a));
+  for(let i=0;i<=N;i++){
+   const t=i/N,r=r0+(r1-r0)*t,y=y0+(y1-y0)*t+4*rise*t*(1-t),rad=(upper?.026:.033)*(1-.18*t);
+   const p=new THREE.Vector3(Math.cos(a)*r,y,Math.sin(a)*r),tangent=new THREE.Vector3(Math.cos(a)*(r1-r0),y1-y0+4*rise*(1-2*t),Math.sin(a)*(r1-r0)).normalize(),cross=new THREE.Vector3().crossVectors(tangent,side).normalize();
+   for(let j=0;j<=M;j++){const ang=j/M*2*Math.PI,q=p.clone().addScaledVector(side,rad*Math.cos(ang)).addScaledVector(cross,rad*Math.sin(ang));pos.push(q.x,q.y,q.z);uv.push(j/M,t)}
+   if(i<N)for(let j=0;j<M;j++){const k=base+i*(M+1)+j,l=k+M+1;idx.push(k,l,k+1,k+1,l,l+1)}
+  }
+ }
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();geo.computeBoundingSphere();
+ const mat=new THREE.ShaderMaterial({uniforms,transparent:true,depthWrite:false,side:THREE.DoubleSide,toneMapped:false,vertexShader:`varying vec3 w;varying vec3 n;varying vec2 v;void main(){v=uv;w=(modelMatrix*vec4(position,1.)).xyz;n=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,fragmentShader:`uniform float time,night;varying vec3 w,n;varying vec2 v;void main(){vec3 eye=normalize(cameraPosition-w);float rim=pow(1.-abs(dot(normalize(n),eye)),2.);float flow=.5+.5*sin(v.y*34.-time*9.+sin(v.y*7.-time*1.7));float glint=.5+.5*sin(v.x*6.283+v.y*8.-time*4.);vec3 c=mix(vec3(.32,.64,.72),vec3(.30,.39,.45),night);c=mix(c,mix(vec3(.88,.96,.98),vec3(.66,.80,.85),night),.28+.47*rim+.14*flow);float alpha=.38+.27*rim+.10*glint+.08*flow;gl_FragColor=vec4(c,alpha);}`});
+ const streams=new THREE.Mesh(geo,mat);streams.name='Continuous flowing water arcs';streams.castShadow=false;group.add(streams);
+ // Water in the actual raised basin, below the marble coping. Cheap
+ // directional reflection and concentric ripples in a single shader draw.
+ const waterMat=new THREE.ShaderMaterial({uniforms,toneMapped:false,side:THREE.DoubleSide,vertexShader:`varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,fragmentShader:`uniform float time,night;varying vec3 w;void main(){vec2 p=w.xz-vec2(0.,-44.);float a=sin(dot(p,vec2(8.7,6.1))+time*2.9),b=sin(dot(p,vec2(-10.2,12.5))-time*2.1);float ring=sin(length(p-vec2(.55,.3))*36.-time*7.);vec3 N=normalize(vec3(.048*a+.020*ring,1.,.049*b+.018*ring));vec3 V=normalize(cameraPosition-w);float f=.13+.77*pow(1.-clamp(dot(N,V),0.,1.),3.);vec3 deep=mix(vec3(.070,.23,.25),vec3(.017,.048,.067),night),sky=mix(vec3(.52,.72,.76),vec3(.11,.18,.26),night);float g=pow(max(dot(reflect(-normalize(vec3(-.4,.85,.35)),N),V),0.),26.);vec3 c=mix(deep,sky,f)+g*mix(vec3(.28,.29,.26),vec3(.16,.11,.06),night);c+=.012*(a+b)+.008*ring;gl_FragColor=vec4(c,1.);}`});
+ const pool=new THREE.Mesh(new THREE.CircleGeometry(2.68,96),waterMat);pool.rotation.x=-Math.PI/2;pool.position.y=1.054;pool.name='Filled rippling marble fountain basin';group.add(pool);
+ // A small water film in the upper bowl around the figures.
+ const upperPool=new THREE.Mesh(new THREE.CircleGeometry(.74,48),waterMat);upperPool.rotation.x=-Math.PI/2;upperPool.position.y=1.86;upperPool.name='Water in upper fountain bowl';group.add(upperPool);
+ v9Fountain={group,uniforms,frustum:new THREE.Frustum(),matrix:new THREE.Matrix4(),bounds:new THREE.Sphere(new THREE.Vector3(0,1.25,-44),5.5)};
 }
 function v9UpdateFountain(now){
  if(!v9Fountain||!camera)return;const f=v9Fountain,p=camera.position;
  const near=level===0&&!liftTravel&&!isSaunaArea(p.x,p.z)&&p.distanceToSquared(f.bounds.center)<85*85;
  if(!near){f.group.visible=false;return}camera.updateMatrixWorld(true);f.frustum.setFromProjectionMatrix(f.matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
  f.group.visible=near&&f.frustum.intersectsSphere(f.bounds);
- if(f.group.visible){f.uniforms.time.value=now*.001;f.uniforms.night.value=nightAmount;f.glowMat.opacity=.25*nightAmount}
+ if(f.group.visible){f.uniforms.time.value=now*.001;f.uniforms.night.value=nightAmount}
+}
+function v9OutdoorBenches(source){
+ for(const [x,z,rot,side] of [[-12.4,-39,-Math.PI/2,true],[12.1,-49,Math.PI/2,true],[-4.2,-55.2,Math.PI,false]]){
+  if(source)v9Place(source,"Burri Maro outdoor bench",x,terrainHeight(x,z),z,{height:.80,rot},scene,"ground");else bench(x,z,side);
+ }
 }
 async function loadV9Assets(){
  // Use the same Three module as the existing renderer through the page import map.
- v9TheatrePanels();let Loader;try{Loader=(await import('https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/GLTFLoader.js')).GLTFLoader}catch(e){console.warn('V9 model loader unavailable',e);return}
- const loader=new Loader(galleryLoadingManager),names=['sculpture-v91','lift-panel','atrium-table','library-table-v91','plants','fountain','atrium-bench-v912'];
+ v9TheatrePanels();let Loader;try{Loader=(await import('https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/GLTFLoader.js')).GLTFLoader}catch(e){console.warn('V9 model loader unavailable',e);v9OutdoorBenches(null);return}
+ const loader=new Loader(galleryLoadingManager),names=['sculpture-v91','lift-panel','atrium-table','library-table-v91','plants','fountain','atrium-bench-v912','park-bench-v913'];
  const results=await Promise.allSettled(names.map(async n=>[n,(await loader.loadAsync(V9_ASSETS+n+'.glb')).scene]));
  const assets={};results.forEach((v,i)=>{if(v.status==='fulfilled')assets[v.value[0]]=v.value[1];else{v9ModelWarnings.push(names[i]);console.warn('V9 model unavailable',names[i],v.reason)}});
  const use=(key,fn)=>{try{if(assets[key])fn(assets[key]);}catch(e){v9ModelWarnings.push(key);console.warn('V9 model placement skipped',key,e)}};
@@ -4107,12 +4191,13 @@ async function loadV9Assets(){
   v9SculptureShadow();
   const l=new THREE.SpotLight(0xfff4e8,85,13,Math.PI/5,.8,2);l.position.set(-5.1,5.75,3.7);l.target.position.set(0,3.4,0);l.userData.sculptureAccent=true;l.castShadow=false;scene.add(l,l.target);interiorLights.push([l,85]);
  });
- use('atrium-table',a=>v9Place(a,'Atrium corner table',-5.8,0,-7.35,{height:.76,tip:-Math.PI/2},scene,'ground'));
+ use('atrium-table',a=>v9Place(a,'Atrium corner table',-5.8,0,-7.95,{height:.38,tip:-Math.PI/2},scene,'ground'));
  // Three shared copies of the supplied curved bench, opposite the lift.
  // Keep the near sides of the archways and the main cross-axis clear.
  use('atrium-bench-v912',a=>{
-  for(const [x,z,rot] of [[-8.65,-4.50,Math.PI/2],[-8.65,4.20,Math.PI/2],[4.4,-8.05,0]])
-   v9Place(a,'Curved oak and aluminium atrium bench',x,0,z,{width:2.0,rot},scene,'ground');
+  for(const [x,z,rot] of [[-9.30,-4.75,Math.PI/2],[-9.30,4.75,Math.PI/2],[4.55,-8.30,0]])
+   v9Place(a,'Curved oak and aluminium atrium bench',x,0,z,{width:3.0,rot},scene,'ground');
+  v9Place(a,'Upper gallery curved bench beside lift wall',8.95,LEVEL,-.30,{width:3.0,rot:-Math.PI/2},scene,'upper');
  });
  use('lift-panel',a=>{
   // 3.40m tall (was 5.74m), centred on the lift side, wholly within the
@@ -4120,9 +4205,10 @@ async function loadV9Assets(){
   const panel=v9Place(a,'Reduced lift side relief',8.42,.58,2.82,{height:3.40,rot:Math.PI},scene);
   const b=new THREE.Box3().setFromObject(panel);panel.position.z+=2.862-b.max.z;
  });
- use('library-table-v91',a=>v9Place(a,'Round table beside balcony',2.45,LEVEL*2,-6.15,{height:.76},scene,'library'));
+ use('library-table-v91',v9LibraryTable);
  use('plants',v9Plants);
- use('fountain',a=>{const g=v9Place(a,'Three figures fountain',0,.02,-44,{width:7.8});v9FountainWater(g)});
+ v9OutdoorBenches(assets['park-bench-v913']);
+ use('fountain',a=>{const g=v9Place(a,'Three figures fountain',0,.02,-44,{width:7.8,finish:v9MarbleFountain()});v9FountainWater(g)});
  renderer.shadowMap.needsUpdate=true;
 }
 // A render-once impostor derived from the genuine gallery geometry, not the
