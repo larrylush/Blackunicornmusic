@@ -37,3 +37,12 @@ Preview: elsewhere-gallery-v9-dev.html (module elsewhere-gallery-v9-dev.js).
 ## V9.1.2 — Replacement atrium seating
 - Three copies of the supplied curved ODESD2 B1 bench, 2.0m wide (0.50m high). The two west-wall positions and one north-wall position preserve portal and elevator routes; nothing placed near the lift. The source MTL image files were missing, so the two original material regions use warm oak and satin aluminium.
 - Original 37,380 triangles reduced to 6,500 per shared bench, with weighted normals. No extra light or shadow render pass; shared contact shadow and bench footprint colliders only.
+
+## V9.1.3 — Walkthrough refinements
+- Theatre: eight relief panels now sit forward of a warm 2700K baked LED perimeter wash and dark shadow gap. House/show/blackout and the global dimmer control the shared effect, with no added live lights.
+- Library: upright round table now has a clear glass top, glossy black metal pedestal and base; adjusted the adjacent plant and left an empty tabletop for the book.
+- Atrium: reduced the corner table to half its former size; increased curved seats to 3m wide (150% of V9.1.2) and placed them against the walls. Added one curved bench to the upper gallery near the lift, clear of the lift doorway.
+- Entrance: a moving opaque overlapping meeting stile closes the central gap, and the leaves settle exactly closed.
+- Fountain: existing marble texture with world-space mapping; continuous flowing water arcs replace the detached dots. Rippling water surfaces fill both raised basins without an added reflection render.
+- Outdoor seating: replaced the three original garden benches with the supplied Burri Maro OBJ geometry (31,040 to 4,800 triangles, one shared 149 KiB GLB). Original image maps were absent; weathered timber and charcoal metal material regions substituted. Original bench locations retained, facing the pond. Procedural fallback remains if the new asset cannot load.
+- Source syntax and offline bench geometry verified; actual in-browser rendering, navigation, and on-device performance still require a walkthrough.
