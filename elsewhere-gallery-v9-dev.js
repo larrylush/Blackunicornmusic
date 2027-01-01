@@ -4231,6 +4231,12 @@ async function loadV9Assets(){
   for(const [x,z,rot] of [[-9.00,-5.20,Math.PI/2],[-9.00,5.20,Math.PI/2],[4.55,-8.30,0]])
    v9Place(a,'Curved oak and aluminium atrium bench',x,0,z,{width:3.0,rot},scene,'ground');
   v9Place(a,'Upper gallery curved bench beside lift wall',8.95,LEVEL,-.30,{width:3.0,rot:-Math.PI/2},scene,'upper');
+  // Four shared benches tangent to the library glazing, facing inward.
+  for(const angle of [-.78,-.18,2.38,3.22]){
+   const x=8.15*Math.cos(angle),z=7.20*Math.sin(angle);
+   const rot=-Math.atan2(8.75*Math.cos(angle),-9.8*Math.sin(angle));
+   v9Place(a,'Library perimeter curved oak bench',x,LEVEL*2,z,{width:2.6,rot},scene,'library');
+  }
  });
  use('lift-panel',a=>{
   // 3.40m tall (was 5.74m), centred on the lift side, wholly within the
