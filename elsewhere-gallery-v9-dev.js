@@ -987,8 +987,8 @@ function gardenPath(points,width,mat,closed=false){
   }
  }
  if(!mat.userData.softPath){mat.userData.softPath=true;mat.transparent=true;mat.depthWrite=true;mat.alphaTest=.035;
-  mat.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float aPathEdge; varying float vPathEdge;').replace('#include <begin_vertex>','#include <begin_vertex>\nvPathEdge=aPathEdge;');shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vPathEdge;').replace('#include <alphatest_fragment>','float margin=.78+.055*sin(vMapUv.x*51.)*sin(vMapUv.y*38.);diffuseColor.a*=1.-smoothstep(margin,1.,abs(vPathEdge));\n#include <alphatest_fragment>')};
-  mat.customProgramCacheKey=()=> 'soft-gravel-path-v1';mat.needsUpdate=true
+  mat.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float aPathEdge; varying float vPathEdge;').replace('#include <begin_vertex>','#include <begin_vertex>\nvPathEdge=aPathEdge;');shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vPathEdge;').replace('#include <alphatest_fragment>','vec2 pondUV=(vMapUv*2.4-vec2(0.,-44.))/vec2(5.40,7.40);if(dot(pondUV,pondUV)<1.)discard;float margin=.78+.055*sin(vMapUv.x*51.)*sin(vMapUv.y*38.);diffuseColor.a*=1.-smoothstep(margin,1.,abs(vPathEdge));\n#include <alphatest_fragment>')};
+  mat.customProgramCacheKey=()=> 'soft-gravel-path-v2-pond-mask';mat.needsUpdate=true
  }
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vs,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setAttribute('aPathEdge',new THREE.Float32BufferAttribute(edge,1));geo.setIndex(idx);geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,mat);mesh.receiveShadow=true;mesh.renderOrder=1+pathOrder*.01;scene.add(mesh)
 }
