@@ -362,18 +362,16 @@ function limitSceneTexture(t,max){
  const ctx=c.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(image,0,0,c.width,c.height);t.image=c;t.needsUpdate=true;return t;
 }
 const textureV1='assets/images/elsewhere-textures-v1/';
-const surfaceUpgrades=[];
-function queueSurfaceUpgrade(texture,name){surfaceUpgrades.push({texture,name});return texture}
-function loadSurfaceUpgrades(){
- const next=surfaceUpgrades.shift();if(!next)return;
- const advance=()=>setTimeout(loadSurfaceUpgrades,250);
- new THREE.TextureLoader().load(textureV1+next.name+'.webp',source=>{
-  try{if(mobileVisitor||lowRes)limitSceneTexture(source,1024);next.texture.image=source.image;next.texture.needsUpdate=true;}finally{source.dispose();advance()}
- },undefined,advance);
-}
-function surfaceColor(name,fallback){
- const c=document.createElement('canvas');c.width=c.height=1;const g=c.getContext('2d');g.fillStyle=fallback;g.fillRect(0,0,1,1);
- const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return queueSurfaceUpgrade(tex,name)
+// Essential surface maps load with the existing scene manager, rather than a serial post-entry queue.
+function surfaceMap(name,fallback,repeat=true){
+ const tex=textureLoader.load(textureV1+name+'.webp',t=>{
+  if(mobileVisitor||lowRes)limitSceneTexture(t,1024);renderer.shadowMap.needsUpdate=true;
+ },undefined,()=>{
+  const backup=fallback();if(backup?.image){tex.image=backup.image;tex.needsUpdate=true}
+  console.warn('Surface texture unavailable:',name);
+ });
+ tex.colorSpace=THREE.SRGBColorSpace;if(repeat)tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+ tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return tex
 }
 function pbrTexture(name,color=false){
  const replacement=name==='wall-color'?'plaster':name==='marble-color'?'concrete':null;
@@ -1963,7 +1961,7 @@ function furnitureContact(g,w,d){
 }
 function buildLibrary(){
  const y=LEVEL*2,mat=concreteClone(archStone);mat.side=THREE.DoubleSide;
- const marble=concreteClone(stone);marble.side=THREE.DoubleSide;marble.map=surfaceColor('library-timber','#bb9468');marble.normalMap=null;marble.roughnessMap=null;marble.roughness=.72;marble.envMapIntensity=.25;
+ const marble=concreteClone(stone);marble.side=THREE.DoubleSide;marble.map=surfaceMap('library-timber',()=>wood.map);marble.normalMap=null;marble.roughnessMap=null;marble.roughness=.72;marble.envMapIntensity=.25;
  // Preserve the library floor geometry and use the new oak finish.
  const slab=new THREE.Mesh(uvScale(new THREE.CylinderGeometry(1,1,.46,128),19.6,17.5),marble);slab.scale.set(9.8,1,8.75);slab.position.set(0,y-.23,0);slab.castShadow=true;slab.receiveShadow=true;scene.add(slab);
  box(3.9,.45,3.38,8.65,y-.24,LIFT.z,mat);
@@ -2756,7 +2754,7 @@ function updateDome(dt,now){
  if(domeMaterial)domeMaterial.uniforms.uClock.value=now*.001;if(inside)updateDomeUI();else if(!$('dome-hud').hidden)$('dome-hud').hidden=true
 }
 function buildWorld(){
- const lawnTex=queueSurfaceUpgrade(meadowTexture(),'grass-macro'),meadowDetail=queueSurfaceUpgrade(gardenGroundTexture('grass'),'grass-detail');
+ const lawnTex=surfaceMap('grass-macro',meadowTexture,false),meadowDetail=surfaceMap('grass-detail',()=>gardenGroundTexture('grass'));
  const lawn=material(0xffffff,.93,0,{map:lawnTex,transparent:true,depthWrite:true,alphaTest:.02,fog:false});
  lawn.onBeforeCompile=shader=>{
   shader.uniforms.uMeadowDetail={value:meadowDetail};shader.uniforms.uGardenPhotoReady=gardenPhotoReady;
@@ -3990,7 +3988,7 @@ async function start(){
   if(typeof renderer.compileAsync==='function')await renderer.compileAsync(scene,camera);else renderer.compile(scene,camera);
   if(!isSaunaInterior(camera.position.x,camera.position.z))warmPondReflection();renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);
   galleryProgress(100,'Gallery ready');await paintLoading();
-  started=true;$('loading').hidden=true;try{sessionStorage.setItem('elsewhere-gallery-public-ready','1')}catch{}saveGalleryVisit(true);requestAnimationFrame(frame);setTimeout(loadSurfaceUpgrades,800);setTimeout(warmMeditationGarden,mobileVisitor?2600:1200);
+  started=true;$('loading').hidden=true;try{sessionStorage.setItem('elsewhere-gallery-public-ready','1')}catch{}saveGalleryVisit(true);requestAnimationFrame(frame);setTimeout(warmMeditationGarden,mobileVisitor?2600:1200);
   renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();if(journeyStarting)cancelJourneyStart(true);if(journey)stopJourney(true);started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};$('load-status').textContent='Restoring the gallery graphics…';$('gallery-load-meter').hidden=true;$('loading').hidden=false});
   renderer.domElement.addEventListener('webglcontextrestored',()=>{resize();activeLightLevel='';lastLibraryLighting=-1;setTimeOfDay(galleryClockMode==='auto'?localGalleryTime():dayHour);prepareGalleryView(performance.now());renderer.shadowMap.needsUpdate=true;pondReflection?.invalidate();ugMarbleReflection?.invalidate();started=true;$('loading').hidden=true});
   const refreshAfterResume=()=>{if(document.hidden||!started)return;activeLightLevel='';lastLibraryLighting=-1;setTimeOfDay(galleryClockMode==='auto'?localGalleryTime():dayHour);prepareGalleryView(performance.now());renderer.shadowMap.needsUpdate=true;pondReflection?.invalidate();ugMarbleReflection?.invalidate()};document.addEventListener('visibilitychange',refreshAfterResume);window.addEventListener('pageshow',refreshAfterResume);
