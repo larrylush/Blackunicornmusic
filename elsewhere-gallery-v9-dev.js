@@ -4049,17 +4049,20 @@ function v9BakedContact(g,b,y){
  const ctx=cv.getContext('2d');if(!ctx)return;
  const raw=document.createElement('canvas');raw.width=256;raw.height=256;
  const rc=raw.getContext('2d');if(!rc)return;rc.fillStyle='#000';
- const v=new THREE.Vector3();
+ const v=new THREE.Vector3(),pts=[];
  g.traverse(o=>{if(!o.isMesh||!o.geometry?.attributes.position)return;
  const p=o.geometry.attributes.position,ix=o.geometry.index,n=ix?ix.count:p.count;
  rc.beginPath();
- for(let i=0;i+2<n;i+=3){for(let j=0;j<3;j++){v.fromBufferAttribute(p,ix?ix.getX(i+j):i+j).applyMatrix4(o.matrixWorld);const x=(v.x-c.x)/w*256+128,z=(v.z-c.z)/d*256+128;if(j===0)rc.moveTo(x,z);else rc.lineTo(x,z)}rc.closePath();}rc.fill('nonzero');
+ for(let i=0;i+2<n;i+=3){pts.length=0;for(let j=0;j<3;j++){v.fromBufferAttribute(p,ix?ix.getX(i+j):i+j).applyMatrix4(o.matrixWorld);pts.push([(v.x-c.x)/w*256+128,(v.z-c.z)/d*256+128]);}
+ const [a,b,c0]=pts;if((b[0]-a[0])*(c0[1]-a[1])-(b[1]-a[1])*(c0[0]-a[0])<0){pts[1]=c0;pts[2]=b;}
+ rc.moveTo(...pts[0]);rc.lineTo(...pts[1]);rc.lineTo(...pts[2]);rc.closePath();}rc.fill();
  });
- ctx.filter='blur(8px)';ctx.globalAlpha=.34;ctx.drawImage(raw,0,0);
- ctx.filter='blur(2px)';ctx.globalAlpha=.19;ctx.drawImage(raw,0,0);
+ // Explicit alpha-only decal: preserve the floor's colour and grain.
+ ctx.filter='blur(12px)';ctx.globalAlpha=.55;ctx.drawImage(raw,0,0);
+ ctx.filter='blur(3px)';ctx.globalAlpha=.42;ctx.drawImage(raw,0,0);
  const map=new THREE.CanvasTexture(cv);
- const mat=new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,toneMapped:false});
- const sh=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mat);sh.rotation.x=-Math.PI/2;sh.position.set(c.x,y+.016,c.z);sh.name='Static baked furniture contact shadow';scene.add(sh);
+ const mat=new THREE.MeshBasicMaterial({color:0x000000,map,transparent:true,depthWrite:false,depthTest:true,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4,toneMapped:false});
+ const sh=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mat);sh.rotation.x=-Math.PI/2;sh.position.set(c.x,y+.045,c.z);sh.renderOrder=5;sh.name='Static baked furniture alpha floor decal';scene.add(sh);
 }
 function v9Place(source,name,x,y,z,opts,parent=scene,collide=false){
  const g=v9Model(source,opts);g.name=name;g.position.set(x,y,z);parent.add(g);g.updateMatrixWorld(true);
