@@ -4121,21 +4121,45 @@ function v9Plants(source){
  // Library's 'corners' are the curved glass perimeter, clear of the balcony route.
  for(const [i,x,z,h,rot] of [[1,-5.25,-4.75,2.79,.6],[5,5.03,-5.62,1.45,2.5]])put(i,x,LEVEL*2,z,h,rot);
 }
+// The three local spot beams are evaluated only in the fountain marble
+// shader: no new scene-global lights, shadow maps, or reflection passes.
+const v9FountainSpotPower={value:0};
+const v9FountainSpotAngles=[Math.PI/2,-Math.PI/6,-5*Math.PI/6];
 function v9MarbleFountain(){
  // Real veined marble already used in the lower gallery. World-scale
  // triplanar UVs avoid the source's extremely dense, mismatched 3DS repeats.
  const map=amandaFinishTexture('assets/images/gallery-materials/amanda-marble-v38.webp');
  const mat=material(0xf6f1e7,.35,.035,{map,envMapIntensity:.55,emissive:0xc2b7a3,emissiveIntensity:.08});
  mat.onBeforeCompile=shader=>{
+  shader.uniforms.v9FountainSpotPower=v9FountainSpotPower;
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vV9MarbleWorld; varying vec3 vV9MarbleNormal;').replace('#include <project_vertex>','#include <project_vertex>\nvV9MarbleWorld=(modelMatrix*vec4(transformed,1.0)).xyz;vV9MarbleNormal=normalize(mat3(modelMatrix)*objectNormal);');
-  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vV9MarbleWorld; varying vec3 vV9MarbleNormal;').replace('#include <map_fragment>',`
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vV9MarbleWorld; varying vec3 vV9MarbleNormal; uniform float v9FountainSpotPower;').replace('#include <map_fragment>',`
   vec3 p=vV9MarbleWorld*.72;
   vec3 blend=pow(abs(normalize(vV9MarbleNormal)),vec3(5.));blend/=max(dot(blend,vec3(1.)),.001);
   vec4 marble=texture2D(map,p.yz)*blend.x+texture2D(map,p.xz)*blend.y+texture2D(map,p.xy)*blend.z;
   diffuseColor*=marble;
+  `).replace('#include <emissivemap_fragment>',`
+  #include <emissivemap_fragment>
+  if(v9FountainSpotPower>0.001 && vV9MarbleWorld.y>1.84 && vV9MarbleWorld.y<2.66){
+   vec3 norm=normalize(vV9MarbleNormal);
+   float wash=0.;
+   for(int i=0;i<3;i++){
+    float a=1.57079632679-float(i)*2.09439510239;
+    vec2 dir=vec2(cos(a),sin(a));
+    vec3 loc=vec3(dir.x*.70,1.914,-44.+dir.y*.70);
+    vec3 aim=normalize(vec3(-dir.x*.44,.47,-dir.y*.44));
+    vec3 delta=vV9MarbleWorld-loc;
+    float dist=max(length(delta),.08);
+    vec3 ray=delta/dist;
+    float cone=smoothstep(.70,.94,dot(ray,aim));
+    float face=max(0.,dot(norm,-ray));
+    wash+=cone*(.12+.88*face)*.52/(.16+dist*dist);
+   }
+   totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.72,.43)*min(wash,2.1)*v9FountainSpotPower*1.65;
+  }
   `);
  };
- mat.customProgramCacheKey=()=> 'v913-fountain-marble-triplanar';return mat
+ mat.customProgramCacheKey=()=> 'v914-fountain-marble-three-uplights';return mat
 }
 function v9FountainWater(model){
  const group=new THREE.Group();group.position.set(0,0,-44);group.name='Fountain continuous water and filled basin';scene.add(group);
@@ -4162,10 +4186,24 @@ function v9FountainWater(model){
  const pool=new THREE.Mesh(new THREE.CircleGeometry(2.68,96),waterMat);pool.rotation.x=-Math.PI/2;pool.position.y=1.054;pool.name='Filled rippling marble fountain basin';group.add(pool);
  // A small water film in the upper bowl around the figures.
  const upperPool=new THREE.Mesh(new THREE.CircleGeometry(.74,48),waterMat);upperPool.rotation.x=-Math.PI/2;upperPool.position.y=1.86;upperPool.name='Water in upper fountain bowl';group.add(upperPool);
- v9Fountain={group,uniforms,frustum:new THREE.Frustum(),matrix:new THREE.Matrix4(),bounds:new THREE.Sphere(new THREE.Vector3(0,1.25,-44),5.5)};
+ // Three tiny recessed, tilted fixtures around the upper bowl.
+ const housing=new THREE.InstancedMesh(new THREE.CylinderGeometry(.067,.067,.026,14),material(0x302a23,.45,.65),3);
+ const lensMaterial=new THREE.MeshBasicMaterial({color:0x120f08,toneMapped:false,side:THREE.DoubleSide});
+ const lenses=new THREE.InstancedMesh(new THREE.CircleGeometry(.051,14),lensMaterial,3);
+ housing.name='Three discreet fountain uplight housings';lenses.name='Three warm fountain spotlight lenses';
+ const body=new THREE.Object3D(),disc=new THREE.Object3D();
+ for(let i=0;i<3;i++){
+  const a=v9FountainSpotAngles[i],x=Math.cos(a),z=Math.sin(a),aim=new THREE.Vector3(-x*.44,.47,-z*.44).normalize();
+  body.position.set(x*.70,1.90,z*.70);body.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),aim);body.updateMatrix();housing.setMatrixAt(i,body.matrix);
+  disc.position.copy(body.position).addScaledVector(aim,.014);disc.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),aim);disc.updateMatrix();lenses.setMatrixAt(i,disc.matrix);
+ }
+ housing.instanceMatrix.needsUpdate=lenses.instanceMatrix.needsUpdate=true;group.add(housing,lenses);
+ v9Fountain={group,uniforms,lensMaterial,frustum:new THREE.Frustum(),matrix:new THREE.Matrix4(),bounds:new THREE.Sphere(new THREE.Vector3(0,1.25,-44),5.5)};
 }
 function v9UpdateFountain(now){
  if(!v9Fountain||!camera)return;const f=v9Fountain,p=camera.position;
+ v9FountainSpotPower.value=(.075+.925*nightAmount)*Math.sqrt(buildingLightLevel);
+ f.lensMaterial.color.setRGB(1,.74,.43).multiplyScalar(.045+1.6*v9FountainSpotPower.value);
  const near=level===0&&!liftTravel&&!isSaunaArea(p.x,p.z)&&p.distanceToSquared(f.bounds.center)<85*85;
  if(!near){f.group.visible=false;return}camera.updateMatrixWorld(true);f.frustum.setFromProjectionMatrix(f.matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
  f.group.visible=near&&f.frustum.intersectsSphere(f.bounds);

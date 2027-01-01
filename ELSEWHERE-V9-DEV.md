@@ -46,3 +46,8 @@ Preview: elsewhere-gallery-v9-dev.html (module elsewhere-gallery-v9-dev.js).
 - Fountain: existing marble texture with world-space mapping; continuous flowing water arcs replace the detached dots. Rippling water surfaces fill both raised basins without an added reflection render.
 - Outdoor seating: replaced the three original garden benches with the supplied Burri Maro OBJ geometry (31,040 to 4,800 triangles, one shared 149 KiB GLB). Original image maps were absent; weathered timber and charcoal metal material regions substituted. Original bench locations retained, facing the pond. Procedural fallback remains if the new asset cannot load.
 - Source syntax and offline bench geometry verified; actual in-browser rendering, navigation, and on-device performance still require a walkthrough.
+
+## V9.1.4 — The three fountain figures
+- Three warm recessed spotlights, one directed upward at each of the supplied figures. Fixture positions are based on inspected figure bounds and the upper basin geometry.
+- Local cone falloff and surface-normal shading are applied only in the marble material; the three small fixture lenses warm up at night and follow the building-light dimmer. No additional scene lights, shadow maps or render passes.
+- Source syntax checked. Actual visual intensity requires a live gallery walkthrough.
