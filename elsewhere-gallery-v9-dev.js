@@ -4041,13 +4041,33 @@ function v9Model(source,{height,width,depth,rot=0,tip=0,finish=null}={}){
  g.rotation.y=rot;g.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true;if(finish)o.material=finish;for(const m of Array.isArray(o.material)?o.material:[o.material]){if(m){if(!finish)m.envMapIntensity=.18;if(m.transparent)m.forceSinglePass=true}}}});
  g.updateMatrixWorld(true);return g
 }
+// Bake a static top-down geometry silhouette once at asset placement.
+function v9BakedContact(g,b,y){
+ const w=b.max.x-b.min.x+.7,d=b.max.z-b.min.z+.7,c=b.getCenter(new THREE.Vector3());
+ if(w<=.7||d<=.7)return;
+ const cv=document.createElement('canvas');cv.width=256;cv.height=256;
+ const ctx=cv.getContext('2d');if(!ctx)return;
+ const raw=document.createElement('canvas');raw.width=256;raw.height=256;
+ const rc=raw.getContext('2d');if(!rc)return;rc.fillStyle='#000';
+ const v=new THREE.Vector3();
+ g.traverse(o=>{if(!o.isMesh||!o.geometry?.attributes.position)return;
+ const p=o.geometry.attributes.position,ix=o.geometry.index,n=ix?ix.count:p.count;
+ rc.beginPath();
+ for(let i=0;i+2<n;i+=3){for(let j=0;j<3;j++){v.fromBufferAttribute(p,ix?ix.getX(i+j):i+j).applyMatrix4(o.matrixWorld);const x=(v.x-c.x)/w*256+128,z=(v.z-c.z)/d*256+128;if(j===0)rc.moveTo(x,z);else rc.lineTo(x,z)}rc.closePath();}rc.fill('nonzero');
+ });
+ ctx.filter='blur(8px)';ctx.globalAlpha=.34;ctx.drawImage(raw,0,0);
+ ctx.filter='blur(2px)';ctx.globalAlpha=.19;ctx.drawImage(raw,0,0);
+ const map=new THREE.CanvasTexture(cv);
+ const mat=new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,toneMapped:false});
+ const sh=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mat);sh.rotation.x=-Math.PI/2;sh.position.set(c.x,y+.016,c.z);sh.name='Static baked furniture contact shadow';scene.add(sh);
+}
 function v9Place(source,name,x,y,z,opts,parent=scene,collide=false){
  const g=v9Model(source,opts);g.name=name;g.position.set(x,y,z);parent.add(g);g.updateMatrixWorld(true);
  const b=new THREE.Box3().setFromObject(g),s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());
  if(collide==='ground')walls.push({mesh:null,x0:b.min.x,x1:b.max.x,z0:b.min.z,z1:b.max.z});
  if(collide==='library')libraryBlock(c.x,c.z,0,s.x,s.z);
  if(collide==='upper')v9UpperBenchBounds={x0:b.min.x,x1:b.max.x,z0:b.min.z,z1:b.max.z};
- if(collide){const shadow=new THREE.Mesh(new THREE.PlaneGeometry(s.x+.3,s.z+.3),softShadow);shadow.rotation.x=-Math.PI/2;shadow.position.set(c.x,y+.013,c.z);scene.add(shadow)}
+ if(collide)v9BakedContact(g,b,y);
  return g
 }
 // The central installation is deliberately traversable: no collision grid,
