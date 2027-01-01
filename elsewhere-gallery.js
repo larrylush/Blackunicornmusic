@@ -1506,12 +1506,14 @@ $('journey-astral').onclick=()=>startJourney('astral');$('journey-elements').onc
 function buildSunleaf(){
  const a=SAUNA,H=a.y1-a.y0,mid=(a.y1+a.y0)/2,root=new THREE.Group();root.name='Sunleaf Sauna';root.position.set(a.x,0,a.z);root.rotation.y=Math.PI;scene.add(root);saunaRoot=root;buildJourneyPanel(root);
  const timber=(color,rough=.74)=>{const m=wood.clone();m.color.set(color);m.roughness=rough;m.envMapIntensity=.32;m.side=THREE.DoubleSide;return m};
- const cedar=timber(0xb67845),trim=timber(0x986039),pale=timber(0xe4cba3),screen=timber(0x85705e),deck=timber(0xb39878),dark=material(0x302722,.82,.05),steel=material(0x92969a,.35,.72),black=material(0x232627,.84,.12);
+ const cedar=timber(0xb67845),trim=timber(0x986039),pale=material(0xffffff,.85,0,{map:surfaceMap('sauna-bench',()=>wood.map),side:THREE.DoubleSide,envMapIntensity:.12}),screen=timber(0x85705e),deck=timber(0xb39878),dark=material(0x302722,.82,.05),steel=material(0x92969a,.35,.72),black=material(0x232627,.84,.12);
+ // Blue paint is exclusive to the two front gateway wall panels, not the pod or privacy fencing.
+ const frontScreen=material(0x527b9c,.9,0,{map:surfaceMap('sauna-blue-wall',()=>wood.map),side:THREE.DoubleSide,envMapIntensity:.12});
  // Untreated outdoor timber: prevent wet-looking specular highlights.
  deck.roughness=1;deck.roughnessMap=null;deck.metalness=0;deck.envMapIntensity=.08;if(deck.normalScale)deck.normalScale.multiplyScalar(.45);
  const outer=saunaOutline(a.half,a.y0,a.y1,.88),inner=outer.map(([x,y])=>[x*.948,mid+(y-mid)*.928]);
- const innerMat=material(0xffffff,.85,0,{map:saunaInteriorTimberTexture(inner),side:THREE.DoubleSide,envMapIntensity:.12});
- const rearMat=material(0xffffff,.84,0,{map:saunaSunburstTexture(),side:THREE.DoubleSide,envMapIntensity:.14});
+ const innerMat=material(0xffffff,.85,0,{map:surfaceMap('sauna-inner-shell',()=>saunaInteriorTimberTexture(inner),false),side:THREE.DoubleSide,envMapIntensity:.12});
+ const rearMat=material(0xffffff,.84,0,{map:surfaceMap('sauna-sunburst',()=>saunaSunburstTexture(),false),side:THREE.DoubleSide,envMapIntensity:.14});
  const shingleTex=saunaCanvas(512,512,(c,w,h)=>{c.fillStyle='#4e5053';c.fillRect(0,0,w,h);for(let row=0;row<8;row++)for(let col=-1;col<9;col++){const x=col*64+(row%2)*32,y=row*64;c.fillStyle=['#44474a','#515457','#595b5e','#494c50'][(row*7+col+20)%4];c.fillRect(x,y,64,64);c.strokeStyle='#292c2f';c.lineWidth=1.7;c.strokeRect(x,y,64,64);c.fillStyle='rgba(255,255,255,.07)';c.fillRect(x+1,y+1,62,1)}});
  shingleTex.wrapS=shingleTex.wrapT=THREE.RepeatWrapping;
  const roof=material(0xffffff,.91,.02,{map:shingleTex,side:THREE.DoubleSide,envMapIntensity:.18});
@@ -1539,9 +1541,9 @@ function buildSunleaf(){
  const rim=(out,inn,z,m)=>{const v=[],idx=[],uv=[];for(let i=0;i<=out.length;i++){const j=i%out.length;for(const p of [out[j],inn[j]]){v.push(p[0],p[1],z);uv.push(p[0]*2,p[1]*2)}if(i<out.length){const k=i*2;idx.push(k,k+1,k+2,k+1,k+3,k+2)}}return surface(v,idx,m,uv,true,root)};
  const outdoor=add(8.35,.105,11.3,0,.0525,1.20,deck,root,false);for(let i=0;i<34;i++)add(8.34,.009,.012,0,.112,-4.40+i*.33,dark,root,false);
  // Two timber-clad entrance panels, softly lit sign, and a clear central gateway.
- for(const sign of [-1,1]){const x=sign*2.15;add(2.72,2.85,.19,x,1.52,5.08,screen);add(2.83,.08,.29,x,2.99,5.08,black);block(x,5.08,2.72,.23);for(let i=0;i<19;i++){const px=x-1.30+i*.144;add(.014,2.77,.018,px,1.51,5.185,dark,root,false);add(.014,2.77,.018,px,1.51,4.975,dark,root,false)}}
- const logoMat=new THREE.MeshBasicMaterial({map:saunaLogo(),transparent:true,depthWrite:false,toneMapped:false});
- makePlane(2.48,2.48,logoMat,-2.15,1.65,5.197,0,root);
+ for(const sign of [-1,1]){const x=sign*2.15;add(2.72,2.85,.19,x,1.52,5.08,frontScreen);add(2.83,.08,.29,x,2.99,5.08,black);block(x,5.08,2.72,.23);for(let i=0;i<19;i++){const px=x-1.30+i*.144;add(.014,2.77,.018,px,1.51,5.185,dark,root,false);add(.014,2.77,.018,px,1.51,4.975,dark,root,false)}}
+ const logoMat=new THREE.MeshBasicMaterial({map:surfaceMap('sunleaf-logo',()=>saunaLogo(),false),transparent:true,depthWrite:false,toneMapped:false});
+ makePlane(2.48,2.48,logoMat,-2.15,1.65,5.215,0,root).name='Original Sunleaf copper logo';
  const lanternGlow=new THREE.MeshBasicMaterial({color:0xffb86f,toneMapped:false});saunaLanternGlow=lanternGlow;
  // A confined, diffuse pool of light on the receiving surface. Unlike an
  // unshadowed point light, this cannot leak through the table or deck.
@@ -1619,6 +1621,7 @@ function buildSunleaf(){
  const ceilLED=new THREE.MeshBasicMaterial({color:0xfce6cb,toneMapped:false});saunaCeilingLed=ceilLED;add(.026,.028,3.55,0,2.72,-1.9,ceilLED,root,false);light(0xffe6c6,19,3.8,0,2.69,-1.9,'interior',[0,.7,-1.9]);
  // True rectangular recesses in the vertical wall, not raised picture blocks.
  const det=SAUNA_DETAIL,iw=a.half*.948,cy=(det.artY0+det.artY1)/2,cz=(det.artZ0+det.artZ1)/2,wh=det.artY1-det.artY0,ww=det.artZ1-det.artZ0;
+ const stainedMap=surfaceMap('sauna-stained-glass',()=>saunaStainedGlass(),false);
  for(const side of [-1,1]){
   const lining=side*(iw+.074),back=side*(iw+.055),frame=side*(iw-.018);
   // Full-depth reveal: the stained glass spans the actual opening through both wall skins.
@@ -1627,13 +1630,13 @@ function buildSunleaf(){
   for(const yy of [det.artY0,det.artY1])add(.039,.075,ww+.12,frame,yy,cz,trim);
   for(const zz of [det.artZ0,det.artZ1])add(.039,wh+.12,.075,frame,cy,zz,trim);
   const exteriorFrame=side*(a.half+.038);for(const yy of [det.artY0,det.artY1])add(.065,.067,ww+.10,exteriorFrame,yy,cz,trim);for(const zz of [det.artZ0,det.artZ1])add(.065,wh+.10,.067,exteriorFrame,cy,zz,trim);
-  const stained=new THREE.MeshBasicMaterial({map:saunaStainedGlass(),toneMapped:false,side:THREE.DoubleSide});const stainedGlass=makePlane(ww-.075,wh-.075,stained,back,cy,cz,side===1?-Math.PI/2:Math.PI/2,root);stainedGlass.name='Recessed Sunleaf stained glass';
+  const stained=new THREE.MeshBasicMaterial({map:stainedMap,toneMapped:false,side:THREE.DoubleSide});const stainedGlass=makePlane(ww-.075,wh-.075,stained,back,cy,cz,side===1?-Math.PI/2:Math.PI/2,root);stainedGlass.name='Recessed Sunleaf stained glass';
   const g=new THREE.Group();g.position.set(side*1.47,2.38,-1.38);g.rotation.z=-side*.34;root.add(g);add(.34,.20,.63,0,0,0,pale,g);const speaker=new THREE.Mesh(new THREE.CircleGeometry(.111,24),black);speaker.rotation.x=Math.PI/2;speaker.position.set(0,-.102,0);g.add(speaker)
  }
  // Compact wood-burning heater, stones and stainless flue. Decorative only.
  function cyl(rt,rb,height,x,y,z,m,n=24){const mesh=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,height,n),m);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);return mesh}
  const sx=-1.24,sz=-3.00;cyl(.34,.36,.78,sx,.59,sz,black);cyl(.365,.365,.13,sx,1.02,sz,steel);const flue=material(0xb9bec1,.40,.22,{envMapIntensity:0});cyl(.10,.10,2.60,sx,2.30,sz,flue,18);cyl(.15,.15,.07,sx,3.61,sz,flue,18);block(sx,sz,.77,.77);
- const rock=material(0x74706b,.95),basket=new THREE.Group();root.add(basket);for(let i=0;i<11;i++){const angle=i*2.39996,r=.26*Math.sqrt(i/11);const b=new THREE.Mesh(new THREE.IcosahedronGeometry(.075+(i%3)*.018,0),rock);b.position.set(sx+Math.cos(angle)*r,1.13+(i%3)*.025,sz+Math.sin(angle)*r);b.scale.set(1.2,.72,.88);basket.add(b)}
+ const rock=material(0xffffff,.95,0,{map:surfaceMap('sauna-stones',()=>null),envMapIntensity:.1}),basket=new THREE.Group();root.add(basket);for(let i=0;i<11;i++){const angle=i*2.39996,r=.26*Math.sqrt(i/11);const b=new THREE.Mesh(new THREE.IcosahedronGeometry(.075+(i%3)*.018,0),rock);b.position.set(sx+Math.cos(angle)*r,1.13+(i%3)*.025,sz+Math.sin(angle)*r);b.scale.set(1.2,.72,.88);basket.add(b)}
  // Firebox faces the central walking aisle rather than the bench.
   add(.04,.23,.24,sx+.36,.56,sz,steel);add(.085,.025,.15,sx+.405,.57,sz,black);
  // Timber privacy panels and climbing greenery wrap around the retreat.
