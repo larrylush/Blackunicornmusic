@@ -418,7 +418,7 @@ function overhead(x,z,w,d,dark=false){
  for(const [a,b] of [[0,Math.PI*.40],[Math.PI*.60,Math.PI]]){
   const inner=concreteClone(roof);inner.side=THREE.FrontSide;vaultSurface(x,z,w,d,a,b,inner);
   const external=vaultSurface(x,z,w,d,a,b,exteriorFinish('trim',THREE.BackSide));normalizedSurfaceUV(external);external.castShadow=false;
- }vaultSurface(x,z,w,d,Math.PI*.40,Math.PI*.60,dark?darkWall:x<=0?v9SkylightMat():panel);
+ }vaultSurface(x,z,w,d,Math.PI*.40,Math.PI*.60,dark?darkWall:v9SkylightMat());
  for(let offset=-d*.5+1;offset<d*.5;offset+=4.5){const points=Array.from({length:25},(_,i)=>{const a=i/24*Math.PI;return new THREE.Vector3(x+(w*.5-.16)*Math.cos(a),7.10+2.48*Math.sin(a),z+offset)});tube(points,dark?.065:.105,dark?darkWall:archStone);if(!dark){const p=points.map(v=>new THREE.Vector3(v.x,v.y-.19,v.z));tube(p,.015,amber)}}
  if(!dark){lightAt(x,z-4);lightAt(x,z+4)}
 }
@@ -2698,10 +2698,11 @@ function buildDome(){
  const {z,r,base}=DOME, outer=exteriorFinish('trim',THREE.FrontSide);
  // A dark passage provides a light lock between the atrium and the dome.
  floorPlane(5.6,2.85,0,.005,10.1,darkFloor);
- for(const x of [-2.7,2.7])weatherBox(box(.25,3.8,2.63,x,1.9,10.205,darkWall,{collide:true}),{[x<0?1:0]:'east-west'});
- weatherBox(box(5.6,.20,2.3,0,3.83,10.04,darkWall),{0:'trim',1:'trim',2:'trim',4:'south'});archPortal(0,9,0,5.2,true);
- // Solid transom behind the atrium arch closes the sky gap without entering the optical dome.
- box(5.46,1.94,.26,0,4.52,9.54,darkWall,{shadow:true});
+ for(const x of [-2.7,2.7])weatherBox(box(.25,3.8,2.63,x,1.9,10.205,darkWall,{collide:true}),{[x<0?1:0]:'east-west'},THREE.FrontSide);
+ weatherBox(box(5.6,.20,2.64,0,3.83,10.21,darkWall),{0:'trim',1:'trim',2:'trim'},THREE.FrontSide);archPortal(0,8.72,0,5.2,true);
+ // The upper closure is now within the rear wall, not a freestanding dark frame.
+ const transom=weatherBox(box(5.2,1.47,.30,0,4.565,9,darkWall,{shadow:true}),{4:'south'},THREE.FrontSide);
+ const tv=transom.geometry.attributes.uv,tp=transom.geometry.attributes.position;for(let i=16;i<20;i++)tv.setXY(i,(tp.getX(i)+10)/20,(tp.getY(i)+transom.position.y)/7.55);tv.needsUpdate=true;
  const foundation=new THREE.Mesh(new THREE.CylinderGeometry(r+.01,r+.01,.36,128),outer);foundation.position.set(0,-.22,z);foundation.name='Dome foundation';foundation.receiveShadow=true;scene.add(foundation);
  const disc=new THREE.Mesh(new THREE.CircleGeometry(r,128),darkFloor);disc.rotation.x=-Math.PI/2;disc.position.set(0,.01,z);disc.receiveShadow=true;scene.add(disc);
  // The optical and outer shells share the same doorway cut-out. The original
@@ -2898,7 +2899,7 @@ function buildSlidingDoors(){
   const leaves=[];for(const sign of [-1,1]){const leaf=new THREE.Group();leaf.position.x=sign*width/4;g.add(leaf);box(width/2-.055,height,.072,0,height/2,0,glazing,{parent:leaf,shadow:false});for(const xx of [-width/4+.035,width/4-.035])box(.063,height,.10,xx,height/2,0,metal,{parent:leaf});box(width/2,.055,.10,0,height-.032,0,metal,{parent:leaf});box(width/2,.055,.10,0,.03,0,metal,{parent:leaf});box(.045,.53,.065,-sign*(width/4-.18),height*.48,.073,metal,{parent:leaf});leaves.push(leaf)}
   box(width+.23,.13,.23,0,height+.06,0,metal,{parent:g});box(width+.10,.025,.18,0,.018,0,metal,{parent:g});
   for(const sign of [-1,1])box(.13,height+.14,.22,sign*(width/2+.065),height/2,0,metal,{parent:g});
-  if(!terrace){box(5.6,.68,.35,0,3.90,0,darkWall,{parent:g});for(const sign of [-1,1])box(width/2+.15,height+.12,.26,sign*(width*.75+.15),height/2,0,darkWall,{parent:g});}else{box(width+.30,.20,.40,0,height+.237,0,archStone,{parent:g});for(const sign of [-1,1])box(.40,height+.336,.55,sign*(width/2+.17),(height+.336)/2,0,archStone,{parent:g});}
+  if(!terrace){box(width+.20,.055,.23,0,height+.1525,0,darkWall,{parent:g});for(const sign of [-1,1])box(.28,height+.12,.26,sign*(width/2+.10),height/2,0,darkWall,{parent:g});}else{box(width+.30,.20,.40,0,height+.237,0,archStone,{parent:g});for(const sign of [-1,1])box(.40,height+.336,.55,sign*(width/2+.17),(height+.336)/2,0,archStone,{parent:g});}
   if(!terrace){for(const leaf of leaves)batchFurniture(leaf);batchFurniture(g);g.traverse(o=>o.layers.enable(2))}
   slidingDoors.push({g,leaves,width,terrace,open:0,want:false})
  }
@@ -2912,7 +2913,10 @@ function updateSlidingDoors(dt){
   const want=allowed&&!liftTravel&&q<(d.want?4.1:3.3);
   if(want!==d.want){d.want=want;playDoorSound()}
   d.open+=((want?1:0)-d.open)*Math.min(1,dt*3.7);
-  for(let i=0;i<2;i++){const sign=i?1:-1;d.leaves[i].position.x=sign*(d.width/4+(d.width/2+.045)*d.open)}
+  for(let i=0;i<2;i++){const sign=i?1:-1,leaf=d.leaves[i];
+   if(d.terrace){leaf.position.x=sign*(d.width/4+(d.width/2+.045)*d.open);}
+   else{const span=Math.max(.001,1-d.open);leaf.scale.x=span;leaf.position.x=sign*(d.width/2-d.width/4*span);leaf.visible=d.open<.999;}
+  }
  }
 }
 let ambienceAudio=[],doorSample=null,doorGain=null,liftHum=null;
@@ -3033,7 +3037,7 @@ function exteriorShell(){
   for(const end of [-1,1]){
    const v=[],idx=[],uv=[];const n=112;
    for(let i=0;i<=n;i++){const t=i/n*Math.PI,xx=x+10*Math.cos(t),y=7.18+2.55*Math.sin(t);v.push(xx,7.15,z+end*9,xx,y,z+end*9);uv.push(i/n,0,i/n,1);if(i<n){const k=i*2;idx.push(k,k+1,k+2,k+1,k+3,k+2)}}
-   if(x===0&&end===1){surface(v,idx,wall,uv)}else twoSidedFacade(v,idx,uv,0,end,end===1)
+   if(x===0&&end===1){const partition=concreteClone(wall);partition.side=THREE.DoubleSide;const gable=surface(v,idx,partition,uv);gable.name='Gallery I solid interior upper gable'}else twoSidedFacade(v,idx,uv,0,end,end===1)
   }
   const perimeter=Array.from({length:129},(_,i)=>{const a=i*Math.PI*2/128,c=Math.cos(a),q=Math.sin(a);return new THREE.Vector3(x+10.37*Math.sign(c)*Math.pow(Math.abs(c),.42),7.4+.22*Math.sin(2*a),z+9.37*Math.sign(q)*Math.pow(Math.abs(q),.42))});
   const wingBand=(points,radius)=>{
@@ -4031,11 +4035,11 @@ function isolateSaunaView(){
 const crashKey='elsewhere-dev-crash-v1';let crashHistory=[],previousCrashHistory=[],crashLast=0;
 try{previousCrashHistory=JSON.parse(localStorage.getItem(crashKey)||'[]');if(!Array.isArray(previousCrashHistory))previousCrashHistory=[]}catch{}
 function crashNote(event,detail='',elapsed=0){
- try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'10.0.4',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
+ try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'10.0.5',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
 }
 function installCrashReport(){
  const b=document.createElement('button');b.textContent='Report a crash';b.className='pill';b.hidden=true;b.style.cssText='margin-top:12px;user-select:none;-webkit-user-select:none;touch-action:manipulation';const loading=$('loading');loading.firstElementChild.append(b);
- b.onclick=()=>{const entries=[...previousCrashHistory.slice(-8),...crashHistory.slice(-4)].map(({at,build,event,detail,room,floor,textures,geometries,frameMs})=>({at,build,event,detail:String(detail||'').slice(0,100),room,floor,textures,geometries,frameMs}));const report=JSON.stringify({browser:navigator.userAgent,entries});location.href='mailto:blackunirecords@gmail.com?subject='+encodeURIComponent('Elsewhere crash report V10.0.4')+'&body='+encodeURIComponent(report)};
+ b.onclick=()=>{const entries=[...previousCrashHistory.slice(-8),...crashHistory.slice(-4)].map(({at,build,event,detail,room,floor,textures,geometries,frameMs})=>({at,build,event,detail:String(detail||'').slice(0,100),room,floor,textures,geometries,frameMs}));const report=JSON.stringify({browser:navigator.userAgent,entries});location.href='mailto:blackunirecords@gmail.com?subject='+encodeURIComponent('Elsewhere crash report V10.0.5')+'&body='+encodeURIComponent(report)};
  const sync=()=>{const hide=loading.hidden||!(/restor|WebGL|failed/i.test($('load-status').textContent));if(b.hidden!==hide)b.hidden=hide};new MutationObserver(sync).observe(loading,{attributes:true,childList:true,subtree:true,characterData:true});sync();
 }
 window.addEventListener('error',e=>crashNote('error',e.message));window.addEventListener('unhandledrejection',e=>crashNote('rejection',e.reason));window.addEventListener('pagehide',()=>crashNote('pagehide'));document.addEventListener('visibilitychange',()=>crashNote('visibility',document.visibilityState));
@@ -4409,16 +4413,16 @@ function v9Plants(source){
 // shader: no new scene-global lights, shadow maps, or reflection passes.
 const v9FountainSpotPower={value:0};
 const v9FountainSpotAngles=[Math.PI/2,-Math.PI/6,-5*Math.PI/6];
-function v9MarbleFountain(){
+function v9MarbleFountain(weathered=false){
  // Match the gallery exterior using the shared trim albedo. Keep world-scale
  // triplanar UVs and the existing fountain-local uplight shader.
- const map=exteriorFinish('trim').map;
- const mat=material(0xffffff,.98,0,{map,envMapIntensity:0,emissive:0x000000,emissiveIntensity:0});
+ const map=weathered?exteriorFinish('trim').map:amandaFinishTexture(textureV1+'concrete.webp');
+ const mat=material(weathered?0xffffff:0xc5c2bb,weathered?.98:.78,0,{map,envMapIntensity:weathered?0:.15,emissive:0x000000,emissiveIntensity:0});
  mat.onBeforeCompile=shader=>{
   shader.uniforms.v9FountainSpotPower=v9FountainSpotPower;
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vV9MarbleWorld; varying vec3 vV9MarbleNormal;').replace('#include <project_vertex>','#include <project_vertex>\nvV9MarbleWorld=(modelMatrix*vec4(transformed,1.0)).xyz;vV9MarbleNormal=normalize(mat3(modelMatrix)*objectNormal);');
   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vV9MarbleWorld; varying vec3 vV9MarbleNormal; uniform float v9FountainSpotPower;').replace('#include <map_fragment>',`
-  vec3 p=vV9MarbleWorld*.28;
+  vec3 p=vV9MarbleWorld*${weathered?".28":".72"};
   vec3 blend=pow(abs(normalize(vV9MarbleNormal)),vec3(5.));blend/=max(dot(blend,vec3(1.)),.001);
   vec4 marble=texture2D(map,p.yz)*blend.x+texture2D(map,p.xz)*blend.y+texture2D(map,p.xy)*blend.z;
   diffuseColor*=marble;
@@ -4443,7 +4447,7 @@ function v9MarbleFountain(){
   }
   `);
  };
- mat.customProgramCacheKey=()=> 'v1004-fountain-weathered-three-uplights';return mat
+ mat.customProgramCacheKey=()=>weathered?'v1005-fountain-weathered-three-uplights':'v915-fountain-cement-three-uplights';return mat
 }
 function v9FountainWater(model){
  const group=new THREE.Group();group.position.set(0,0,-44);group.name='Fountain continuous water and filled basin';scene.add(group);
@@ -4536,7 +4540,7 @@ async function loadV9Assets(){
  use('library-table-v91',v9LibraryTable);
  use('plants',v9Plants);
  v9OutdoorBenches(assets['park-bench-v913']);
- use('fountain',a=>{const g=v9Place(a,'Three figures fountain',0,.02,-44,{width:7.8,finish:v9MarbleFountain()});v9FountainWater(g)});
+ use('fountain',a=>{const g=v9Place(a,'Three figures fountain',0,.02,-44,{width:7.8,finish:v9MarbleFountain(true)});const marble=v9MarbleFountain(),statues=new Set(['sitti1','sitting_bo','sitti']);g.traverse(o=>{if(o.isMesh&&statues.has(o.name))o.material=marble;});v9FountainWater(g)});
  renderer.shadowMap.needsUpdate=true;
 }
 // A render-once impostor derived from the genuine gallery geometry, not the
