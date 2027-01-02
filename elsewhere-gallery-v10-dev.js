@@ -876,14 +876,14 @@ function buShelfTexture(title,detail,width,height){
 const shopImageQueue=[],shopTextureCache=new Map();let shopTextureLoader=null,shopLoadingPromise=null,shopAssetsReady=false;
 function preloadShopAssets(){return shopLoadingPromise??=loadShopImageQueue().finally(()=>{shopAssetsReady=true;});}
 async function loadShopImageQueue(){
- const total=shopImageQueue.length;if(!total)return;
+ const total=shopImageQueue.length;if(!total)return;countStartupAssets(total,0);
  shopTextureLoader=new THREE.TextureLoader();let loaded=0;
  const workers=Math.min(total,mobileVisitor||lowRes?2:3);
  await Promise.all(Array.from({length:workers},async()=>{
   while(shopImageQueue.length){
    const job=shopImageQueue.shift();
    await new Promise(resolve=>job(resolve));
-   loaded++;if(!started)galleryProgress(77+9*loaded/total,'Preparing shop images… '+loaded+' / '+total);else await new Promise(r=>setTimeout(r,40));
+   loaded++;countStartupAssets(0,1);if(!started)galleryProgress(77+9*loaded/total,'Preparing shop images… '+loaded+' / '+total);else await new Promise(r=>setTimeout(r,40));
   }
  }));
 }
@@ -2751,7 +2751,7 @@ function buildExitPavilion(){
 let undergroundAssetsReady=false,undergroundAssetsPromise=null;
 function ensureUnderground(){
  if(!undergroundRoot){
-  const previous=textureLoader,manager=new THREE.LoadingManager();
+  const previous=textureLoader,manager=new THREE.LoadingManager();if(!started)monitorStartupManager(manager,'basement-preparation');
   undergroundAssetsPromise=new Promise(resolve=>{manager.onLoad=()=>{undergroundAssetsReady=true;resolve();};});
   manager.itemStart('basement-preparation');textureLoader=new THREE.TextureLoader(manager);
   try{undergroundRoot=buildUnderground();v9TheatrePanels();registerLightingMaterials(undergroundRoot);residencyPrepare(performance.now(),undergroundRoot);lastLibraryLighting=-1;}
@@ -4153,7 +4153,7 @@ function isolateSaunaView(){
 const crashKey='elsewhere-dev-crash-v1';let crashHistory=[],previousCrashHistory=[],crashLast=0;
 try{previousCrashHistory=JSON.parse(localStorage.getItem(crashKey)||'[]');if(!Array.isArray(previousCrashHistory))previousCrashHistory=[]}catch{}
 function crashNote(event,detail='',elapsed=0){
- try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'10.1.9',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
+ try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'10.2.0',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
 }
 function installCrashReport(){
  const b=document.createElement('button');b.textContent='Report a crash';b.className='pill';b.hidden=true;b.style.cssText='margin-top:12px;user-select:none;-webkit-user-select:none;touch-action:manipulation';const loading=$('loading');loading.firstElementChild.append(b);
@@ -4339,6 +4339,19 @@ function frame(now){requestAnimationFrame(frame);if(!started||document.hidden||g
 let galleryLoadingManager=null,loadingPercent=0,returningGallery=false;
 try{returningGallery=sessionStorage.getItem('elsewhere-gallery-public-ready')==='1'||!!savedVisit}catch{}
 if(returningGallery){$('gallery-load-meter').hidden=false;$('load-status').textContent='Restoring the gallery…'}
+// Actual settled loader requests, independently of the overall startup stages.
+let startupAssetTotal=0,startupAssetDone=0,startupAssetPaintPending=false;
+function countStartupAssets(added=0,done=0){
+ if(started)return;
+ startupAssetTotal+=added;startupAssetDone+=done;
+ if(startupAssetPaintPending)return;startupAssetPaintPending=true;
+ requestAnimationFrame(()=>{startupAssetPaintPending=false;const bar=$('asset-load-progress'),label=$('asset-load-count');if(bar){bar.max=Math.max(1,startupAssetTotal);bar.value=Math.min(startupAssetDone,startupAssetTotal);}if(label)label.textContent=startupAssetTotal?'Assets · '+startupAssetDone+' / '+startupAssetTotal:'Assets · waiting';});
+}
+function monitorStartupManager(manager,sentinel){
+ const begin=manager.itemStart.bind(manager),end=manager.itemEnd.bind(manager);
+ manager.itemStart=url=>{if(url!==sentinel)countStartupAssets(1,0);begin(url);};
+ manager.itemEnd=url=>{if(url!==sentinel)countStartupAssets(0,1);end(url);};
+}
 function galleryProgress(value,label){
  loadingPercent=Math.max(loadingPercent,Math.min(100,Math.round(value)));
  const meter=$('load-progress'),number=$('load-percent'),status=$('load-status');
@@ -4356,7 +4369,7 @@ async function start(){
   try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js')}catch{THREE=await import('https://unpkg.com/three@0.160.1/build/three.module.js')}
   galleryProgress(12,'Loading the shop catalogue…');const products=await catalogue;
   renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=!mobileVisitor;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=!mobileVisitor;
-  const manager=new THREE.LoadingManager();galleryLoadingManager=manager;let assetErrors=0,resolveAssets;const assetsReady=new Promise(r=>resolveAssets=r);
+  const manager=new THREE.LoadingManager();monitorStartupManager(manager,'gallery-scene-preparation');galleryLoadingManager=manager;let assetErrors=0,resolveAssets;const assetsReady=new Promise(r=>resolveAssets=r);
   manager.onProgress=(_url,loaded,total)=>galleryProgress(32+44*loaded/Math.max(1,total),'Loading artwork and materials…');
   manager.onError=()=>assetErrors++;manager.onLoad=()=>resolveAssets();
   // A sentinel keeps the manager open until the build and asynchronous
