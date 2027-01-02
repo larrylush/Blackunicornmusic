@@ -65,7 +65,7 @@ function inspect(item){
  else if(item.notListed)b.append(el('p','muted','Not currently listed for sale'));
  if(item.linde){b.append(el('p',null,amandaSeries),el('p','muted','Original title and price have not been supplied.'));const bio=el('button','pill','About Amanda Frank');bio.onclick=showAmandaBio;b.append(bio)}
  else if(item.sculpture||item.poly)b.append(el('p','muted','3D interpretation from the artist’s photograph. The painted face follows the original; unseen depth and wood surfaces are approximated.'));
- if(item.source){const source=el('a','pill',item.available===true?'View / buy original ↗':item.available===false?'View shop listing ↗':'Wilf’s website ↗');source.href=item.source;source.target='_blank';source.rel='noopener';b.append(source)}
+ if(item.source){const source=el('a','pill','Visit website ↗');source.href=item.source;source.target='_blank';source.rel='noopener';b.append(source)}
  a.append(im,b);showDialog(item.artist,a);
 }
 function safeURL(value){try{const u=new URL(value,location.href);return ['http:','https:'].includes(u.protocol)?u.href:null}catch{return null}}
