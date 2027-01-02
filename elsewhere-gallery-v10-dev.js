@@ -4132,7 +4132,7 @@ function isolateSaunaView(){
 const crashKey='elsewhere-dev-crash-v1';let crashHistory=[],previousCrashHistory=[],crashLast=0;
 try{previousCrashHistory=JSON.parse(localStorage.getItem(crashKey)||'[]');if(!Array.isArray(previousCrashHistory))previousCrashHistory=[]}catch{}
 function crashNote(event,detail='',elapsed=0){
- try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'10.1.4',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
+ try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'10.1.5',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
 }
 function installCrashReport(){
  const b=document.createElement('button');b.textContent='Report a crash';b.className='pill';b.hidden=true;b.style.cssText='margin-top:12px;user-select:none;-webkit-user-select:none;touch-action:manipulation';const loading=$('loading');loading.firstElementChild.append(b);
@@ -4820,8 +4820,8 @@ async function passLoadCabinet(){
   // Crop each black card to its photographic black field, not the white collage gutter.
   const crops=[[.052,.018,.052,.015],[.045,.012,.018,.015],[.043,.012,.018,.015],[.055,.025,.048,.015],[.080,.025,.035,.015],[.072,.035,.062,.015],[.060,.035,.112,.015],[.069,.035,.065,.015],[.065,.038,.090,.018],[.068,.040,.105,.018],[.125,.060,.045,.015]];
   const paintings=expressiveArt.filter(a=>!a.id.includes('photo')),photos=expressiveArt.filter(a=>a.id.includes('photo'));
-  // Each bay uses the actual glass component's X/Z bounds; three or two per bay,
-  // spaced independently of the adjacent pillar. All faces point out.
+  // Each glass bay has a shallow raised display tray, physically supported
+  // from its original floor (65.272 cm), rather than hanging art on glass.
   const bays=[
    {a:-146.09,b:-40.64,fixed:82.2921,rot:0,items:[photos[0],paintings[0],photos[1]]},
    {a:-30.76,b:74.69,fixed:82.2921,rot:0,items:[photos[2],photos[3]]},
@@ -4830,21 +4830,31 @@ async function passLoadCabinet(){
    {a:-146.09,b:-40.64,fixed:-97.7079,rot:Math.PI,items:[photos[8],paintings[2]]},
    {a:-57.54,b:42.12,fixed:-185.6998,rot:-Math.PI/2,items:[photos[9],photos[10]]}
   ];
+  const tilt=5*Math.PI/180,deckY=84*k,baseY=65.2723*k,deckH=deckY-baseY,deckD=34*k;
+  const trayMat=material(0x393834,.79,0,{envMapIntensity:.04});
   for(const bay of bays){
    const acrossX=Math.abs(Math.sin(bay.rot))<.5,n=bay.items.length;
-   const span=(bay.b-bay.a-12)*k,slot=span/n,margin=6;
+   const span=(bay.b-bay.a-10)*k,slot=span/n,margin=5,mid=(bay.a+bay.b)/2,inset=20.084;
+   const at=(along,y)=>acrossX?local(along,y,bay.fixed-Math.cos(bay.rot)*inset):local(bay.fixed-Math.sin(bay.rot)*inset,y,along);
+   const geo=new THREE.BoxGeometry(span,deckH,deckD),p=geo.attributes.position;
+   for(let i=0;i<p.count;i++)if(p.getY(i)>0)p.setY(i,p.getY(i)-p.getZ(i)*Math.tan(tilt));
+   geo.computeVertexNormals();
+   const tray=new THREE.Mesh(geo,trayMat);tray.name='Raised near-flat display tray';tray.position.copy(at(mid,(65.2723+84)/2));tray.rotation.y=bay.rot;tray.castShadow=false;tray.receiveShadow=false;g.add(tray);
    bay.items.forEach((item,i)=>{
     const crop=photos.includes(item)?crops[photos.indexOf(item)]:[0,0,0,0];
     const [l,r,t,b]=crop,ratio=item.ratio*(1-l-r)/(1-t-b);
-    const hh=Math.min(.325,(slot-.025)/ratio),ww=hh*ratio;
+    const hh=Math.min(.267,(slot-.025)/ratio),ww=hh*ratio;
     const map=passMap(item.src.split('/').pop());map.repeat.set(1-l-r,1-t-b);map.offset.set(l,b);map.needsUpdate=true;
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(ww,hh),new THREE.MeshBasicMaterial({map,toneMapped:false,side:THREE.FrontSide}));
     const along=bay.a+margin+(i+.5)*(bay.b-bay.a-2*margin)/n;
-    const inset=5.5,xyz=acrossX?local(along,87.6,bay.fixed-Math.cos(bay.rot)*inset):local(bay.fixed-Math.sin(bay.rot)*inset,87.6,along);
-    mesh.position.copy(xyz);mesh.rotation.y=bay.rot;mesh.userData.item=item;mesh.name=item.title;g.add(mesh);targets.push(mesh);
+    mesh.position.copy(at(along,84));mesh.position.y+=.003;mesh.rotation.order='YXZ';mesh.rotation.set(-Math.PI/2+tilt,bay.rot,0);
+    mesh.userData.item=item;mesh.name=item.title;g.add(mesh);targets.push(mesh);
    });
   }
-  const bio=makePlane(.48,.30,passTextCard(expressiveBio),0,.38,(82.2921-cz)*k+.012,0,g);bio.userData.expressiveBio=true;targets.push(bio);
+  // The card is mounted flush on the solid front corner; full original bio opens on select.
+  const bioPos=local(94.495,109.984,62.207);
+  const bio=makePlane(.31,.30,passTextCard("Expressive Arts\n\nI have a passion for fashion and an eye for the unusual. Upcycling is my favourite kind of alchemy.\n\nSelect for the full artist biography.",640,620),bioPos.x,bioPos.y+.004,bioPos.z,0,g);
+  bio.rotation.x=-Math.PI/2;bio.name='Expressive Arts top-corner biography card';bio.userData.expressiveBio=true;targets.push(bio);
  }catch(e){console.warn('Expressive Arts cabinet unavailable:',e);}
 }
 function passRoundArtwork(){
