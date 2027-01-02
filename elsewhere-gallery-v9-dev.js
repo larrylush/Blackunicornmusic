@@ -3969,20 +3969,7 @@ async function start(){
   galleryProgress(5,'Starting the gallery…');
   try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js')}catch{THREE=await import('https://unpkg.com/three@0.160.1/build/three.module.js')}
   galleryProgress(12,'Loading the shop catalogue…');const products=await getProducts();
-  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=!mobileVisitor;renderer.shadowMap.autoUpdate=false;
-  if(mobileVisitor){
-   const originalRender=renderer.render.bind(renderer);let staticLights=null;
-   renderer.render=function(root,view){
-    if(root===scene){
-     if(!staticLights){staticLights=[];root.traverse(o=>{if(o.isLight)staticLights.push(o)});}
-     for(const l of staticLights)l.visible=l===ambientLight;
-     if(ambientLight){ambientLight.visible=true;ambientLight.intensity=1.7;ambientLight.color.setHex(0xeaf4ff);ambientLight.groundColor.setHex(0xb6aea1);ambientLight.layers.enable(0);ambientLight.layers.enable(2);ambientLight.layers.enable(3);ambientLight.layers.enable(4);}
-     renderer.shadowMap.enabled=false;renderer.shadowMap.needsUpdate=false;
-    }
-    return originalRender(root,view);
-   };
-  }
-  renderer.shadowMap.needsUpdate=true;
+  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
   const manager=new THREE.LoadingManager();galleryLoadingManager=manager;let assetErrors=0,resolveAssets;const assetsReady=new Promise(r=>resolveAssets=r);
   manager.onProgress=(_url,loaded,total)=>galleryProgress(32+44*loaded/Math.max(1,total),'Loading artwork and materials…');
   manager.onError=()=>assetErrors++;manager.onLoad=()=>resolveAssets();
