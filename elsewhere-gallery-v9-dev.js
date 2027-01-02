@@ -3990,8 +3990,29 @@ async function start(){
   galleryProgress(100,'Gallery ready');await paintLoading();
   started=true;$('loading').hidden=true;try{sessionStorage.setItem('elsewhere-gallery-public-ready','1')}catch{}saveGalleryVisit(true);requestAnimationFrame(frame);setTimeout(warmMeditationGarden,mobileVisitor?2600:1200);
   renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();if(journeyStarting)cancelJourneyStart(true);if(journey)stopJourney(true);started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};$('load-status').textContent='Restoring the gallery graphics…';$('gallery-load-meter').hidden=true;$('loading').hidden=false});
-  renderer.domElement.addEventListener('webglcontextrestored',()=>{v9BakeKey='';v9BakeLast=0;resize();activeLightLevel='';lastLibraryLighting=-1;setTimeOfDay(galleryClockMode==='auto'?localGalleryTime():dayHour);prepareGalleryView(performance.now());renderer.shadowMap.needsUpdate=true;pondReflection?.invalidate();ugMarbleReflection?.invalidate();started=true;$('loading').hidden=true});
-  const refreshAfterResume=()=>{if(document.hidden||!started)return;activeLightLevel='';lastLibraryLighting=-1;setTimeOfDay(galleryClockMode==='auto'?localGalleryTime():dayHour);prepareGalleryView(performance.now());renderer.shadowMap.needsUpdate=true;pondReflection?.invalidate();ugMarbleReflection?.invalidate()};document.addEventListener('visibilitychange',refreshAfterResume);window.addEventListener('pageshow',refreshAfterResume);
+  let lightingRecoveryToken=0;
+  const restoreLightingState=()=>{
+   if(document.hidden||!started||renderer.getContext().isContextLost())return;
+   renderer.setRenderTarget(null);
+   activeLightLevel='';lastLibraryLighting=-1;
+   for(const light of [ambientLight,sunLight])if(light){light.visible=true;light.layers.enable(0);light.layers.enable(2);light.layers.enable(4);if(!light.parent)scene.add(light);}
+   if(sunLight&&!sunLight.target.parent)scene.add(sunLight.target);
+   setTimeOfDay(galleryClockMode==='auto'?localGalleryTime():dayHour);
+   prepareGalleryView(performance.now());
+   activeLightLevel='';lastLibraryLighting=-1;applyBuildingLights();updateLightVisibility();updateLibraryLighting();
+   renderer.shadowMap.needsUpdate=true;pondReflection?.invalidate();ugMarbleReflection?.invalidate();
+  };
+  const refreshAfterResume=()=>{
+   if(document.hidden||!started)return;
+   const token=++lightingRecoveryToken;
+   restoreLightingState();
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{if(token===lightingRecoveryToken)restoreLightingState()}));
+  };
+  renderer.domElement.addEventListener('webglcontextrestored',()=>{
+   v9BakeKey='';v9BakeLast=0;resize();started=true;
+   refreshAfterResume();$('loading').hidden=true;
+  });
+  document.addEventListener('visibilitychange',refreshAfterResume);window.addEventListener('pageshow',refreshAfterResume);
  }catch(e){console.warn('Elsewhere gallery:',e);$('load-status').textContent='3D graphics could not start. You can still browse the exhibition and shop.';$('gallery-load-meter').hidden=true}
 }
 // V9 environment pass. All additions live in this preview, never the public build.
