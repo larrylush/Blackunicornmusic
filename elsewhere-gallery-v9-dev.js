@@ -3947,7 +3947,7 @@ function isolateSaunaView(){
 const crashKey='elsewhere-dev-crash-v1';let crashHistory=[],previousCrashHistory=[],crashLast=0;
 try{previousCrashHistory=JSON.parse(localStorage.getItem(crashKey)||'[]');if(!Array.isArray(previousCrashHistory))previousCrashHistory=[]}catch{}
 function crashNote(event,detail='',elapsed=0){
- try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'9.1.26',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
+ try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'9.1.27',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
 }
 function installCrashReport(){
  const b=document.createElement('button');b.textContent='Crash report';b.style.cssText='position:fixed;top:8px;left:8px;z-index:2147483647;font:11px system-ui;padding:5px 8px;background:#222;color:white;border:1px solid #777;border-radius:5px;opacity:.85';
@@ -3956,14 +3956,46 @@ function installCrashReport(){
 window.addEventListener('error',e=>crashNote('error',e.message));window.addEventListener('unhandledrejection',e=>crashNote('rejection',e.reason));window.addEventListener('pagehide',()=>crashNote('pagehide'));document.addEventListener('visibilitychange',()=>crashNote('visibility',document.visibilityState));
 installCrashReport();
 // Preserve the existing light-bank decisions, but keep shader light counts stable on mobile.
-function renderStableGallery(){
- if(!mobileVisitor){renderer.render(scene,camera);return}
- const muted=[];
- for(const [l] of [...interiorLights,...exteriorLights]){
-  if(l.userData.noLiveLight||l.visible)continue;
-  muted.push([l,l.intensity]);l.intensity=0;l.visible=true;
+// Mobile GPU residency: retain CPU sources and evict cold GPU buffers/maps.
+const residentResources=new Map(),residencyHooks=new WeakSet();let residencyScan=0,residencySweep=0,residencyEvicted=0;
+function touchResident(resource,now){
+ if(!resource||resource.isRenderTargetTexture||resource.isVideoTexture||resource.isDepthTexture)return;
+ let entry=residentResources.get(resource);if(!entry){entry={last:now,evicted:false};residentResources.set(resource,entry)}
+ entry.last=now;entry.evicted=false;
+}
+function touchMaterialMaps(m,now){
+ if(!m)return;
+ for(const v of Object.values(m))if(v?.isTexture)touchResident(v,now);
+ if(m.uniforms)for(const u of Object.values(m.uniforms))if(u?.value?.isTexture)touchResident(u.value,now);
+}
+function residencyPrepare(now){
+ if(!mobileVisitor)return;
+ if(now-residencyScan>3000||!residencyScan){
+  residencyScan=now;scene.traverse(o=>{
+   if(!(o.isMesh||o.isPoints||o.isLine)||residencyHooks.has(o))return;
+   residencyHooks.add(o);const prior=o.onBeforeRender;
+   o.onBeforeRender=function(r,sc,cam,g,m,group){
+    const t=performance.now();touchResident(g,t);touchMaterialMaps(m,t);
+    if(prior)prior.call(this,r,sc,cam,g,m,group);
+   };
+  });
  }
- try{renderer.render(scene,camera)}finally{for(const [l,intensity] of muted){l.visible=false;l.intensity=intensity}}
+}
+function residencyTrim(now){
+ if(!mobileVisitor||now-residencySweep<2500)return;residencySweep=now;
+ let count=0;
+ for(const [resource,entry] of residentResources){
+  if(count>=24)break;
+  if(entry.evicted||now-entry.last<18000)continue;
+  if(resource.isTexture&&(!resource.image||resource===scene.environment||resource===scene.background))continue;
+  if(resource.isTexture||resource.isBufferGeometry){resource.dispose();if(resource.isTexture)resource.needsUpdate=true;entry.evicted=true;count++;residencyEvicted++}
+ }
+ if(count)crashNote('GPU cold eviction',count+' resources; total '+residencyEvicted);
+}
+function renderStableGallery(){
+ if(mobileVisitor)residencyPrepare(performance.now());
+ renderer.render(scene,camera);
+ if(mobileVisitor)residencyTrim(performance.now());
 }
 function frame(now){requestAnimationFrame(frame);if(!started||document.hidden||gardenActive||gardenRequested){last=now;return}const elapsed=now-(last||now),dt=Math.min(.05,elapsed/1000);last=now;if(now-crashLast>=1500){crashLast=now;crashNote('frame','',elapsed)}if(elapsed>180&&elapsed<3500&&!dialog.open&&!liftTravel&&!lastRenderLift)markRenderBusy(300);updateRenderBusy(now);
  if(guideStatusUntil&&now>=guideStatusUntil){guideStatusUntil=0;showGuideStatus('');guideStatusUntil=0}
