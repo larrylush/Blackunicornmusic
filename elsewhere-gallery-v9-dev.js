@@ -2278,6 +2278,7 @@ function buildLift(){
  // Glazed lift leaves, built from shared low-poly meshes. A single pane
  // and a slim continuous aluminium surround avoid a costly transmission pass.
  const doorGlass=glass.clone();doorGlass.color.set(0xc8d7d9);doorGlass.opacity=.22;doorGlass.roughness=.12;doorGlass.metalness=.08;doorGlass.envMapIntensity=.6;doorGlass.depthWrite=false;doorGlass.forceSinglePass=true;
+ const mobileDoorSteel=mobileVisitor?cabinSteel.clone():null;if(mobileDoorSteel){mobileDoorSteel.side=THREE.DoubleSide;mobileDoorSteel.transparent=false;mobileDoorSteel.opacity=1;mobileDoorSteel.depthWrite=true;}
  const doorFrame=cabinSteel,w=1.28,h=2.82,rim=.055;
  const shape=new THREE.Shape();shape.moveTo(-w/2,-h/2);shape.lineTo(w/2,-h/2);shape.lineTo(w/2,h/2);shape.lineTo(-w/2,h/2);shape.closePath();
  const hole=new THREE.Path();hole.moveTo(-w/2+rim,-h/2+rim);hole.lineTo(-w/2+rim,h/2-rim);hole.lineTo(w/2-rim,h/2-rim);hole.lineTo(w/2-rim,-h/2+rim);hole.closePath();shape.holes.push(hole);
@@ -2287,7 +2288,7 @@ function buildLift(){
   const leaf=new THREE.Group();leaf.name='glazed-lift-door';leaf.position.set(x,y,z);parent.add(leaf);
   const glazing=new THREE.Group();glazing.rotation.y=rot;leaf.add(glazing);
   const frame=new THREE.Mesh(borderGeometry,doorFrame);frame.receiveShadow=true;glazing.add(frame);
-  const pane=new THREE.Mesh(paneGeometry,mobileVisitor?cabinSteel:doorGlass);pane.castShadow=false;pane.receiveShadow=false;glazing.add(pane);return leaf;
+  const pane=new THREE.Mesh(paneGeometry,mobileVisitor?mobileDoorSteel:doorGlass);pane.castShadow=false;pane.receiveShadow=false;glazing.add(pane);return leaf;
  }
  // Only the occupied landing may open; the transparent doors stay closed
  // across unused landings.
@@ -3947,7 +3948,7 @@ function isolateSaunaView(){
 const crashKey='elsewhere-dev-crash-v1';let crashHistory=[],previousCrashHistory=[],crashLast=0;
 try{previousCrashHistory=JSON.parse(localStorage.getItem(crashKey)||'[]');if(!Array.isArray(previousCrashHistory))previousCrashHistory=[]}catch{}
 function crashNote(event,detail='',elapsed=0){
- try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'9.1.36',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
+ try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'9.1.37',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
 }
 function installCrashReport(){
  const b=document.createElement('button');b.textContent='Crash report';b.style.cssText='position:fixed;top:8px;left:8px;z-index:2147483647;font:11px system-ui;padding:5px 8px;background:#222;color:white;border:1px solid #777;border-radius:5px;opacity:.85';
