@@ -3947,7 +3947,7 @@ function isolateSaunaView(){
 const crashKey='elsewhere-dev-crash-v1';let crashHistory=[],previousCrashHistory=[],crashLast=0;
 try{previousCrashHistory=JSON.parse(localStorage.getItem(crashKey)||'[]');if(!Array.isArray(previousCrashHistory))previousCrashHistory=[]}catch{}
 function crashNote(event,detail='',elapsed=0){
- try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'9.1.30',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
+ try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'9.1.31',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
 }
 function installCrashReport(){
  const b=document.createElement('button');b.textContent='Crash report';b.style.cssText='position:fixed;top:8px;left:8px;z-index:2147483647;font:11px system-ui;padding:5px 8px;background:#222;color:white;border:1px solid #777;border-radius:5px;opacity:.85';
@@ -3963,10 +3963,17 @@ function touchResident(resource,now){
  let entry=residentResources.get(resource);if(!entry){entry={last:now,evicted:false};residentResources.set(resource,entry)}
  entry.last=now;entry.evicted=false;
 }
+const mobileTextureBudget=128*1048576,mobileTextureSoft=112*1048576;
+const budgetSized=new WeakMap();
+function budgetTexture(t){
+ if(!t||t.isRenderTargetTexture||t.isVideoTexture||t.isDepthTexture||t.isCompressedTexture||t.isDataTexture||t.isCubeTexture)return;
+ const im=t.image;if(!im?.width||!im?.height||budgetSized.get(t)===im)return;
+ try{if(Math.max(im.width,im.height)>768)limitSceneTexture(t,768);budgetSized.set(t,t.image)}catch{}
+}
 function touchMaterialMaps(m,now){
  if(!m)return;
- for(const v of Object.values(m))if(v?.isTexture)touchResident(v,now);
- if(m.uniforms)for(const u of Object.values(m.uniforms))if(u?.value?.isTexture)touchResident(u.value,now);
+ for(const v of Object.values(m))if(v?.isTexture){budgetTexture(v);touchResident(v,now)}
+ if(m.uniforms)for(const u of Object.values(m.uniforms))if(u?.value?.isTexture){budgetTexture(u.value);touchResident(u.value,now)}
 }
 function residencyPrepare(now){
  if(!mobileVisitor)return;
@@ -3988,16 +3995,27 @@ function resourceBytes(r){
 function residencyStats(){
  let tex=0,geo=0;const largest=[];
  for(const [r,e] of residentResources){if(e.evicted)continue;const n=resourceBytes(r);if(r.isTexture){tex+=n;largest.push({name:r.name||r.image?.src?.split('/').pop()||'unnamed texture',MiB:Math.round(n/104857.6)/10})}else geo+=n}
- largest.sort((a,b)=>b.MiB-a.MiB);return {trackedTextureMiB:Math.round(tex/1048576),trackedGeometryMiB:Math.round(geo/1048576),largestTextures:largest.slice(0,5)}
+ largest.sort((a,b)=>b.MiB-a.MiB);return {textureBudgetMiB:128,trackedTextureMiB:Math.round(tex/1048576),trackedGeometryMiB:Math.round(geo/1048576),largestTextures:largest.slice(0,5)}
 }
 function residencyTrim(now){
  if(!mobileVisitor||now-residencySweep<750)return;residencySweep=now;
- const pressure=renderer.info.memory.textures>=165||renderer.info.memory.geometries>=650;
- const age=pressure?8000:20000, candidates=[], protectedResources=regionalProtected;
- for(const [r,e] of residentResources){if(e.evicted||protectedResources.has(r)||now-e.last<age)continue;if(r.isTexture&&(!r.image||r===scene.environment||r===scene.background))continue;if(r.isTexture||r.isBufferGeometry)candidates.push([r,e,resourceBytes(r)])}
- candidates.sort((a,b)=>b[2]-a[2]);let count=0,bytes=0;
- for(const [r,e,n] of candidates){if(count>=(pressure?96:32)||bytes>24*1048576)break;r.dispose();if(r.isTexture)r.needsUpdate=true;e.evicted=true;count++;bytes+=n;residencyEvicted++}
- if(count)crashNote('GPU cold eviction',count+' resources; estimated '+Math.round(bytes/1048576)+' MiB; total '+residencyEvicted)
+ let tex=0;for(const [r,e] of residentResources)if(r.isTexture&&!e.evicted)tex+=resourceBytes(r);
+ const pressure=tex>mobileTextureSoft||renderer.info.memory.geometries>=650;
+ const over=tex>mobileTextureBudget,candidates=[];
+ for(const [r,e] of residentResources){
+  if(e.evicted||now-e.last<(over&&r.isTexture?2500:pressure?8000:20000))continue;
+  if(regionalProtected.has(r)&&!(over&&r.isTexture&&now-e.last>8000))continue;
+  if(r.isTexture&&(!r.image||r===scene.environment||r===scene.background))continue;
+  if(r.isTexture||r.isBufferGeometry)candidates.push([r,e,resourceBytes(r)]);
+ }
+ candidates.sort((a,b)=>Number(b[0].isTexture)-Number(a[0].isTexture)||b[2]-a[2]);let count=0,bytes=0;
+ for(const [r,e,n] of candidates){
+  if(count>=32||bytes>=16*1048576)break;
+  if(r.isTexture&&tex<=mobileTextureSoft&&regionalProtected.has(r))continue;
+  r.dispose();if(r.isTexture){r.needsUpdate=true;tex-=n}e.evicted=true;count++;bytes+=n;residencyEvicted++;
+ }
+ if(count)crashNote('GPU cold eviction',count+' resources; estimated '+Math.round(bytes/1048576)+' MiB; total '+residencyEvicted);
+ if(over&&tex>mobileTextureBudget)crashNote('texture budget pressure',Math.round(tex/1048576)+' MiB; target 128 MiB');
 }
 const regionalMeshes=new Map(),regionalProtected=new Set();let regionalScan=0,lastSpatialZone='',protectedZone='',protectedScan=0;
 function renderStableGallery(){
