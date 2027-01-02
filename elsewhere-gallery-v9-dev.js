@@ -1,8 +1,5 @@
 const $=id=>document.getElementById(id);
 const mobileVisitor=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
-// Mobile texture memory diagnostic: cap image textures before GPU upload.
-
-
 const visitKey='elsewhere-gallery-v9-visit-v2';
 let lowRes=matchMedia('(pointer:coarse)').matches;
 try{const saved=localStorage.getItem('elsewhere-low-res');if(saved!==null)lowRes=saved==='1'}catch{}
@@ -369,7 +366,7 @@ const textureV1='assets/images/elsewhere-textures-v1/';
 // Essential surface maps load with the existing scene manager, rather than a serial post-entry queue.
 function surfaceMap(name,fallback,repeat=true){
  const tex=textureLoader.load(textureV1+name+'.webp',t=>{
-  if(mobileVisitor||lowRes)limitSceneTexture(t,1024);renderer.shadowMap.needsUpdate=true;
+  if(mobileVisitor||lowRes)limitSceneTexture(t,mobileVisitor?512:1024);renderer.shadowMap.needsUpdate=true;
  },undefined,()=>{
   const backup=fallback();if(backup?.image){tex.image=backup.image;tex.needsUpdate=true}
   console.warn('Surface texture unavailable:',name);
@@ -379,7 +376,7 @@ function surfaceMap(name,fallback,repeat=true){
 }
 function pbrTexture(name,color=false){
  const replacement=name==='wall-color'?'plaster':name==='marble-color'?'concrete':null;
- const t=textureLoader.load(replacement?textureV1+replacement+'.webp':'assets/images/gallery-materials/'+name+'.jpg',t=>{if(mobileVisitor||lowRes)limitSceneTexture(t,1024);renderer.shadowMap.needsUpdate=true});
+ const t=textureLoader.load(replacement?textureV1+replacement+'.webp':'assets/images/gallery-materials/'+name+'.jpg',t=>{if(mobileVisitor||lowRes)limitSceneTexture(t,mobileVisitor?512:1024);renderer.shadowMap.needsUpdate=true});
  if(color)t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());return t;
 }
 function pbrSet(name){return {map:pbrTexture(name+'-color',true),normalMap:pbrTexture(name+'-normal'),roughnessMap:pbrTexture(name+'-roughness')}}
@@ -740,7 +737,7 @@ function buildQuietmanMural(){
  if(muralMode!=='off'){
   const source=baked&&(mobileVisitor||lowRes)?'assets/images/elsewhere-dev/quietman-mural-1536.webp':'assets/images/gallery-materials/quietman-mural.jpg';
   textureLoader.load(source,t=>{
-   limitSceneTexture(t,baked&&(mobileVisitor||lowRes)?1536:mobileVisitor||lowRes?2048:4096);
+   limitSceneTexture(t,mobileVisitor?1024:baked&&lowRes?1536:lowRes?2048:4096);
    t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(baked?4:16,renderer.capabilities.getMaxAnisotropy());
    const imageRatio=t.image.width/t.image.height,wallRatio=w/h;
    const rx=Math.min(1,wallRatio/imageRatio),ry=Math.min(1,imageRatio/wallRatio);
@@ -2440,7 +2437,7 @@ function basementRoom(x,z){if(escapeActive||inRect(x,z,UG.stair))return 'escape'
 let ugMarbleReflection=null;
 const ugFloorLightUniform={value:.25};
 function amandaFinishTexture(path,color=true){
- const t=textureLoader.load(path,t=>{if(mobileVisitor||lowRes)limitSceneTexture(t,1024);renderer.shadowMap.needsUpdate=true;ugMarbleReflection?.invalidate()});
+ const t=textureLoader.load(path,t=>{if(mobileVisitor||lowRes)limitSceneTexture(t,mobileVisitor?512:1024);renderer.shadowMap.needsUpdate=true;ugMarbleReflection?.invalidate()});
  if(color)t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.MirroredRepeatWrapping;
  t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
 }
@@ -3972,7 +3969,6 @@ async function start(){
   galleryProgress(5,'Starting the gallery…');
   try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js')}catch{THREE=await import('https://unpkg.com/three@0.160.1/build/three.module.js')}
   galleryProgress(12,'Loading the shop catalogue…');const products=await getProducts();
-  if(mobileVisitor){const loadTexture=THREE.TextureLoader.prototype.load;THREE.TextureLoader.prototype.load=function(url,onLoad,onProgress,onError){return loadTexture.call(this,url,t=>{try{limitSceneTexture(t,1024)}catch(e){console.warn('Mobile texture resize skipped',e)}onLoad?.(t)},onProgress,onError)};}
   renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
   const manager=new THREE.LoadingManager();galleryLoadingManager=manager;let assetErrors=0,resolveAssets;const assetsReady=new Promise(r=>resolveAssets=r);
   manager.onProgress=(_url,loaded,total)=>galleryProgress(32+44*loaded/Math.max(1,total),'Loading artwork and materials…');
@@ -4269,7 +4265,7 @@ async function loadV9Assets(){
  v9TheatrePanels();let Loader;try{Loader=(await import('https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/GLTFLoader.js')).GLTFLoader}catch(e){console.warn('V9 model loader unavailable',e);v9OutdoorBenches(null);return}
  const loader=new Loader(galleryLoadingManager),names=['sculpture-v91','lift-panel','atrium-table','library-table-v91','plants','fountain','atrium-bench-v912','park-bench-v913'];
  const results=await Promise.allSettled(names.map(async n=>[n,(await loader.loadAsync(V9_ASSETS+n+'.glb')).scene]));
- const assets={};results.forEach((v,i)=>{if(v.status==='fulfilled'){assets[v.value[0]]=v.value[1];if(mobileVisitor)v.value[1].traverse(o=>{for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m)for(const t of Object.values(m))if(t?.isTexture)try{limitSceneTexture(t,1024)}catch(e){console.warn('Mobile model texture resize skipped',e)}});}else{v9ModelWarnings.push(names[i]);console.warn('V9 model unavailable',names[i],v.reason)}});
+ const assets={};results.forEach((v,i)=>{if(v.status==='fulfilled')assets[v.value[0]]=v.value[1];else{v9ModelWarnings.push(names[i]);console.warn('V9 model unavailable',names[i],v.reason)}});
  const use=(key,fn)=>{try{if(assets[key])fn(assets[key]);}catch(e){v9ModelWarnings.push(key);console.warn('V9 model placement skipped',key,e)}};
  use('sculpture-v91',a=>{
   // True centre, 1.05m above the upper gallery floor. Slender members
