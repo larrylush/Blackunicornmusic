@@ -1985,7 +1985,7 @@ function buildLibrary(){
  const y=LEVEL*2,mat=concreteClone(archStone);mat.side=THREE.DoubleSide;
  const marble=concreteClone(stone);marble.side=THREE.DoubleSide;marble.map=surfaceMap('library-timber',()=>wood.map);marble.normalMap=null;marble.roughnessMap=null;marble.roughness=.72;marble.envMapIntensity=.25;
  // Preserve the library floor geometry and use the new oak finish.
- const slab=new THREE.Mesh(uvScale(new THREE.CylinderGeometry(1,1,.46,128),19.6,17.5),[exteriorFinish('trim'),marble,marble]);const su=slab.geometry.attributes.uv;for(let i=0;i<257;i++)if(i<su.count)su.setXY(i,su.getX(i)/10.78,su.getY(i)/9.625);su.needsUpdate=true;slab.scale.set(9.8,1,8.75);slab.position.set(0,y-.23,0);slab.castShadow=true;slab.receiveShadow=true;scene.add(slab);
+ const slab=new THREE.Mesh(uvScale(new THREE.CylinderGeometry(1,1,.46,128),19.6,17.5),[exteriorFinish('trim'),marble,marble]);const su=slab.geometry.attributes.uv;for(let i=0;i<258;i++)if(i<su.count)su.setXY(i,su.getX(i)/10.78,su.getY(i)/9.625);su.needsUpdate=true;slab.scale.set(9.8,1,8.75);slab.position.set(0,y-.23,0);slab.castShadow=true;slab.receiveShadow=true;scene.add(slab);
  box(3.9,.45,3.38,8.65,y-.24,LIFT.z,mat);
  const sections=[[0,.24],[.90,TERRACE_A-TERRACE_GAP],[TERRACE_A+TERRACE_GAP,Math.PI*2]];
  // The curved reading room retains its floor-to-ceiling glazing. Use an
@@ -2985,7 +2985,7 @@ function exteriorFinish(kind='trim',side=THREE.DoubleSide){
 function directionalExterior(nx,nz,side=THREE.DoubleSide){return exteriorFinish(nz<-.5?'north':nz>.5?'south':'east-west',side);}
 function twoSidedFacade(v,idx,uv,nx,nz,front){const outer=surface(v,idx,directionalExterior(nx,nz,front?THREE.FrontSide:THREE.BackSide),uv);const inner=concreteClone(wall);inner.side=front?THREE.BackSide:THREE.FrontSide;const lining=new THREE.Mesh(outer.geometry,inner);lining.receiveShadow=true;scene.add(lining);return outer;}
 function weatherBox(mesh,faces){const original=mesh.material;mesh.material=Array.from({length:6},(_,i)=>faces[i]?exteriorFinish(faces[i]):original);const uv=mesh.geometry.attributes.uv;for(let i=0;i<uv.count;i++){if(faces[Math.floor(i/4)])uv.setXY(i,i%4%2, i%4<2?1:0)}uv.needsUpdate=true;return mesh;}
-function weatherArch(mesh){const g=mesh.geometry,p=g.attributes.position,n=g.attributes.normal;const uv=g.attributes.uv;g.clearGroups();mesh.material=[archStone,exteriorFinish('north')];for(let i=0;i<p.count;i+=3){const outside=(n.getZ(i)+n.getZ(i+1)+n.getZ(i+2))/3<-.2;g.addGroup(i,3,outside?1:0);if(outside)for(let j=i;j<i+3;j++)uv.setXY(j,(p.getX(j)+3.5)/7,p.getY(j)/7.55)}uv.needsUpdate=true;}
+function weatherArch(mesh){const g=mesh.geometry,p=g.attributes.position,n=g.attributes.normal;const uv=g.attributes.uv;g.clearGroups();mesh.material=[archStone,exteriorFinish('north')];for(let i=0;i<p.count;i+=3){const outside=(n.getZ(i)+n.getZ(i+1)+n.getZ(i+2))/3<-.2;const mi=outside?1:0,last=g.groups[g.groups.length-1];if(last&&last.materialIndex===mi)last.count+=3;else g.addGroup(i,3,mi);if(outside)for(let j=i;j<i+3;j++)uv.setXY(j,(p.getX(j)+3.5)/7,p.getY(j)/7.55)}uv.needsUpdate=true;}
 function normalizedSurfaceUV(mesh){
  const u=mesh.geometry.attributes.uv;let minU=Infinity,minV=Infinity,maxU=-Infinity,maxV=-Infinity;for(let i=0;i<u.count;i++){minU=Math.min(minU,u.getX(i));maxU=Math.max(maxU,u.getX(i));minV=Math.min(minV,u.getY(i));maxV=Math.max(maxV,u.getY(i));}for(let i=0;i<u.count;i++)u.setXY(i,(u.getX(i)-minU)/Math.max(.00001,maxU-minU),(u.getY(i)-minV)/Math.max(.00001,maxV-minV));u.needsUpdate=true;
 }
@@ -3994,7 +3994,7 @@ function crashNote(event,detail='',elapsed=0){
 function installCrashReport(){
  const b=document.createElement('button');b.textContent='Report a crash';b.className='pill';b.hidden=true;b.style.cssText='margin-top:12px;user-select:none;-webkit-user-select:none;touch-action:manipulation';const loading=$('loading');loading.firstElementChild.append(b);
  b.onclick=()=>{const entries=[...previousCrashHistory.slice(-8),...crashHistory.slice(-4)].map(({at,build,event,detail,room,floor,textures,geometries,frameMs})=>({at,build,event,detail:String(detail||'').slice(0,100),room,floor,textures,geometries,frameMs}));const report=JSON.stringify({browser:navigator.userAgent,entries});location.href='mailto:blackunirecords@gmail.com?subject='+encodeURIComponent('Elsewhere crash report V10.0.1')+'&body='+encodeURIComponent(report)};
- const sync=()=>{b.hidden=loading.hidden||!(/restor|WebGL|failed/i.test($('load-status').textContent))};new MutationObserver(sync).observe(loading,{attributes:true,childList:true,subtree:true,characterData:true});sync();
+ const sync=()=>{const hide=loading.hidden||!(/restor|WebGL|failed/i.test($('load-status').textContent));if(b.hidden!==hide)b.hidden=hide};new MutationObserver(sync).observe(loading,{attributes:true,childList:true,subtree:true,characterData:true});sync();
 }
 window.addEventListener('error',e=>crashNote('error',e.message));window.addEventListener('unhandledrejection',e=>crashNote('rejection',e.reason));window.addEventListener('pagehide',()=>crashNote('pagehide'));document.addEventListener('visibilitychange',()=>crashNote('visibility',document.visibilityState));
 installCrashReport();
@@ -4446,7 +4446,7 @@ function v9UpdateFountain(now){
  f.uniforms.night.value=nightAmount;
 }
 function v9OutdoorBenches(source){
- for(const [x,z,rot,side] of [[-12.4,-39,-Math.PI/2,true],[12.1,-49,Math.PI/2,true],[-4.2,-55.2,Math.PI,false]]){
+ for(const [x,z,rot,side] of [[-12.4,-39,-Math.PI/2,true],[12.1,-49,Math.PI/2,true]]){
   if(source){
    const g=v9Place(source,"Burri Maro outdoor bench",x,terrainHeight(x,z),z,{height:.80,rot},scene,"ground");
    const timber=material(0xb28b60,.78,0),cement=material(0xd0cec6,.92,0);
