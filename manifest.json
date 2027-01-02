@@ -1,0 +1,371 @@
+{
+  "title": "Women and Words",
+  "subtitle": "Poetry 2026",
+  "authors": [
+    "Dianne Watson",
+    "Margaret Copland",
+    "Jacky Lawson",
+    "Gina Mintrom"
+  ],
+  "coverArtist": "Dianne Watson",
+  "pageSizePx": [
+    1024,
+    1448
+  ],
+  "aspectRatio": 0.7072,
+  "backCover": "plain (as supplied)",
+  "cover": "cover.jpg",
+  "back": "back.jpg",
+  "pages": [
+    {
+      "page": 1,
+      "file": "pages/page-01.jpg"
+    },
+    {
+      "page": 2,
+      "file": "pages/page-02.jpg"
+    },
+    {
+      "page": 3,
+      "file": "pages/page-03.jpg"
+    },
+    {
+      "page": 4,
+      "file": "pages/page-04.jpg"
+    },
+    {
+      "page": 5,
+      "file": "pages/page-05.jpg"
+    },
+    {
+      "page": 6,
+      "file": "pages/page-06.jpg"
+    },
+    {
+      "page": 7,
+      "file": "pages/page-07.jpg"
+    },
+    {
+      "page": 8,
+      "file": "pages/page-08.jpg"
+    },
+    {
+      "page": 9,
+      "file": "pages/page-09.jpg"
+    },
+    {
+      "page": 10,
+      "file": "pages/page-10.jpg"
+    },
+    {
+      "page": 11,
+      "file": "pages/page-11.jpg"
+    },
+    {
+      "page": 12,
+      "file": "pages/page-12.jpg"
+    },
+    {
+      "page": 13,
+      "file": "pages/page-13.jpg"
+    },
+    {
+      "page": 14,
+      "file": "pages/page-14.jpg"
+    },
+    {
+      "page": 15,
+      "file": "pages/page-15.jpg"
+    },
+    {
+      "page": 16,
+      "file": "pages/page-16.jpg"
+    },
+    {
+      "page": 17,
+      "file": "pages/page-17.jpg"
+    },
+    {
+      "page": 18,
+      "file": "pages/page-18.jpg"
+    },
+    {
+      "page": 19,
+      "file": "pages/page-19.jpg"
+    },
+    {
+      "page": 20,
+      "file": "pages/page-20.jpg"
+    },
+    {
+      "page": 21,
+      "file": "pages/page-21.jpg"
+    },
+    {
+      "page": 22,
+      "file": "pages/page-22.jpg"
+    },
+    {
+      "page": 23,
+      "file": "pages/page-23.jpg"
+    },
+    {
+      "page": 24,
+      "file": "pages/page-24.jpg"
+    },
+    {
+      "page": 25,
+      "file": "pages/page-25.jpg"
+    },
+    {
+      "page": 26,
+      "file": "pages/page-26.jpg"
+    },
+    {
+      "page": 27,
+      "file": "pages/page-27.jpg"
+    },
+    {
+      "page": 28,
+      "file": "pages/page-28.jpg"
+    },
+    {
+      "page": 29,
+      "file": "pages/page-29.jpg"
+    },
+    {
+      "page": 30,
+      "file": "pages/page-30.jpg"
+    },
+    {
+      "page": 31,
+      "file": "pages/page-31.jpg"
+    },
+    {
+      "page": 32,
+      "file": "pages/page-32.jpg"
+    },
+    {
+      "page": 33,
+      "file": "pages/page-33.jpg"
+    },
+    {
+      "page": 34,
+      "file": "pages/page-34.jpg"
+    },
+    {
+      "page": 35,
+      "file": "pages/page-35.jpg"
+    },
+    {
+      "page": 36,
+      "file": "pages/page-36.jpg"
+    },
+    {
+      "page": 37,
+      "file": "pages/page-37.jpg"
+    },
+    {
+      "page": 38,
+      "file": "pages/page-38.jpg"
+    },
+    {
+      "page": 39,
+      "file": "pages/page-39.jpg"
+    },
+    {
+      "page": 40,
+      "file": "pages/page-40.jpg"
+    },
+    {
+      "page": 41,
+      "file": "pages/page-41.jpg"
+    },
+    {
+      "page": 42,
+      "file": "pages/page-42.jpg"
+    },
+    {
+      "page": 43,
+      "file": "pages/page-43.jpg"
+    },
+    {
+      "page": 44,
+      "file": "pages/page-44.jpg"
+    },
+    {
+      "page": 45,
+      "file": "pages/page-45.jpg"
+    },
+    {
+      "page": 46,
+      "file": "pages/page-46.jpg"
+    },
+    {
+      "page": 47,
+      "file": "pages/page-47.jpg"
+    },
+    {
+      "page": 48,
+      "file": "pages/page-48.jpg"
+    },
+    {
+      "page": 49,
+      "file": "pages/page-49.jpg"
+    },
+    {
+      "page": 50,
+      "file": "pages/page-50.jpg"
+    },
+    {
+      "page": 51,
+      "file": "pages/page-51.jpg"
+    },
+    {
+      "page": 52,
+      "file": "pages/page-52.jpg"
+    },
+    {
+      "page": 53,
+      "file": "pages/page-53.jpg"
+    },
+    {
+      "page": 54,
+      "file": "pages/page-54.jpg"
+    },
+    {
+      "page": 55,
+      "file": "pages/page-55.jpg"
+    },
+    {
+      "page": 56,
+      "file": "pages/page-56.jpg"
+    },
+    {
+      "page": 57,
+      "file": "pages/page-57.jpg"
+    }
+  ],
+  "spreads": [
+    [
+      "cover.jpg",
+      "pages/page-01.jpg"
+    ],
+    [
+      "pages/page-02.jpg",
+      "pages/page-03.jpg"
+    ],
+    [
+      "pages/page-04.jpg",
+      "pages/page-05.jpg"
+    ],
+    [
+      "pages/page-06.jpg",
+      "pages/page-07.jpg"
+    ],
+    [
+      "pages/page-08.jpg",
+      "pages/page-09.jpg"
+    ],
+    [
+      "pages/page-10.jpg",
+      "pages/page-11.jpg"
+    ],
+    [
+      "pages/page-12.jpg",
+      "pages/page-13.jpg"
+    ],
+    [
+      "pages/page-14.jpg",
+      "pages/page-15.jpg"
+    ],
+    [
+      "pages/page-16.jpg",
+      "pages/page-17.jpg"
+    ],
+    [
+      "pages/page-18.jpg",
+      "pages/page-19.jpg"
+    ],
+    [
+      "pages/page-20.jpg",
+      "pages/page-21.jpg"
+    ],
+    [
+      "pages/page-22.jpg",
+      "pages/page-23.jpg"
+    ],
+    [
+      "pages/page-24.jpg",
+      "pages/page-25.jpg"
+    ],
+    [
+      "pages/page-26.jpg",
+      "pages/page-27.jpg"
+    ],
+    [
+      "pages/page-28.jpg",
+      "pages/page-29.jpg"
+    ],
+    [
+      "pages/page-30.jpg",
+      "pages/page-31.jpg"
+    ],
+    [
+      "pages/page-32.jpg",
+      "pages/page-33.jpg"
+    ],
+    [
+      "pages/page-34.jpg",
+      "pages/page-35.jpg"
+    ],
+    [
+      "pages/page-36.jpg",
+      "pages/page-37.jpg"
+    ],
+    [
+      "pages/page-38.jpg",
+      "pages/page-39.jpg"
+    ],
+    [
+      "pages/page-40.jpg",
+      "pages/page-41.jpg"
+    ],
+    [
+      "pages/page-42.jpg",
+      "pages/page-43.jpg"
+    ],
+    [
+      "pages/page-44.jpg",
+      "pages/page-45.jpg"
+    ],
+    [
+      "pages/page-46.jpg",
+      "pages/page-47.jpg"
+    ],
+    [
+      "pages/page-48.jpg",
+      "pages/page-49.jpg"
+    ],
+    [
+      "pages/page-50.jpg",
+      "pages/page-51.jpg"
+    ],
+    [
+      "pages/page-52.jpg",
+      "pages/page-53.jpg"
+    ],
+    [
+      "pages/page-54.jpg",
+      "pages/page-55.jpg"
+    ],
+    [
+      "pages/page-56.jpg",
+      "pages/page-57.jpg"
+    ],
+    [
+      "pages/page-57.jpg",
+      "back.jpg"
+    ]
+  ]
+}
