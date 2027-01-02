@@ -301,7 +301,9 @@ window.__galleryMusic={
  bridge:()=>getAudioBridge(),token:()=>gallerySession,prepare:()=>warmMeditationGarden(),
  toggle(){const b=getAudioBridge();if(b)b.togglePlayback(gallerySession);else {warmMeditationGarden();gardenFrame.addEventListener('load',()=>gardenFrame.contentWindow.__gardenPlayer?.togglePlayback(),{once:true})}}
 };
+function mobileSaunaJump(inside){stopGuidedWalk();clearMovement();level=0;escapeActive=false;stairProgress=null;const p=inside?saunaWorld(0,-1.7):{x:0,z:-30.5};camera.position.set(p.x,1.68+terrainHeight(p.x,p.z),p.z);yaw=inside?Math.PI:0;pitch=0;camera.rotation.set(pitch,yaw,0,'YXZ');saunaDoorHeld=inside;saunaDoorManual=false;saunaDoorOpen=0;activeLightLevel='';lastLibraryLighting=-1;setRoom(currentGalleryRoom());saveGalleryVisit(true);}
 function goRoom(n){if(journeyStarting)cancelJourneyStart(true);if(n==='meditation'&&MEDITATION_GARDEN_CUT){enterMeditationGarden();return}if(!camera||liftTravel)return;closeMobileMenus();clearMovement();standUp();const d=guideDestination(n);if(!d)return;
+ if(mobileVisitor&&n==='sauna'){mobileSaunaJump(true);return}if(mobileVisitor&&isSaunaArea(camera.position.x,camera.position.z)){mobileSaunaJump(false);if(n==='garden')return;}
  if(stairProgress!==null){showGuideStatus('Finish the stairs before selecting a room');return}
  guidedWalk={name:n,floor:d.floor,point:d.point,phase:'plan',path:null,index:0,blocked:0};planGuidedLeg();
 }
@@ -1173,7 +1175,9 @@ function buildJourneyPanel(root){
  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const m=makePlane(.48,.60,new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}),1.78,1.53,-.42,-Math.PI/2,root);m.userData.journeyPanel=true;targets.push(m);
 }
 function toggleSaunaDoor(){if(journey||!camera||!isSaunaInterior(camera.position.x,camera.position.z))return;if(journeyStarting)cancelJourneyStart(true);const opening=saunaDoorHeld||(!saunaDoorManual&&saunaDoorOpen<.68);saunaDoorHeld=!opening;saunaDoorManual=opening;}
-function openJourneyPanel(){if(journey||journeyStarting||!camera||!isSaunaInterior(camera.position.x,camera.position.z))return;const p=$('journey-menu');p.hidden=false;journeyPanoramas.forEach(e=>e.failed=false)}
+const journeyWarmAudio=new Map();
+function warmJourneyAudio(kind){if(journeyWarmAudio.has(kind))return journeyWarmAudio.get(kind);const a=new Audio();a.preload='metadata';a.src=new URL(kind==='astral'?'sauna/Astral%20Journey%20v2.mp3':'sauna/sauna%20journey%20ELEMENTALS%20draft.m4a',journeyBase).href;journeyWarmAudio.set(kind,a);return a;}
+function openJourneyPanel(){if(journey||journeyStarting||!camera||!isSaunaInterior(camera.position.x,camera.position.z))return;const p=$('journey-menu');p.hidden=false;if(!mobileVisitor){warmJourneyAudio('astral');warmJourneyAudio('elements')}journeyPanoramas.forEach(e=>e.failed=false)}
 let journeyStarting=false,journeyStartRequest=null;
 function setJourneyLoading(loading,message=''){
  $('journey-astral').disabled=loading;$('journey-elements').disabled=loading;$('journey-close').textContent=loading?'Cancel loading':'Close';$('journey-status').textContent=message;
@@ -1189,7 +1193,7 @@ async function startJourney(kind){
  saunaDoorHeld=true;saunaDoorManual=false;saunaDoorOpen=0;saunaDoor.rotation.y=0;stopGuidedWalk();clearMovement();camera.rotation.set(pitch,yaw,0);
  setJourneyLoading(true,'Connecting to soundtrack…');
  const raw=kind==='astral'?'sauna/Astral%20Journey%20v2.mp3':'sauna/sauna%20journey%20ELEMENTALS%20draft.m4a';
- journeyStarting=true;const a=new Audio();a.preload='auto';a.src=new URL(raw,journeyBase).href;journeyAudio=a;const req={audio:a,timer:null};journeyStartRequest=req;
+ journeyStarting=true;const a=journeyWarmAudio.get(kind)||new Audio();journeyWarmAudio.delete(kind);for(const other of journeyWarmAudio.values()){other.removeAttribute('src');other.load()}journeyWarmAudio.clear();a.preload='auto';if(!a.src)a.src=new URL(raw,journeyBase).href;journeyAudio=a;const req={audio:a,timer:null};journeyStartRequest=req;
  const waiting=()=>{if(journeyStartRequest===req)status.textContent='Buffering soundtrack… You can cancel or use the controls.'};a.onwaiting=waiting;a.onstalled=waiting;a.onprogress=waiting;
  req.timer=setTimeout(()=>{if(journeyStartRequest===req)cancelJourneyStart(false,'Connection is slow. Tap a journey to retry.')},45000);
  try{await a.play()}catch(e){if(journeyStartRequest===req)cancelJourneyStart(false,'Audio could not start. Tap again.');return}
@@ -1854,7 +1858,7 @@ function sector(rx,rz,r0,r1,a0,a1,top,depth,mat,segments=12){
  const v=[],idx=[],uv=[];for(let i=0;i<=segments;i++){const a=a0+(a1-a0)*i/segments;for(const [r,y] of [[r0,top],[r1,top],[r1,top-depth],[r0,top-depth]]){const x=rx*r*Math.cos(a),z=rz*r*Math.sin(a);v.push(x,y,z);uv.push(x*.21,z*.21)}if(i<segments){const k=i*4;for(let j=0;j<4;j++){const h=(j+1)%4;idx.push(k+j,k+4+j,k+h,k+h,k+4+j,k+4+h)}}}
  idx.push(0,1,2,0,2,3);const k=segments*4;idx.push(k,k+2,k+1,k,k+3,k+2);return surface(v,idx,mat,uv)
 }
-function tryWalk(x,z){if(!walkable(x,z))return false;camera.position.x=x;camera.position.z=z;updateEscapeElevation(x,z);if(level===0&&!escapeActive)camera.position.y=1.68+terrainHeight(x,z);return true}
+function tryWalk(x,z){if(mobileVisitor&&level===0&&!liftTravel&&!isSaunaArea(camera.position.x,camera.position.z)&&Math.hypot(x-SAUNA.x,z-SAUNA.z)<18){mobileSaunaJump(true);return false}if(mobileVisitor&&level===0&&isSaunaInterior(camera.position.x,camera.position.z)&&!isSaunaInterior(x,z)&&saunaDoorOpen>.65){mobileSaunaJump(false);return false}if(!walkable(x,z))return false;camera.position.x=x;camera.position.z=z;updateEscapeElevation(x,z);if(level===0&&!escapeActive)camera.position.y=1.68+terrainHeight(x,z);return true}
 // A full third floor, enclosed by panoramic glazing with a shallow glass dome.
 const libraryBooks=[
  {id:'alice',title:"Alice's Adventures in Wonderland",author:'Lewis Carroll',pg:11},
@@ -3935,7 +3939,7 @@ function isolateSaunaView(){
  const inside=level===0&&!liftTravel&&isSaunaInterior(camera.position.x,camera.position.z);
  // Restore the exterior *before* light can pass through an opening door.
  // During a sound journey the door is held shut and the room stays isolated.
- const isolated=inside&&(!!journey||!!v9Bake);
+ const isolated=inside&&(mobileVisitor||!!journey||!!v9Bake);
  if(isolated)camera.layers.set(4);
  return isolated;
 }
@@ -4298,6 +4302,7 @@ async function loadV9Assets(){
 // meditation viewer. Its fixed world-space placement gives positional parallax
 // against the real sauna courtyard, lawn and celestial background.
 function v9BakeSaunaExterior(now=performance.now(),force=false){
+ if(mobileVisitor)return;
  if(!renderer||!scene||!camera||!saunaRoot||!v9Terrain||!v9Sky||v9BakeBusy||journey||(gardenActive||gardenRequested))return;
  const key=Math.round(daylight*12)+'/'+Math.round(dayHour*2)+'/'+Math.round(buildingLightLevel*8),near=Math.hypot(camera.position.x-SAUNA.x,camera.position.z-SAUNA.z)<19;
  if(!force&&!near)return;if(v9Bake&&v9BakeKey===key)return;if(v9BakeLast&&now-v9BakeLast<1300)return;
