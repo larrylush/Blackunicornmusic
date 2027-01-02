@@ -2087,7 +2087,7 @@ function buildLibrary(){
   furnitureBox(.78,.045,.58,.018,2,walnut,0,.16,0,g);
   for(const xx of [-.38,.38])for(const zz of [-.28,.28])box(.065,.52,.065,xx,.26,zz,feet,{parent:g});
   const paper=material(0xd8d4c9,.86),deckEdge=material(0x343238,.83),topY=.5675;
-  function artMat(path){const map=textureLoader.load(path);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return material(0xffffff,.82,0,{map,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.13})}
+  function artMat(path){const map=textureLoader.load(path,t=>{if(mobileVisitor)limitSceneTexture(t,512)});map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return material(0xffffff,.82,0,{map,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.13})}
   function clickable(mesh){mesh.userData.producerDeck=true;targets.push(mesh);return mesh}
   function flatCard(x,z,w,d,thickness,angle,path,edge=paper){
    const group=new THREE.Group();group.position.set(x,topY,z);group.rotation.y=angle;g.add(group);
@@ -3834,7 +3834,7 @@ function updateCameraFov(dt){
  const target=window.ElsewhereVision?.active()?1:0,step=Math.max(0,dt)/.65;visionFovBlend=target?Math.min(1,visionFovBlend+step):Math.max(0,visionFovBlend-step);applyCameraFov();
 }
 // Build 50: match the public canvas resolution; low-res remains available independently.
-function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;renderer.setPixelRatio(lowRes?Math.min(window.devicePixelRatio||1,.75,Math.sqrt(620000/(w*h))):Math.min(window.devicePixelRatio||1,1.5,Math.sqrt(3600000/(w*h))));renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
+function resize(){if(!renderer)return;const w=window.innerWidth,h=window.innerHeight;renderer.setPixelRatio((mobileVisitor||lowRes)?Math.min(window.devicePixelRatio||1,.75,Math.sqrt(620000/(w*h))):Math.min(window.devicePixelRatio||1,1.5,Math.sqrt(3600000/(w*h))));renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
 let last=0,renderBusyUntil=0,lastRenderMask=null,lastRenderZone=null,lastRenderLift=false;
 // Store a lightweight checkpoint, not textures or GPU state. Keeping the page
 // resident preserves the live scene; an OS-evicted tab can reconstruct its view.
@@ -3947,7 +3947,7 @@ function isolateSaunaView(){
 const crashKey='elsewhere-dev-crash-v1';let crashHistory=[],previousCrashHistory=[],crashLast=0;
 try{previousCrashHistory=JSON.parse(localStorage.getItem(crashKey)||'[]');if(!Array.isArray(previousCrashHistory))previousCrashHistory=[]}catch{}
 function crashNote(event,detail='',elapsed=0){
- try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'9.1.29',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
+ try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'9.1.30',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
 }
 function installCrashReport(){
  const b=document.createElement('button');b.textContent='Crash report';b.style.cssText='position:fixed;top:8px;left:8px;z-index:2147483647;font:11px system-ui;padding:5px 8px;background:#222;color:white;border:1px solid #777;border-radius:5px;opacity:.85';
@@ -3993,13 +3993,13 @@ function residencyStats(){
 function residencyTrim(now){
  if(!mobileVisitor||now-residencySweep<750)return;residencySweep=now;
  const pressure=renderer.info.memory.textures>=165||renderer.info.memory.geometries>=650;
- const age=pressure?3500:12000, candidates=[];
- for(const [r,e] of residentResources){if(e.evicted||now-e.last<age)continue;if(r.isTexture&&(!r.image||r===scene.environment||r===scene.background))continue;if(r.isTexture||r.isBufferGeometry)candidates.push([r,e,resourceBytes(r)])}
+ const age=pressure?8000:20000, candidates=[], protectedResources=regionalProtected;
+ for(const [r,e] of residentResources){if(e.evicted||protectedResources.has(r)||now-e.last<age)continue;if(r.isTexture&&(!r.image||r===scene.environment||r===scene.background))continue;if(r.isTexture||r.isBufferGeometry)candidates.push([r,e,resourceBytes(r)])}
  candidates.sort((a,b)=>b[2]-a[2]);let count=0,bytes=0;
  for(const [r,e,n] of candidates){if(count>=(pressure?96:32)||bytes>24*1048576)break;r.dispose();if(r.isTexture)r.needsUpdate=true;e.evicted=true;count++;bytes+=n;residencyEvicted++}
  if(count)crashNote('GPU cold eviction',count+' resources; estimated '+Math.round(bytes/1048576)+' MiB; total '+residencyEvicted)
 }
-const regionalMeshes=new Map();let regionalScan=0,lastSpatialZone='';
+const regionalMeshes=new Map(),regionalProtected=new Set();let regionalScan=0,lastSpatialZone='',protectedZone='',protectedScan=0;
 function renderStableGallery(){
  if(!mobileVisitor){renderer.render(scene,camera);return}
  const now=performance.now();residencyPrepare(now);
@@ -4020,6 +4020,18 @@ function renderStableGallery(){
  const exterior=room==='garden'||room==='meditation'||room==='sauna'||room==='terrace';
  const zone=closedRide?'closed lift':exterior?'exterior':String(floor);
  if(zone!==lastSpatialZone){lastSpatialZone=zone;crashNote('spatial zone',zone)}
+ if(zone!==protectedZone||now-protectedScan>3000){
+  protectedZone=zone;protectedScan=now;regionalProtected.clear();
+  const protect=m=>{if(!m)return;for(const v of Object.values(m))if(v?.isTexture)regionalProtected.add(v);if(m.uniforms)for(const u of Object.values(m.uniforms))if(u?.value?.isTexture)regionalProtected.add(u.value)};
+  scene.traverse(o=>{
+   if(!o.geometry)return;
+   const f=regionalMeshes.get(o);
+   if(f!==undefined&&f!==floor&&(!liftTravel||f!==liftTravel.to))return;
+   if(f!==undefined&&exterior&&room!=='terrace')return;
+   if(f===undefined){const y=o.getWorldPosition(new THREE.Vector3()).y;if(!exterior&&Math.abs(y-floor*LEVEL)>LEVEL+2)return}
+   regionalProtected.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])protect(m);
+  });
+ }
  const hide=o=>{if(o.visible){o.visible=false;muted.push(o)}};
  if(closedRide){
   // Keep the cabin, shaft architecture and existing lighting; exclude other scene meshes.
@@ -4105,7 +4117,7 @@ async function start(){
    restoreLightingState();
    requestAnimationFrame(()=>requestAnimationFrame(()=>{if(token===lightingRecoveryToken)restoreLightingState()}));
   };
-  renderer.domElement.addEventListener('webglcontextrestored',()=>{crashNote('WebGL context restored');
+  renderer.domElement.addEventListener('webglcontextrestored',()=>{residentResources.clear();regionalProtected.clear();protectedScan=0;residencySweep=0;crashNote('WebGL context restored');
    v9BakeKey='';v9BakeLast=0;resize();started=true;
    refreshAfterResume();$('loading').hidden=true;
   });
