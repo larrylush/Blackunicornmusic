@@ -1850,7 +1850,7 @@ function buildUpperGallery(){
    const kind=Math.sin(mid)<-.5?'north':Math.sin(mid)>.5?'south':'east-west';
    const m=ellipticalWall(9.72,8.67,LEVEL,LEVEL*2-.08,aa,bb,exteriorFinish(kind,THREE.BackSide),{segments:hi-lo,wave:0});normalizedSurfaceUV(m);
   }
- }for(const [a,z] of [[.26,3.04],[.86,6.36]]){const x=9.72*Math.cos(a),zz=8.67*Math.sin(a),w=Math.hypot(x-10.43,zz-z);const infill=box(w+.15,LEVEL-.12,.33,(x+10.43)/2,LEVEL+(LEVEL-.12)/2,(zz+z)/2,doubleStone);infill.rotation.y=-Math.atan2(z-zz,10.43-x);} 
+ }for(const [a,z] of [[.26,3.04],[.86,6.36]]){const x=9.72*Math.cos(a),zz=8.67*Math.sin(a),w=Math.hypot(x-10.43,zz-z);const infill=box(w+.15,LEVEL-.12,.33,(x+10.43)/2,LEVEL+(LEVEL-.12)/2,(zz+z)/2,doubleStone);infill.rotation.y=-Math.atan2(z-zz,10.43-x);weatherBox(infill,a<.5?{5:'north'}:{4:'south'},THREE.FrontSide);} 
  // The rail is exactly at the edge of the usable upper gallery.
  ellipticalWall(9.8*.48,8.75*.48,LEVEL+.06,LEVEL+1.15,0,Math.PI*2,glassMat,{segments:96});
  tube(ringArc(9.8*.48,8.75*.48,LEVEL+1.16,0,0,Math.PI*2),.052,metal);
@@ -1991,7 +1991,7 @@ function buildLibrary(){
  const y=LEVEL*2,mat=concreteClone(archStone);mat.side=THREE.DoubleSide;
  const marble=concreteClone(stone);marble.side=THREE.DoubleSide;marble.map=surfaceMap('library-timber',()=>wood.map);marble.normalMap=null;marble.roughnessMap=null;marble.roughness=.72;marble.envMapIntensity=.25;
  // Preserve the library floor geometry and use the new oak finish.
- const slab=new THREE.Mesh(uvScale(new THREE.CylinderGeometry(1,1,.46,128),19.6,17.5),[mat,marble,mat]);const su=slab.geometry.attributes.uv;for(let i=0;i<258;i++)if(i<su.count)su.setXY(i,su.getX(i)/10.78,su.getY(i)/9.625);su.needsUpdate=true;slab.scale.set(9.8,1,8.75);slab.position.set(0,y-.23,0);slab.castShadow=true;slab.receiveShadow=true;scene.add(slab);
+ const slab=new THREE.Mesh(uvScale(new THREE.CylinderGeometry(1,1,.46,128),19.6,17.5),[exteriorFinish('trim',THREE.FrontSide),marble,mat]);const su=slab.geometry.attributes.uv;for(let i=0;i<258;i++)if(i<su.count)su.setXY(i,su.getX(i)/10.78*10.6,.45+su.getY(i)/9.625*.46/3.1);su.needsUpdate=true;slab.scale.set(9.8,1,8.75);slab.position.set(0,y-.23,0);slab.castShadow=true;slab.receiveShadow=true;scene.add(slab);
  box(3.9,.45,3.38,8.65,y-.24,LIFT.z,mat);
  const sections=[[0,.24],[.90,TERRACE_A-TERRACE_GAP],[TERRACE_A+TERRACE_GAP,Math.PI*2]];
  // The curved reading room retains its floor-to-ceiling glazing. Use an
@@ -2023,7 +2023,7 @@ function buildLibrary(){
  for(let i=0;i<16;i++){const a=i/16*Math.PI*2;const points=Array.from({length:36},(_,j)=>{const t=j/35*Math.PI/2;return new THREE.Vector3(9.8*Math.sin(t)*Math.cos(a),y+3.68+6.6*Math.cos(t),8.75*Math.sin(t)*Math.sin(a))});tube(points,.055,metal)}
  for(const t of [Math.PI/7,Math.PI/3,Math.PI/2])tube(ringCurve(9.8*Math.sin(t),8.75*Math.sin(t),y+3.68+6.6*Math.cos(t),0),.072,metal);
  // Open-air north balcony, curved to match the building.
- sector(9.8,8.75,.999,1.26,TERRACE_A-TERRACE_GAP,TERRACE_A+TERRACE_GAP,y-.012,.38,mat,40);
+ weatherTerraceExterior(sector(9.8,8.75,.999,1.26,TERRACE_A-TERRACE_GAP,TERRACE_A+TERRACE_GAP,y-.012,.38,mat,40));
  ellipticalWall(9.8*1.26,8.75*1.26,y+.05,y+1.14,TERRACE_A-TERRACE_GAP,TERRACE_A+TERRACE_GAP,glass,{segments:40});
  tube(ringArc(9.8*1.26,8.75*1.26,y+1.16,0,TERRACE_A-TERRACE_GAP,TERRACE_A+TERRACE_GAP),.06,metal);
  for(const a of [TERRACE_A-TERRACE_GAP,TERRACE_A+TERRACE_GAP]){const points=[1,1.26].map(r=>new THREE.Vector3(9.8*r*Math.cos(a),y+1.16,8.75*r*Math.sin(a)));tube(points,.06,metal);const v=[points[0].x,y+.05,points[0].z,points[1].x,y+.05,points[1].z,points[0].x,y+1.12,points[0].z,points[1].x,y+1.12,points[1].z];surface(v,[0,1,2,2,1,3],glass,null,false);const post=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,1.15,10),metal);post.position.set(points[1].x,y+.58,points[1].z);scene.add(post)}
@@ -2282,8 +2282,15 @@ function buildLift(){
  // A thick architectural pier surrounding the elevator. Doors face the atrium.
  const shaftTop=LEVEL*2+3.95,shaftH=shaftTop+LEVEL,shaftY=(shaftTop-LEVEL)/2;
  box(.42,LEVEL*2,3.42,10.43,0,LIFT.z,shaftMat,{collide:true});
- for(const [lo,hi] of [[LEVEL,LEVEL*2],[LEVEL*2,shaftTop-.12]])weatherBox(box(.42,hi-lo,3.42,10.43,(lo+hi)/2,LIFT.z,shaftMat,{collide:true}),{0:'east-west'});
- for(const z of [3.04,6.36])box(3.52,shaftH-.12,.34,8.78,shaftY-.06,z,shaftMat,{collide:true});
+ for(const [lo,hi] of [[LEVEL,LEVEL*2],[LEVEL*2,shaftTop-.12]])weatherBox(box(.42,hi-lo,3.42,10.43,(lo+hi)/2,LIFT.z,shaftMat,{collide:true}),{0:'east-west'},THREE.FrontSide);
+ // The glass returns define the actual indoor/outdoor boundary on the library level.
+ // Split the pier at those exact X positions; only the garden-facing face is weathered.
+ for(const [z,boundary,face,kind] of [[3.04,9.8*Math.cos(.24),5,'north'],[6.36,7.035,4,'south']]){
+  const lo=7.02,hi=10.54,top=shaftTop-.12,base=LEVEL*2;
+  const lower=box(hi-lo,base+LEVEL,.34,(lo+hi)/2,(base-LEVEL)/2,z,shaftMat,{collide:true});lower.name='Lift shaft — interior lower levels';
+  const inside=box(boundary-lo,top-base,.34,(boundary+lo)/2,(top+base)/2,z,shaftMat,{collide:true});inside.name='Lift shaft — library interior';
+  const outside=box(hi-boundary,top-base,.34,(hi+boundary)/2,(top+base)/2,z,shaftMat,{collide:true});outside.name='Lift shaft — external return';weatherBox(outside,{[face]:kind},THREE.FrontSide);
+ }
  box(3.65,.24,3.68,8.8,shaftTop,4.7,shaftMat);
  for(const y of [-LEVEL,0,LEVEL,LEVEL*2]){const frameMat=cabinSteel;for(const z of [3.35,6.05])box(.15,3.08,.14,7.32,y+1.54,z,frameMat);
   box(.18,.28,2.84,7.32,y+3.1,LIFT.z,frameMat);box(.10,.026,2.8,7.26,y+.025,LIFT.z,cabinSteel,{shadow:false});
@@ -2997,15 +3004,25 @@ const weatheredFinish={};
 function exteriorFinish(kind='trim',side=THREE.DoubleSide){
  const key=kind+':'+side;if(weatheredFinish[key])return weatheredFinish[key];
  const mapKey=kind+':map';let map=weatheredFinish[mapKey];
- if(!map){map=textureLoader.load('assets/elsewhere-v10/'+kind+'.webp',t=>{if(mobileVisitor||lowRes)limitSceneTexture(t,768);const im=t.image,cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;const ctx=cv.getContext('2d');ctx.filter='brightness(150%)';ctx.drawImage(im,0,0);t.image=cv;t.needsUpdate=true;});map.colorSpace=THREE.SRGBColorSpace;if(kind==='trim')map.wrapS=map.wrapT=THREE.MirroredRepeatWrapping;map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());weatheredFinish[mapKey]=map;}
+ if(!map){map=textureLoader.load('assets/elsewhere-v10/'+kind+'.webp',t=>{if(mobileVisitor||lowRes)limitSceneTexture(t,768);const im=t.image,cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;const ctx=cv.getContext('2d');ctx.filter='brightness(225%)';ctx.drawImage(im,0,0);t.image=cv;t.needsUpdate=true;});map.colorSpace=THREE.SRGBColorSpace;if(kind==='trim')map.wrapS=map.wrapT=THREE.MirroredRepeatWrapping;map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());weatheredFinish[mapKey]=map;}
  return weatheredFinish[key]=material(0xffffff,.98,0,{map,side,envMapIntensity:0});
 }
 function directionalExterior(nx,nz,side=THREE.DoubleSide){return exteriorFinish(nz<-.5?'north':nz>.5?'south':'east-west',side);}
 function twoSidedFacade(v,idx,uv,nx,nz,front){const outer=surface(v,idx,directionalExterior(nx,nz,front?THREE.FrontSide:THREE.BackSide),uv);const inner=concreteClone(wall);inner.side=front?THREE.BackSide:THREE.FrontSide;const lining=new THREE.Mesh(outer.geometry,inner);lining.receiveShadow=true;scene.add(lining);return outer;}
-function weatherBox(mesh,faces){const original=mesh.material;mesh.material=Array.from({length:6},(_,i)=>faces[i]?exteriorFinish(faces[i]):original);const uv=mesh.geometry.attributes.uv;for(let i=0;i<uv.count;i++){if(faces[Math.floor(i/4)])uv.setXY(i,i%4%2, i%4<2?1:0)}uv.needsUpdate=true;return mesh;}
+function weatherBox(mesh,faces,side=THREE.DoubleSide){const original=mesh.material;mesh.material=Array.from({length:6},(_,i)=>faces[i]?exteriorFinish(faces[i],side):original);const uv=mesh.geometry.attributes.uv;for(let i=0;i<uv.count;i++){if(faces[Math.floor(i/4)])uv.setXY(i,i%4%2, i%4<2?1:0)}uv.needsUpdate=true;return mesh;}
 function weatherArch(mesh){const g=mesh.geometry,p=g.attributes.position,n=g.attributes.normal;const uv=g.attributes.uv;g.clearGroups();mesh.material=[archStone,exteriorFinish('north')];for(let i=0;i<p.count;i+=3){const outside=(n.getZ(i)+n.getZ(i+1)+n.getZ(i+2))/3<-.2;const mi=outside?1:0,last=g.groups[g.groups.length-1];if(last&&last.materialIndex===mi)last.count+=3;else g.addGroup(i,3,mi);if(outside)for(let j=i;j<i+3;j++)uv.setXY(j,(p.getX(j)+3.5)/7,p.getY(j)/7.55)}uv.needsUpdate=true;}
 // Separate UV layouts for narrow structural trims and the dome, avoiding stretched wall images.
 function weatherTube(points,radius){const m=tube(points,radius,exteriorFinish('trim'));const u=m.geometry.attributes.uv,len=m.geometry.parameters.path.getLength();for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)*len/5.5,.45+u.getY(i)*2*Math.PI*radius/3.1);u.needsUpdate=true;return m;}
+function weatherTerraceExterior(mesh){
+ const old=mesh.geometry,g=old.toNonIndexed(),p=g.attributes.position,u=g.attributes.uv,groups=[[],[]];
+ const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),n=new THREE.Vector3();
+ for(let i=0;i<p.count;i+=3){a.fromBufferAttribute(p,i);b.fromBufferAttribute(p,i+1);c.fromBufferAttribute(p,i+2);n.subVectors(b,a).cross(c.sub(a)).normalize();
+  const r0=Math.hypot(p.getX(i)/9.8,p.getZ(i)/8.75),r1=Math.hypot(p.getX(i+1)/9.8,p.getZ(i+1)/8.75),r2=Math.hypot(p.getX(i+2)/9.8,p.getZ(i+2)/8.75);
+  const inside=n.y>.5||Math.max(r0,r1,r2)<1.001;groups[inside?0:1].push(i,i+1,i+2);
+  if(!inside)for(let j=i;j<i+3;j++){const x=p.getX(j),y=p.getY(j),z=p.getZ(j);if(Math.abs(n.y)>.5)u.setXY(j,x/5.5,z/3.1);else u.setXY(j,(Math.abs(n.x)>Math.abs(n.z)?z:x)/5.5,.45+(y-LEVEL*2)/3.1);}
+ }
+ g.setIndex(groups.flat());g.clearGroups();g.addGroup(0,groups[0].length,0);g.addGroup(groups[0].length,groups[1].length,1);u.needsUpdate=true;mesh.geometry=g;mesh.material=[mesh.material,exteriorFinish('trim',THREE.FrontSide)];old.dispose();return mesh;
+}
 function normalizedSurfaceUV(mesh){
  const u=mesh.geometry.attributes.uv;let minU=Infinity,minV=Infinity,maxU=-Infinity,maxV=-Infinity;for(let i=0;i<u.count;i++){minU=Math.min(minU,u.getX(i));maxU=Math.max(maxU,u.getX(i));minV=Math.min(minV,u.getY(i));maxV=Math.max(maxV,u.getY(i));}for(let i=0;i<u.count;i++)u.setXY(i,(u.getX(i)-minU)/Math.max(.00001,maxU-minU),(u.getY(i)-minV)/Math.max(.00001,maxV-minV));u.needsUpdate=true;
 }
@@ -3018,21 +3035,21 @@ function exteriorShell(){
    for(let i=0;i<=n;i++){const t=i/n*Math.PI,xx=x+10*Math.cos(t),y=7.18+2.55*Math.sin(t);v.push(xx,7.15,z+end*9,xx,y,z+end*9);uv.push(i/n,0,i/n,1);if(i<n){const k=i*2;idx.push(k,k+1,k+2,k+1,k+3,k+2)}}
    if(x===0&&end===1){surface(v,idx,wall,uv)}else twoSidedFacade(v,idx,uv,0,end,end===1)
   }
-  const perimeter=Array.from({length:129},(_,i)=>{const a=i*Math.PI*2/128,c=Math.cos(a),q=Math.sin(a);return new THREE.Vector3(x+10.55*Math.sign(c)*Math.pow(Math.abs(c),.42),7.4+.22*Math.sin(2*a),z+9.55*Math.sign(q)*Math.pow(Math.abs(q),.42))});
+  const perimeter=Array.from({length:129},(_,i)=>{const a=i*Math.PI*2/128,c=Math.cos(a),q=Math.sin(a);return new THREE.Vector3(x+10.37*Math.sign(c)*Math.pow(Math.abs(c),.42),7.4+.22*Math.sin(2*a),z+9.37*Math.sign(q)*Math.pow(Math.abs(q),.42))});
   const wingBand=(points,radius)=>{
    let section=[];for(const p of points){const crossesRoom=Math.abs(p.x-x)<10.02+radius&&Math.abs(p.z-z)<9.02+radius;const inside=crossesRoom||(x===20&&p.x>6.70-radius&&p.x<10.67+radius&&p.z>2.65-radius&&p.z<6.75+radius)||(x===0&&p.z>-9.3-radius)||(x!==0&&Math.abs(p.x)<10.3+radius);if(inside){if(section.length>1)weatherTube(section,radius);section=[]}else section.push(p)}
    if(section.length>1)weatherTube(section,radius)
   };
-  wingBand(perimeter,.32);
+  wingBand(perimeter,.22);
   // The upper floating decorative band was removed; the continuous main eave remains.
  }
  // Curved white-concrete outer skins are real geometry, preserving the existing
  // flat internal exhibition surfaces. Their floor-level collision follows the skin.
  const facade=(a,b,nx,nz)=>{const v=[],idx=[],uv=[],n=96,rows=24;
-  for(let i=0;i<=n;i++){const t=i/n,len=Math.hypot(b[0]-a[0],b[1]-a[1]),s=t+(.56*t-.28)/len,x=a[0]+(b[0]-a[0])*s,z=a[1]+(b[1]-a[1])*s;
-   for(let j=0;j<=rows;j++){const h=j/rows,curve=Math.sin(t*Math.PI),bow=.28+curve*(.24+.92*Math.sin(h*Math.PI))+.05*Math.sin(h*Math.PI*2);v.push(x+nx*bow,h===0?-.22:h*7.55,z+nz*bow);uv.push(t,h)}
+  for(let i=0;i<=n;i++){const t=i/n,len=Math.hypot(b[0]-a[0],b[1]-a[1]),s=t+(.314*t-.157)/len,x=a[0]+(b[0]-a[0])*s,z=a[1]+(b[1]-a[1])*s;
+   for(let j=0;j<=rows;j++){const h=j/rows,curve=Math.sin(t*Math.PI),bow=.157+curve*.19*Math.sin(h*Math.PI);v.push(x+nx*bow,h===0?-.22:h*7.40,z+nz*bow);uv.push(t,h)}
    if(i<n)for(let j=0;j<rows;j++){const k=i*(rows+1)+j,l=k+rows+1;idx.push(k,l,k+1,k+1,l,l+1)}
-   if(i<n){const t2=(i+1)/n,x2=a[0]+(b[0]-a[0])*t2,z2=a[1]+(b[1]-a[1])*t2;let d=.18+Math.sin((t+t2)*Math.PI/2)*.82+.14;
+   if(i<n){const t2=(i+1)/n,x2=a[0]+(b[0]-a[0])*t2,z2=a[1]+(b[1]-a[1])*t2;let d=.157+Math.sin((t+t2)*Math.PI/2)*.19;
     walls.push({mesh:null,x0:Math.min(x,x2)+Math.min(0,nx*d)-.09,x1:Math.max(x,x2)+Math.max(0,nx*d)+.09,z0:Math.min(z,z2)+Math.min(0,nz*d)-.09,z1:Math.max(z,z2)+Math.max(0,nz*d)+.09})}
   }const front=(b[0]-a[0])*nz-(b[1]-a[1])*nx>0;twoSidedFacade(v,idx,uv,nx,nz,front)
  };
@@ -4014,11 +4031,11 @@ function isolateSaunaView(){
 const crashKey='elsewhere-dev-crash-v1';let crashHistory=[],previousCrashHistory=[],crashLast=0;
 try{previousCrashHistory=JSON.parse(localStorage.getItem(crashKey)||'[]');if(!Array.isArray(previousCrashHistory))previousCrashHistory=[]}catch{}
 function crashNote(event,detail='',elapsed=0){
- try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'10.0.3',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
+ try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'10.0.4',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
 }
 function installCrashReport(){
  const b=document.createElement('button');b.textContent='Report a crash';b.className='pill';b.hidden=true;b.style.cssText='margin-top:12px;user-select:none;-webkit-user-select:none;touch-action:manipulation';const loading=$('loading');loading.firstElementChild.append(b);
- b.onclick=()=>{const entries=[...previousCrashHistory.slice(-8),...crashHistory.slice(-4)].map(({at,build,event,detail,room,floor,textures,geometries,frameMs})=>({at,build,event,detail:String(detail||'').slice(0,100),room,floor,textures,geometries,frameMs}));const report=JSON.stringify({browser:navigator.userAgent,entries});location.href='mailto:blackunirecords@gmail.com?subject='+encodeURIComponent('Elsewhere crash report V10.0.3')+'&body='+encodeURIComponent(report)};
+ b.onclick=()=>{const entries=[...previousCrashHistory.slice(-8),...crashHistory.slice(-4)].map(({at,build,event,detail,room,floor,textures,geometries,frameMs})=>({at,build,event,detail:String(detail||'').slice(0,100),room,floor,textures,geometries,frameMs}));const report=JSON.stringify({browser:navigator.userAgent,entries});location.href='mailto:blackunirecords@gmail.com?subject='+encodeURIComponent('Elsewhere crash report V10.0.4')+'&body='+encodeURIComponent(report)};
  const sync=()=>{const hide=loading.hidden||!(/restor|WebGL|failed/i.test($('load-status').textContent));if(b.hidden!==hide)b.hidden=hide};new MutationObserver(sync).observe(loading,{attributes:true,childList:true,subtree:true,characterData:true});sync();
 }
 window.addEventListener('error',e=>crashNote('error',e.message));window.addEventListener('unhandledrejection',e=>crashNote('rejection',e.reason));window.addEventListener('pagehide',()=>crashNote('pagehide'));document.addEventListener('visibilitychange',()=>crashNote('visibility',document.visibilityState));
@@ -4266,12 +4283,12 @@ function v9PondRim(){
  // Closed modulo-indexed elliptical tube: continuous geometry and world-space UVs.
  const pos=[],uv=[],idx=[],N=160,M=12;
  for(let i=0;i<N;i++){const a=i/N*Math.PI*2,x=5.43*Math.sin(a),z=-44+7.43*Math.cos(a),normal=new THREE.Vector2(Math.sin(a)/5.43,Math.cos(a)/7.43).normalize();
-  for(let j=0;j<M;j++){const b=j/M*2*Math.PI,X=x+normal.x*.15*Math.cos(b),Z=z+normal.y*.15*Math.cos(b);pos.push(X,.12+.15*Math.sin(b),Z);uv.push(X*.55,Z*.55)}
+  for(let j=0;j<M;j++){const b=j/M*2*Math.PI,X=x+normal.x*.15*Math.cos(b),Z=z+normal.y*.15*Math.cos(b);pos.push(X,.12+.15*Math.sin(b),Z);uv.push(X/5.5,Z/3.1)}
   for(let j=0;j<M;j++){const k=i*M+j,k2=i*M+(j+1)%M,l=((i+1)%N)*M+j,l2=((i+1)%N)*M+(j+1)%M;idx.push(k,k2,l,l,k2,l2)}
  }
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();
- const mat=concreteClone(stone);mat.side=THREE.DoubleSide;mat.roughness=.82;mat.envMapIntensity=.2;
- const ring=new THREE.Mesh(geo,mat);ring.name='Seamless cement pond coping';ring.receiveShadow=true;ring.castShadow=false;scene.add(ring);
+ const mat=exteriorFinish('trim');
+ const ring=new THREE.Mesh(geo,mat);ring.name='Weathered concrete pond coping';ring.receiveShadow=true;ring.castShadow=false;scene.add(ring);
 }
 function v9SkylightMat(){
  if(!v9Skylight){v9Skylight=new THREE.MeshBasicMaterial({map:v9Texture('skylight.webp'),side:THREE.DoubleSide,transparent:true,depthWrite:false,alphaTest:.02,forceSinglePass:true,toneMapped:true});}
@@ -4393,15 +4410,15 @@ function v9Plants(source){
 const v9FountainSpotPower={value:0};
 const v9FountainSpotAngles=[Math.PI/2,-Math.PI/6,-5*Math.PI/6];
 function v9MarbleFountain(){
- // Real veined marble already used in the lower gallery. World-scale
- // triplanar UVs avoid the source's extremely dense, mismatched 3DS repeats.
- const map=amandaFinishTexture(textureV1+'concrete.webp');
- const mat=material(0xc5c2bb,.78,0,{map,envMapIntensity:.15,emissive:0x000000,emissiveIntensity:0});
+ // Match the gallery exterior using the shared trim albedo. Keep world-scale
+ // triplanar UVs and the existing fountain-local uplight shader.
+ const map=exteriorFinish('trim').map;
+ const mat=material(0xffffff,.98,0,{map,envMapIntensity:0,emissive:0x000000,emissiveIntensity:0});
  mat.onBeforeCompile=shader=>{
   shader.uniforms.v9FountainSpotPower=v9FountainSpotPower;
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vV9MarbleWorld; varying vec3 vV9MarbleNormal;').replace('#include <project_vertex>','#include <project_vertex>\nvV9MarbleWorld=(modelMatrix*vec4(transformed,1.0)).xyz;vV9MarbleNormal=normalize(mat3(modelMatrix)*objectNormal);');
   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vV9MarbleWorld; varying vec3 vV9MarbleNormal; uniform float v9FountainSpotPower;').replace('#include <map_fragment>',`
-  vec3 p=vV9MarbleWorld*.72;
+  vec3 p=vV9MarbleWorld*.28;
   vec3 blend=pow(abs(normalize(vV9MarbleNormal)),vec3(5.));blend/=max(dot(blend,vec3(1.)),.001);
   vec4 marble=texture2D(map,p.yz)*blend.x+texture2D(map,p.xz)*blend.y+texture2D(map,p.xy)*blend.z;
   diffuseColor*=marble;
@@ -4426,7 +4443,7 @@ function v9MarbleFountain(){
   }
   `);
  };
- mat.customProgramCacheKey=()=> 'v915-fountain-cement-three-uplights';return mat
+ mat.customProgramCacheKey=()=> 'v1004-fountain-weathered-three-uplights';return mat
 }
 function v9FountainWater(model){
  const group=new THREE.Group();group.position.set(0,0,-44);group.name='Fountain continuous water and filled basin';scene.add(group);
