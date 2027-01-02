@@ -3939,7 +3939,7 @@ function isolateSaunaView(){
  const inside=level===0&&!liftTravel&&isSaunaInterior(camera.position.x,camera.position.z);
  // Restore the exterior *before* light can pass through an opening door.
  // During a sound journey the door is held shut and the room stays isolated.
- const isolated=inside&&(mobileVisitor||!!journey||!!v9Bake);
+ const isolated=inside&&(!mobileVisitor?!!journey||!!v9Bake:!!journey);
  if(isolated)camera.layers.set(4);
  return isolated;
 }
@@ -3947,7 +3947,7 @@ function isolateSaunaView(){
 const crashKey='elsewhere-dev-crash-v1';let crashHistory=[],previousCrashHistory=[],crashLast=0;
 try{previousCrashHistory=JSON.parse(localStorage.getItem(crashKey)||'[]');if(!Array.isArray(previousCrashHistory))previousCrashHistory=[]}catch{}
 function crashNote(event,detail='',elapsed=0){
- try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'9.1.32',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
+ try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'9.1.33',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
 }
 function installCrashReport(){
  const b=document.createElement('button');b.textContent='Crash report';b.style.cssText='position:fixed;top:8px;left:8px;z-index:2147483647;font:11px system-ui;padding:5px 8px;background:#222;color:white;border:1px solid #777;border-radius:5px;opacity:.85';
