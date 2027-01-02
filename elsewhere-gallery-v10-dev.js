@@ -2654,11 +2654,13 @@ function buildUnderground(){
  buildAmandaBioSign(main,y);
  passAmandaAliens(extra,y);
  // Locked technical door: flat steel leaf in an uninterrupted collision wall.
- add(main,2.1,2.65,.10,-4,y+1.325,8.91,steel);
+ const techDoor=add(main,2.1,2.65,.10,-4,y+1.325,8.91,steel);techDoor.name='Locked technical room door';
  add(main,.12,.12,.12,-3.22,y+1.12,8.82,rig);
  const warning=document.createElement('canvas');warning.width=512;warning.height=320;const ctx=warning.getContext('2d');ctx.fillStyle='#f8c943';ctx.fillRect(0,0,512,320);ctx.fillStyle='#161616';ctx.font='bold 92px Arial';ctx.textAlign='center';ctx.fillText('⚠',256,100);ctx.font='bold 55px Arial';ctx.fillText('DANGER',256,180);ctx.font='bold 26px Arial';ctx.fillText('TECHNICAL ROOM',256,236);ctx.fillText('NO ACCESS',256,276);const wt=new THREE.CanvasTexture(warning);wt.colorSpace=THREE.SRGBColorSpace;
  makePlane(.94,.59,new THREE.MeshBasicMaterial({map:wt,toneMapped:false}),-4,y+1.82,8.85,Math.PI,main);
- const kp=makePlane(.20,.36,new THREE.MeshBasicMaterial({map:passMap('tech-room-keypad.webp'),toneMapped:false}),-2.67,y+1.39,8.84,Math.PI,main);kp.name='Locked tech room keypad';kp.userData.techKeypad=true;targets.push(kp);
+ // Surface-mounted keypad, integral to the door leaf, immediately above the handle.
+ add(techDoor,.20,.36,.018,.76,.21,-.059,rig);
+ const kp=makePlane(.20,.36,new THREE.MeshBasicMaterial({map:passMap('tech-room-keypad.webp'),toneMapped:false}),.76,.21,-.069,Math.PI,techDoor);kp.name='Locked tech room keypad';kp.userData.techKeypad=true;targets.push(kp);
  // Theatre acoustic treatment and the original style of ceiling-mounted PAR cans.
  for(const z of [-8.39,8.89])for(let x=-30;x<-13;x+=3.1)add(theatre,2.8,3.85,.055,x,y+2.62,z,acoustic);
  for(let z=-6.5;z<8;z+=3.2)add(theatre,.055,3.85,2.7,-38.39,y+2.62,z,acoustic);
@@ -4104,7 +4106,7 @@ function isolateSaunaView(){
 const crashKey='elsewhere-dev-crash-v1';let crashHistory=[],previousCrashHistory=[],crashLast=0;
 try{previousCrashHistory=JSON.parse(localStorage.getItem(crashKey)||'[]');if(!Array.isArray(previousCrashHistory))previousCrashHistory=[]}catch{}
 function crashNote(event,detail='',elapsed=0){
- try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'10.1.2',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
+ try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'10.1.3',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
 }
 function installCrashReport(){
  const b=document.createElement('button');b.textContent='Report a crash';b.className='pill';b.hidden=true;b.style.cssText='margin-top:12px;user-select:none;-webkit-user-select:none;touch-action:manipulation';const loading=$('loading');loading.firstElementChild.append(b);
