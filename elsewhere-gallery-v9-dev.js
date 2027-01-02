@@ -302,7 +302,7 @@ window.__galleryMusic={
  toggle(){const b=getAudioBridge();if(b)b.togglePlayback(gallerySession);else {warmMeditationGarden();gardenFrame.addEventListener('load',()=>gardenFrame.contentWindow.__gardenPlayer?.togglePlayback(),{once:true})}}
 };
 function mobileSaunaJump(inside){stopGuidedWalk();clearMovement();level=0;escapeActive=false;stairProgress=null;const p=inside?saunaWorld(0,-1.7):{x:0,z:-30.5};camera.position.set(p.x,1.68+terrainHeight(p.x,p.z),p.z);yaw=inside?Math.PI:0;pitch=0;camera.rotation.set(pitch,yaw,0,'YXZ');saunaDoorHeld=inside;saunaDoorManual=false;saunaDoorOpen=0;activeLightLevel='';lastLibraryLighting=-1;setRoom(currentGalleryRoom());saveGalleryVisit(true);}
-function goRoom(n){if(journeyStarting)cancelJourneyStart(true);if(n==='meditation'&&MEDITATION_GARDEN_CUT){enterMeditationGarden();return}if(!camera||liftTravel)return;closeMobileMenus();clearMovement();standUp();const d=guideDestination(n);if(!d)return;
+function goRoom(n){crashNote('room selected',n);if(journeyStarting)cancelJourneyStart(true);if(n==='meditation'&&MEDITATION_GARDEN_CUT){enterMeditationGarden();return}if(!camera||liftTravel)return;closeMobileMenus();clearMovement();standUp();const d=guideDestination(n);if(!d)return;
  if(stairProgress!==null){showGuideStatus('Finish the stairs before selecting a room');return}
  guidedWalk={name:n,floor:d.floor,point:d.point,phase:'plan',path:null,index:0,blocked:0};planGuidedLeg();
 }
@@ -3942,7 +3942,19 @@ function isolateSaunaView(){
  if(isolated)camera.layers.set(4);
  return isolated;
 }
-function frame(now){requestAnimationFrame(frame);if(!started||document.hidden||gardenActive||gardenRequested){last=now;return}const elapsed=now-(last||now),dt=Math.min(.05,elapsed/1000);last=now;if(elapsed>180&&elapsed<3500&&!dialog.open&&!liftTravel&&!lastRenderLift)markRenderBusy(300);updateRenderBusy(now);
+// Local crash breadcrumbs: no network transmission.
+const crashKey='elsewhere-dev-crash-v1';let crashHistory=[],previousCrashHistory=[],crashLast=0;
+try{previousCrashHistory=JSON.parse(localStorage.getItem(crashKey)||'[]');if(!Array.isArray(previousCrashHistory))previousCrashHistory=[]}catch{}
+function crashNote(event,detail='',elapsed=0){
+ try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'9.1.25',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
+}
+function installCrashReport(){
+ const b=document.createElement('button');b.textContent='Crash report';b.style.cssText='position:fixed;top:8px;left:8px;z-index:2147483647;font:11px system-ui;padding:5px 8px;background:#222;color:white;border:1px solid #777;border-radius:5px;opacity:.85';
+ b.onclick=()=>{const report=JSON.stringify({previous:previousCrashHistory,current:crashHistory},null,2);const panel=document.createElement('div');panel.style.cssText='position:fixed;inset:8%;z-index:2147483647;background:#222;color:white;padding:12px;display:flex;flex-direction:column;gap:8px';const t=document.createElement('textarea');t.value=report;t.readOnly=true;t.style.cssText='flex:1;min-height:0;font:12px monospace';const copy=document.createElement('button');copy.textContent='Copy report';copy.onclick=async()=>{try{await navigator.clipboard.writeText(report);copy.textContent='Copied'}catch{t.focus();t.select();copy.textContent='Select and copy text'}};const close=document.createElement('button');close.textContent='Close';close.onclick=()=>panel.remove();panel.append(copy,close,t);document.body.append(panel)};document.body.append(b);
+}
+window.addEventListener('error',e=>crashNote('error',e.message));window.addEventListener('unhandledrejection',e=>crashNote('rejection',e.reason));window.addEventListener('pagehide',()=>crashNote('pagehide'));document.addEventListener('visibilitychange',()=>crashNote('visibility',document.visibilityState));
+installCrashReport();
+function frame(now){requestAnimationFrame(frame);if(!started||document.hidden||gardenActive||gardenRequested){last=now;return}const elapsed=now-(last||now),dt=Math.min(.05,elapsed/1000);last=now;if(now-crashLast>=1500){crashLast=now;crashNote('frame','',elapsed)}if(elapsed>180&&elapsed<3500&&!dialog.open&&!liftTravel&&!lastRenderLift)markRenderBusy(300);updateRenderBusy(now);
  if(guideStatusUntil&&now>=guideStatusUntil){guideStatusUntil=0;showGuideStatus('');guideStatusUntil=0}
  if(guidedWalk)advanceGuidedWalk(dt);else if(artworkOrbit)advanceArtworkOrbit(dt);
  if(!gardenReturning&&!guidedWalk&&!artworkOrbit&&!dialog.open&&!liftTravel&&!seated){const forward=Number(moving('w'))-Number(moving('s')),strafe=Number(moving('d'))-Number(moving('a'));if(forward||strafe){const v=dt*3.35/Math.max(1,Math.hypot(forward,strafe)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*v,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*v;const p=camera.position;tryWalk(p.x+dx,p.z);tryWalk(p.x,p.z+dz)}}
@@ -3991,8 +4003,8 @@ async function start(){
   if(typeof renderer.compileAsync==='function')await renderer.compileAsync(scene,camera);else renderer.compile(scene,camera);
   if(!isSaunaInterior(camera.position.x,camera.position.z))warmPondReflection();renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);
   galleryProgress(100,'Gallery ready');await paintLoading();
-  started=true;$('loading').hidden=true;try{sessionStorage.setItem('elsewhere-gallery-public-ready','1')}catch{}saveGalleryVisit(true);requestAnimationFrame(frame);setTimeout(warmMeditationGarden,mobileVisitor?2600:1200);
-  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();if(journeyStarting)cancelJourneyStart(true);if(journey)stopJourney(true);started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};$('load-status').textContent='Restoring the gallery graphics…';$('gallery-load-meter').hidden=true;$('loading').hidden=false});
+  started=true;crashNote('startup ready');$('loading').hidden=true;try{sessionStorage.setItem('elsewhere-gallery-public-ready','1')}catch{}saveGalleryVisit(true);requestAnimationFrame(frame);setTimeout(warmMeditationGarden,mobileVisitor?2600:1200);
+  renderer.domElement.addEventListener('webglcontextlost',e=>{crashNote('WebGL context lost',e.statusMessage);e.preventDefault();if(journeyStarting)cancelJourneyStart(true);if(journey)stopJourney(true);started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};$('load-status').textContent='Restoring the gallery graphics…';$('gallery-load-meter').hidden=true;$('loading').hidden=false});
   let lightingRecoveryToken=0;
   const restoreLightingState=()=>{
    if(document.hidden||!started||renderer.getContext().isContextLost())return;
@@ -4011,7 +4023,7 @@ async function start(){
    restoreLightingState();
    requestAnimationFrame(()=>requestAnimationFrame(()=>{if(token===lightingRecoveryToken)restoreLightingState()}));
   };
-  renderer.domElement.addEventListener('webglcontextrestored',()=>{
+  renderer.domElement.addEventListener('webglcontextrestored',()=>{crashNote('WebGL context restored');
    v9BakeKey='';v9BakeLast=0;resize();started=true;
    refreshAfterResume();$('loading').hidden=true;
   });
