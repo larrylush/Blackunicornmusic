@@ -23,9 +23,16 @@ const driftwoodExhibits=[
 
 // Eight selected works for Amanda Frank's dedicated basement exhibition.
 const amandaSeries='|mas·quer·ades|';
+const PASS_ASSETS='assets/elsewhere-v10-texture-pass/';
+const scottArt=[{"id": "doctors-of-space-fusing-your-synapses", "artist": "Doctors of Space", "title": "Fusing Your Synapses", "ratio": 1.0, "src": "assets/elsewhere-v10-texture-pass/doctors-of-space-fusing-your-synapses.jpg", "source": "https://doctorsofspace.bandcamp.com", "albumCover": true}, {"id": "dr-space-music-for-italian-restaurants-on-neptune", "artist": "Dr Space", "title": "Music for Italian Restaurants on Neptune", "ratio": 1.0, "src": "assets/elsewhere-v10-texture-pass/dr-space-music-for-italian-restaurants-on-neptune.jpg", "source": "https://drspace1.bandcamp.com", "albumCover": true}, {"id": "oresund-space-collective-progably-youre-wrong", "artist": "Øresund Space Collective", "title": "Progably you're Wrong", "ratio": 1.0, "src": "assets/elsewhere-v10-texture-pass/oresund-space-collective-progably-youre-wrong.jpg", "source": "https://oresundspacecollective.bandcamp.com", "albumCover": true}];
+const expressiveArt=[{"id": "expressive-01", "artist": "Expressive Arts", "title": "Artwork 01", "ratio": 1.0327, "src": "assets/elsewhere-v10-texture-pass/expressive-01.webp"}, {"id": "expressive-02", "artist": "Expressive Arts", "title": "Artwork 02", "ratio": 0.7875, "src": "assets/elsewhere-v10-texture-pass/expressive-02.webp"}, {"id": "expressive-04", "artist": "Expressive Arts", "title": "Artwork 04", "ratio": 1.0, "src": "assets/elsewhere-v10-texture-pass/expressive-04.webp"}, {"id": "expressive-photo-01", "artist": "Expressive Arts", "title": "Photograph 01", "ratio": 0.7561, "src": "assets/elsewhere-v10-texture-pass/expressive-photo-01.webp"}, {"id": "expressive-photo-02", "artist": "Expressive Arts", "title": "Photograph 02", "ratio": 0.9512, "src": "assets/elsewhere-v10-texture-pass/expressive-photo-02.webp"}, {"id": "expressive-photo-03", "artist": "Expressive Arts", "title": "Photograph 03", "ratio": 0.8731, "src": "assets/elsewhere-v10-texture-pass/expressive-photo-03.webp"}, {"id": "expressive-photo-04", "artist": "Expressive Arts", "title": "Photograph 04", "ratio": 0.7958, "src": "assets/elsewhere-v10-texture-pass/expressive-photo-04.webp"}, {"id": "expressive-photo-05", "artist": "Expressive Arts", "title": "Photograph 05", "ratio": 0.8014, "src": "assets/elsewhere-v10-texture-pass/expressive-photo-05.webp"}, {"id": "expressive-photo-06", "artist": "Expressive Arts", "title": "Photograph 06", "ratio": 0.8032, "src": "assets/elsewhere-v10-texture-pass/expressive-photo-06.webp"}, {"id": "expressive-photo-07", "artist": "Expressive Arts", "title": "Photograph 07", "ratio": 0.7958, "src": "assets/elsewhere-v10-texture-pass/expressive-photo-07.webp"}, {"id": "expressive-photo-08", "artist": "Expressive Arts", "title": "Photograph 08", "ratio": 0.8032, "src": "assets/elsewhere-v10-texture-pass/expressive-photo-08.webp"}, {"id": "expressive-photo-09", "artist": "Expressive Arts", "title": "Photograph 09", "ratio": 0.7861, "src": "assets/elsewhere-v10-texture-pass/expressive-photo-09.webp"}, {"id": "expressive-photo-10", "artist": "Expressive Arts", "title": "Photograph 10", "ratio": 0.7349, "src": "assets/elsewhere-v10-texture-pass/expressive-photo-10.webp"}, {"id": "expressive-photo-11", "artist": "Expressive Arts", "title": "Photograph 11", "ratio": 0.6667, "src": "assets/elsewhere-v10-texture-pass/expressive-photo-11.webp"}];
+const expressiveRound={"id": "expressive-round-framed", "artist": "Expressive Arts", "title": "Circular artwork", "ratio": 1.0, "src": "assets/elsewhere-v10-texture-pass/expressive-round-framed.webp"};
+const expressiveBio="Expressive Arts\n\nI have a passion for fashion and an eye for the unusual — if it sits still long enough, I'm likely to paint on it. Vinyl, clothes, furniture, top hats, backdrops: no surface is safe. Upcycling is my favourite kind of alchemy, breathing new life into the unused and disregarded.\n\nI studied Interior Design and Architecture at Ravensbourne, graduating from the Royal College of Art in 1998, then worked in TV and film as a set designer, art director and prop master. I co-ran Itsy Bitsy Vintage, creating bespoke lingerie from vintage materials and showing at London Fashion Week four years running. Alongside, I trained as a teacher and spent 20 years teaching art, using making as a way to regulate, reflect and reconnect.\n\nNow I focus on reviving forgotten treasures and collaborating on bold ideas — bringing stories, surfaces and spaces back to life.";
+const alienArt=[{"id": "linde-05-alien-figure", "artist": "Amanda Frank", "title": "Work 05", "ratio": 0.5458, "src": "assets/elsewhere-v10-texture-pass/linde-05-alien-figure.webp", "linde": true, "verified": false}, {"id": "linde-07", "artist": "Amanda Frank", "title": "Work 07", "ratio": 2.2222, "src": "assets/elsewhere-v10-texture-pass/linde-07.webp", "linde": true, "verified": false}, {"id": "linde-08", "artist": "Amanda Frank", "title": "Work 08", "ratio": 2.3033, "src": "assets/elsewhere-v10-texture-pass/linde-08.webp", "linde": true, "verified": false}, {"id": "linde-09", "artist": "Amanda Frank", "title": "Work 09", "ratio": 1.4252, "src": "assets/elsewhere-v10-texture-pass/linde-09.webp", "linde": true, "verified": false}, {"id": "linde-10", "artist": "Amanda Frank", "title": "Work 10", "ratio": 0.51, "src": "assets/elsewhere-v10-texture-pass/linde-10.webp", "linde": true, "verified": false}, {"id": "linde-11", "artist": "Amanda Frank", "title": "Work 11", "ratio": 0.84, "src": "assets/elsewhere-v10-texture-pass/linde-11.webp", "linde": true, "verified": false}, {"id": "linde-13", "artist": "Amanda Frank", "title": "Work 13", "ratio": 1.1988, "src": "assets/elsewhere-v10-texture-pass/linde-13.webp", "linde": true, "verified": false}, {"id": "linde-15", "artist": "Amanda Frank", "title": "Work 15", "ratio": 1.9967, "src": "assets/elsewhere-v10-texture-pass/linde-15.webp", "linde": true, "verified": false}, {"id": "linde-16", "artist": "Amanda Frank", "title": "Work 16", "ratio": 2.0408, "src": "assets/elsewhere-v10-texture-pass/linde-16.webp", "linde": true, "verified": false}, {"id": "linde-17-large-figure-trees", "artist": "Amanda Frank", "title": "Work 17", "ratio": 0.6892, "src": "assets/elsewhere-v10-texture-pass/linde-17-large-figure-trees.webp", "linde": true, "verified": false}, {"id": "linde-18-veined-face", "artist": "Amanda Frank", "title": "Work 18", "ratio": 0.7258, "src": "assets/elsewhere-v10-texture-pass/linde-18-veined-face.webp", "linde": true, "verified": false}];
+const iKnowBio="I KNOW YOU — Amanda Frank. The alien pieces are inspired by the poem 'I Know You' by Henry Rollins, from Black Coffee Blues (1992). The poem speaks to the outsider: too short, bad skin, words that didn't work, learning to be invisible — and finding, in solitude, a hard-won ally. These figures are that outsider, seen from inside.";
 const amandaBiography="Amanda Frank is an artist based in the Serra da Estrela, Portugal. Her work explores identity, masks and transformation — the faces we show, and the ones underneath. Working across image and object, she makes pieces that are intimate, strange and quietly theatrical. Her series |mas·quer·ades| is currently showing in Elsewhere, the Black Unicorn gallery.";
-const lindeArt=[1,2,3,7,10,11,14,16].map((n,i)=>({id:'linde-'+n,artist:'Amanda Frank',title:'Work '+String(n).padStart(2,'0'),verified:false,linde:true,ratio:[1017,1013,1037,918,1046,1016,1041,1374][i]/1400,src:'assets/images/linde/linde-'+String(n).padStart(2,'0')+'.webp'}));
-const names={atrium:'Atrium',north:'Gallery I',west:'Gallery II',shop:'Gift shop',cinema:'Projection dome',garden:'Outside',meditation:'Meditation garden',sauna:'Sunleaf Sauna',upper:'Upper gallery',library:'The library',terrace:'Library terrace',stairs:'Spiral staircase',lift:'Elevator',underground:'Amanda Frank · |mas·quer·ades|',extra:'Underground gallery II',theatre:'Black box theatre',escape:'Fire escape'};
+const lindeArt=[{"id": "linde-01-blue-hair-portrait", "artist": "Amanda Frank", "title": "Work 01", "ratio": 0.7417, "src": "assets/elsewhere-v10-texture-pass/linde-01-blue-hair-portrait.webp", "linde": true, "verified": false}, {"id": "linde-02-red-hair-portrait", "artist": "Amanda Frank", "title": "Work 02", "ratio": 0.7267, "src": "assets/elsewhere-v10-texture-pass/linde-02-red-hair-portrait.webp", "linde": true, "verified": false}, {"id": "linde-03-sleeping-figure", "artist": "Amanda Frank", "title": "Work 03", "ratio": 0.7267, "src": "assets/elsewhere-v10-texture-pass/linde-03-sleeping-figure.webp", "linde": true, "verified": false}, {"id": "linde-04-teal-face", "artist": "Amanda Frank", "title": "Work 04", "ratio": 0.7267, "src": "assets/elsewhere-v10-texture-pass/linde-04-teal-face.webp", "linde": true, "verified": false}, {"id": "linde-06-abstract-forms", "artist": "Amanda Frank", "title": "Work 06", "ratio": 0.7242, "src": "assets/elsewhere-v10-texture-pass/linde-06-abstract-forms.webp", "linde": true, "verified": false}, {"id": "linde-12", "artist": "Amanda Frank", "title": "Work 12", "ratio": 0.7967, "src": "assets/elsewhere-v10-texture-pass/linde-12.webp", "linde": true, "verified": false}, {"id": "linde-14", "artist": "Amanda Frank", "title": "Work 14", "ratio": 0.6019, "src": "assets/elsewhere-v10-texture-pass/linde-14.webp", "linde": true, "verified": false}, {"id": "linde-19", "artist": "Amanda Frank", "title": "Work 19", "ratio": 0.7025, "src": "assets/elsewhere-v10-texture-pass/linde-19.webp", "linde": true, "verified": false}];
+const names={atrium:'Atrium',north:'Gallery I',west:'Gallery II',shop:'Gift shop',cinema:'Projection dome',garden:'Outside',meditation:'Meditation garden',sauna:'Sunleaf Sauna',upper:'Upper gallery',library:'The library',terrace:'Library terrace',stairs:'Spiral staircase',lift:'Elevator',underground:'Amanda Frank · |mas·quer·ades|',extra:'I KNOW YOU · Amanda Frank',theatre:'Black box theatre',escape:'Fire escape'};
 const films=[{id:'Rp7op43eUYw',title:'Light Machine'},{id:'ObaIEBai33Q',title:'Chill Out Space – Celestial Vision'},{id:'crDyjXmDb28',title:'Departures'},{id:'b_eLcfwnf6Y',title:'Film 4'}];
 // Rear retreat: the existing sauna is turned to face back towards the dome.
 const SAUNA={x:10,z:62,half:2.08,y0:.10,y1:2.86,depth:3.85,doorX:-.94,doorW:1.08};
@@ -62,9 +69,9 @@ function inspect(item){
  if(item.price)b.append(el('p',null,item.price));
  else if(item.available===false)b.append(el('p','muted','Out of stock'));
  else if(item.notListed)b.append(el('p','muted','Not currently listed for sale'));
- if(item.linde){b.append(el('p',null,amandaSeries),el('p','muted','Original title and price have not been supplied.'));const bio=el('button','pill','About Amanda Frank');bio.onclick=showAmandaBio;b.append(bio)}
+ if(item.linde){b.append(el('p',null,alienArt.includes(item)?'I KNOW YOU':amandaSeries),el('p','muted','Original title and price have not been supplied.'));const bio=el('button','pill','About Amanda Frank');bio.onclick=showAmandaBio;b.append(bio)}
  else if(item.sculpture||item.poly)b.append(el('p','muted','3D interpretation from the artist’s photograph. The painted face follows the original; unseen depth and wood surfaces are approximated.'));
- if(item.source){const source=el('a','pill',item.available===true?'View / buy original ↗':item.available===false?'View shop listing ↗':'Wilf’s website ↗');source.href=item.source;source.target='_blank';source.rel='noopener';b.append(source)}
+ if(item.source){const source=el('a','pill',item.available===true?'View / buy original ↗':item.available===false?'View shop listing ↗':item.albumCover?'Visit artist on Bandcamp ↗':'Artist website ↗');source.href=item.source;source.target='_blank';source.rel='noopener';b.append(source)}
  a.append(im,b);showDialog(item.artist,a);
 }
 function safeURL(value){try{const u=new URL(value,location.href);return ['http:','https:'].includes(u.protocol)?u.href:null}catch{return null}}
@@ -120,7 +127,7 @@ window.addEventListener('pageshow',e=>{if(e.persisted&&leavingForProducerDeck)lo
 function openFilm(film){
  const frame=el('div','film-player'),iframe=el('iframe');iframe.title=film.title;iframe.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';iframe.allowFullscreen=true;iframe.referrerPolicy='strict-origin-when-cross-origin';iframe.src='https://www.youtube-nocookie.com/embed/'+film.id+'?autoplay=1&rel=0&playsinline=1';frame.append(iframe);const controls=el('div','film-switch');for(const f of films){const b=el('button','pill',f.title);b.setAttribute('aria-pressed',String(f.id===film.id));b.onclick=()=>openFilm(f);controls.append(b)}const external=el('a','pill','Open on YouTube ↗');external.href='https://www.youtube.com/watch?v='+film.id;external.target='_blank';external.rel='noopener';external.onclick=()=>dialog.close();controls.append(external);const content=document.createDocumentFragment();content.append(frame,controls);showDialog(film.title,content);dialog.classList.add('film-view');if(!started)try{getAudioBridge()?.setGain(gallerySession,0)}catch{}
 }
-function fallback(){const content=el('div'),grid=el('div','fallback-grid');for(const item of [...art,owlArtwork,...driftwoodExhibits,...lindeArt]){const b=el('button'),img=el('img');img.src=item.src;img.alt=item.artist+' '+item.title;b.append(img,el('small',null,item.title));b.onclick=()=>inspect(item);grid.append(b)}const bio=el('button','pill','About Wilf Frost');bio.onclick=showWilfBio;const amanda=el('button','pill','About Amanda Frank');amanda.onclick=showAmandaBio;content.append(el('p','muted','Wilf Frost and Amanda Frank — the exhibitions in still images.'),bio,amanda,grid);const shop=el('button','pill','Visit the gift shop');shop.onclick=()=>openShop();content.append(shop);showDialog('The exhibitions',content)}
+function fallback(){const content=el('div'),grid=el('div','fallback-grid');for(const item of [...art,owlArtwork,...driftwoodExhibits,...lindeArt,...alienArt,...scottArt,...expressiveArt,expressiveRound]){const b=el('button'),img=el('img');img.src=item.src;img.alt=item.artist+' '+item.title;b.append(img,el('small',null,item.title));b.onclick=()=>inspect(item);grid.append(b)}const bio=el('button','pill','About Wilf Frost');bio.onclick=showWilfBio;const amanda=el('button','pill','About Amanda Frank');amanda.onclick=showAmandaBio;content.append(el('p','muted','Wilf Frost and Amanda Frank — the exhibitions in still images.'),bio,amanda,grid);const shop=el('button','pill','Visit the gift shop');shop.onclick=()=>openShop();content.append(shop);showDialog('The exhibitions',content)}
 $('fallback-btn').onclick=fallback;$('dome-play').onclick=()=>{if(!domeSource||domeLoadError){openFilm(films[0]);return}if(domeVideo.ended)domeVideo.currentTime=0;if(domeVideo.paused)playDome();else domeVideo.pause();updateDomeUI()};$('fullscreen').onclick=()=>{try{if(document.fullscreenElement){document.exitFullscreen()?.catch(()=>{})}else{document.documentElement.requestFullscreen?.()?.catch(()=>{})}}catch{}};document.addEventListener('fullscreenchange',()=>{$('fullscreen').textContent=document.fullscreenElement?'Minimise ⤡':'Fullscreen ⤢'});
 function setRoom(n){const libraryControl=$('library-light-slider')?.closest('.library-light-control');if(libraryControl){const hide=mobileVisitor||n!=='library';if(libraryControl.hidden!==hide)libraryControl.hidden=hide;}syncRoomURL(n);if(n===room&&$('room-name').textContent===names[n])return;room=n;$('room-name').textContent=names[n];if($('mobile-room-name'))$('mobile-room-name').textContent=names[n];document.querySelectorAll('[data-room]').forEach(x=>x.setAttribute('aria-current',String(x.dataset.room===n)))}
 function showGuideStatus(text,active=false){
@@ -528,12 +535,12 @@ function shapeArtwork(item,parent,w,h,depth,z=0){
  exhibitionTexture(item,t=>{frontMat.map=t;frontMat.needsUpdate=true},()=>frontMat.color.set(0x53615a));
  return body;
 }
-function artFrame(item,x,z,rot,floorOffset=0,parent=scene){
+function artFrame(item,x,z,rot,floorOffset=0,parent=scene,options={}){
  if(!item)throw new Error('Unassigned exhibition artwork');
- const upper=floorOffset>0,basement=floorOffset<0,roomName=basement?'underground':upper?'upper':x<-10?'west':'north',y=(upper?2.45:basement?2.35:2.55)+floorOffset;
+ const upper=floorOffset>0,basement=floorOffset<0,roomName=options.room||(basement?'underground':upper?'upper':x<-10?'west':'north'),y=(upper?2.45:basement?2.35:2.55)+floorOffset;
  const g=new THREE.Group();g.name=item.title;g.userData.exhibitionFloor=basement?-1:upper?1:0;g.position.set(x,y,z);g.rotation.y=rot;parent.add(g);
  artworkOrbits.push({x,z,y,rot,level:basement?-1:upper?1:0,room:roomName,kind:'wall',near:upper?3.7:5.0,min:upper?1.65:2.35,max:upper?2.55:3.75,arc:upper?.42:.50,title:item.title});
- const ratio=item.ratio||.75,maxW=upper?2.08:2.42,maxH=upper?2.12:2.42;
+ const ratio=item.ratio||.75,maxW=options.maxW||(upper?2.08:2.42),maxH=options.maxH||(upper?2.12:2.42);
  const h=Math.min(maxH,maxW/ratio),w=h*ratio;
  const woodPiece=item.poly||[14,15,20,21,30,31,32,33].some(n=>item.id==='wilf-shop-'+n);
  const depth=woodPiece?Math.min(.10,Math.max(.038,w*.14)):.06;
@@ -546,6 +553,7 @@ function artFrame(item,x,z,rot,floorOffset=0,parent=scene){
   exhibitionTexture(item,t=>{imageMat.map=t;imageMat.needsUpdate=true},()=>imageMat.color.set(0x53615a));
  }
  artworkPlaque(item,g,0,-h/2-.26,.045,Math.min(1.70,Math.max(1.14,w+.12)),.29,0,.038);
+ if(floorOffset>=0)passArtFrames.push({item,g,w,h,floor:upper?1:0});return g;
 }
 // Five shared wall washes replace the previous per-picture spotlights (eight).
 // Art fronts use one unlit colour-accurate texture each; no per-piece light pass.
@@ -1523,7 +1531,7 @@ function buildSunleaf(){
  // Untreated outdoor timber: prevent wet-looking specular highlights.
  deck.roughness=1;deck.roughnessMap=null;deck.metalness=0;deck.envMapIntensity=.08;if(deck.normalScale)deck.normalScale.multiplyScalar(.45);for(const key of ['map','normalMap'])if(deck[key]){deck[key]=deck[key].clone();deck[key].center.set(.5,.5);deck[key].rotation=Math.PI/2;deck[key].needsUpdate=true}
  const outer=saunaOutline(a.half,a.y0,a.y1,.88),inner=outer.map(([x,y])=>[x*.948,mid+(y-mid)*.928]);
- const innerMat=material(0xffffff,.85,0,{map:surfaceMap('sauna-inner-shell',()=>saunaInteriorTimberTexture(inner),false),side:THREE.DoubleSide,envMapIntensity:.12});
+ const innerMat=material(0xffffff,.85,0,{map:passSaunaPine(inner),side:THREE.DoubleSide,envMapIntensity:.12});
  const rearMat=material(0xffffff,.84,0,{map:surfaceMap('sauna-sunburst',()=>saunaSunburstTexture(),false),side:THREE.DoubleSide,envMapIntensity:.14});
  const shingleTex=saunaCanvas(512,512,(c,w,h)=>{c.fillStyle='#4e5053';c.fillRect(0,0,w,h);for(let row=0;row<8;row++)for(let col=-1;col<9;col++){const x=col*64+(row%2)*32,y=row*64;c.fillStyle=['#44474a','#515457','#595b5e','#494c50'][(row*7+col+20)%4];c.fillRect(x,y,64,64);c.strokeStyle='#292c2f';c.lineWidth=1.7;c.strokeRect(x,y,64,64);c.fillStyle='rgba(255,255,255,.07)';c.fillRect(x+1,y+1,62,1)}});
  shingleTex.wrapS=shingleTex.wrapT=THREE.RepeatWrapping;
@@ -1825,8 +1833,8 @@ function closeAtriumRoofCorners(){
  }
  const m=concreteClone(ceiling);m.side=THREE.DoubleSide;surface(v,idx,m,uv);
  // Upper structural join, spanning the same footprint and sealing open triangular slivers.
- for(const x of [-10.06,10.06])box(.40,.55,18.42,x,LEVEL-.29,0,archStone);
- for(const z of [-9.05,9.05])box(20.3,.55,.42,0,LEVEL-.29,z,archStone);
+ for(const x of [-10.06,10.06])box(.40,.42,18.42,x,LEVEL-.35,0,archStone);
+ for(const z of [-9.05,9.05])box(20.3,.42,.42,0,LEVEL-.35,z,archStone);
 }
 function buildUpperGallery(){
  // Both elevations and the external enclosure are derived from the same plan.
@@ -2015,7 +2023,7 @@ function buildLibrary(){
   const top=box(len+.08,.105,.115,mx,y+3.68,mz,libraryFrame,{shadow:false});top.rotation.y=rot;
   const upright=box(.082,3.55,.085,endX,y+1.905,endZ,libraryFrame,{shadow:false});upright.rotation.y=rot;
   // A tiny matching slab under the sill closes the triangular threshold.
-  const threshold=box(len+.10,.35,.29,mx,y-.176,mz,marble,{shadow:false});threshold.rotation.y=rot;
+  const threshold=box(len+.10,.30,.29,mx,y-.190,mz,marble,{shadow:false});threshold.rotation.y=rot;
  }
  // Full dome over the whole floor: the ribs and glass follow the same ellipse.
  const canopyGlass=glass.clone();canopyGlass.side=THREE.DoubleSide;canopyGlass.opacity=.12;canopyGlass.roughness=.15;canopyGlass.envMapIntensity=.32;canopyGlass.depthWrite=false;
@@ -2384,6 +2392,7 @@ const exitNorth=()=>UG.stair.z0-4.4,exitSouth=()=>UG.stair.z0+5.4;
 const stairHeight=z=>-LEVEL+LEVEL*THREE.MathUtils.clamp((UG.stair.flightEnd-z)/(UG.stair.flightEnd-UG.stair.z0),0,1);
 const inRect=(x,z,r,m=0)=>x>=r.x0+m&&x<=r.x1-m&&z>=r.z0+m&&z<=r.z1-m;
 function basementWalkable(x,z,r=.33,planning=false){
+ if(x>-3.8-r&&x<-.6+r&&z>-14.25-r&&z<-11.75+r)return false;
  if(!planning&&(ugDoorBlocks(x,z,r)||((x>7.00&&x<7.57)&&Math.abs(z-LIFT.z)<1.17&&liftDoorTime<.72)))return false;
  const a=UG.main,b=UG.extra,c=UG.theatre,d=UG.stair;
  if(inRect(x,z,a,r)||inRect(x,z,b,r)||inRect(x,z,c,r)||inRect(x,z,d,r))return true;
@@ -2585,7 +2594,7 @@ function buildUnderground(){
   return g;
  }
  const main=roomShell('underground',UG.main,plaster,floorMat,roof,{east:[3.35,6.05],west:[-2.1,2.1],north:[-4.7,.7]});
- const extra=roomShell('extra',UG.extra,plaster,floorMat,roof,{south:[-4.7,.7]});
+ const extra=roomShell('extra',UG.extra,black,blackFloor,black,{south:[-4.7,.7]});
  const theatre=roomShell('theatre',UG.theatre,black,blackFloor,black,{east:[-2.1,2.1],north:[UG.stair.x0,UG.stair.x1]});
  const strip=new THREE.MeshBasicMaterial({color:0xf5ebd6,toneMapped:false});
  // Dark lining on the theatre-facing side of the shared exhibition wall.
@@ -2604,11 +2613,13 @@ function buildUnderground(){
  const amandaSlots=[[-9.75,-6.94,0],[-6.50,-6.94,0],[2.45,-6.94,0],[5.65,-6.94,0],[-10.05,8.94,Math.PI],[-6.65,8.94,Math.PI],[-.95,8.94,Math.PI],[4.25,8.94,Math.PI]];
  amandaSlots.forEach(([x,z,r],i)=>artFrame(lindeArt[i],x,z,r,y,main));
  buildAmandaBioSign(main,y);
+ passAmandaAliens(extra,y);
  // Locked technical door: flat steel leaf in an uninterrupted collision wall.
  add(main,2.1,2.65,.10,-4,y+1.325,8.91,steel);
  add(main,.12,.12,.12,-3.22,y+1.12,8.82,rig);
  const warning=document.createElement('canvas');warning.width=512;warning.height=320;const ctx=warning.getContext('2d');ctx.fillStyle='#f8c943';ctx.fillRect(0,0,512,320);ctx.fillStyle='#161616';ctx.font='bold 92px Arial';ctx.textAlign='center';ctx.fillText('⚠',256,100);ctx.font='bold 55px Arial';ctx.fillText('DANGER',256,180);ctx.font='bold 26px Arial';ctx.fillText('TECHNICAL ROOM',256,236);ctx.fillText('NO ACCESS',256,276);const wt=new THREE.CanvasTexture(warning);wt.colorSpace=THREE.SRGBColorSpace;
  makePlane(.94,.59,new THREE.MeshBasicMaterial({map:wt,toneMapped:false}),-4,y+1.82,8.85,Math.PI,main);
+ const kp=makePlane(.20,.36,new THREE.MeshBasicMaterial({map:passMap('tech-room-keypad.webp'),toneMapped:false}),-2.67,y+1.39,8.84,Math.PI,main);kp.name='Locked tech room keypad';kp.userData.techKeypad=true;targets.push(kp);
  // Theatre acoustic treatment and the original style of ceiling-mounted PAR cans.
  for(const z of [-8.39,8.89])for(let x=-30;x<-13;x+=3.1)add(theatre,2.8,3.85,.055,x,y+2.62,z,acoustic);
  for(let z=-6.5;z<8;z+=3.2)add(theatre,.055,3.85,2.7,-38.39,y+2.62,z,acoustic);
@@ -2650,10 +2661,10 @@ function buildUnderground(){
 }
 function buildExitPavilion(){
  const d=UG.stair,cx=(d.x0+d.x1)/2,w=d.x1-d.x0,g=new THREE.Group();g.name='Ground fire escape pavilion';scene.add(g);exitBuilding=g;
- const concrete=concreteClone(archStone),trim=material(0x68706e,.88,0,{envMapIntensity:0}),leaf=material(0x24292a,.9,0,{envMapIntensity:0}),light=new THREE.MeshBasicMaterial({color:0x9ed6af,toneMapped:false});
+ const concrete=concreteClone(archStone),trim=material(0xffffff,.88,0,{map:surfaceMap('lift-steel',()=>metal.map),envMapIntensity:0}),leaf=material(0x24292a,.9,0,{envMapIntensity:0}),light=new THREE.MeshBasicMaterial({color:0x9ed6af,toneMapped:false});
  const add=(W,H,D,x,y,z,m)=>box(W,H,D,x,y,z,m,{parent:g,shadow:false});
  const lo=exitNorth(),hi=exitSouth(),length=hi-lo,mid=(lo+hi)/2,H=3.65;
- for(const x of [d.x0-.12,d.x1+.12])weatherBox(add(.24,H+.22,length+.24,x,(H-.22)/2,mid,concrete),{[x<cx?1:0]:'east-west',4:'trim',5:'trim'});
+ for(const x of [d.x0-.12,d.x1+.12]){const side=add(.24,H+.22,length+.24,x,(H-.22)/2,mid,exteriorFinish('east-west'));side.name='Fire escape continuous granite side';}
  weatherBox(add(w+.48,.24,length+.24,cx,H+.12,mid,concrete),{0:'trim',1:'trim',2:'trim',4:'trim',5:'trim'});
  weatherBox(add(w,H+.22,.24,cx,(H-.22)/2,hi,concrete),{4:'south'}); // between the side walls, not overlapping their faces
  // Landing and opaque inner door at the top of the stairs conceal the shaft.
@@ -2803,9 +2814,9 @@ function buildWorld(){
  const highTerrain=!mobileVisitor&&!lowRes,lawnTex=surfaceMap(highTerrain?'grass-macro-hd':'grass-macro',meadowTexture,false),meadowDetail=surfaceMap(highTerrain?'grass-detail-hd':'grass-detail',()=>gardenGroundTexture('grass'));
  const lawn=material(0xffffff,.93,0,{map:lawnTex,transparent:true,depthWrite:true,alphaTest:.02,fog:false});
  lawn.onBeforeCompile=shader=>{
-  shader.uniforms.uMeadowDetail={value:meadowDetail};shader.uniforms.uGardenPhotoReady=gardenPhotoReady;
+  shader.uniforms.uMeadowDetail={value:meadowDetail};shader.uniforms.uGroundContact={value:passGroundContact()};shader.uniforms.uGardenPhotoReady=gardenPhotoReady;
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGardenWorld;').replace('#include <begin_vertex>','#include <begin_vertex>\nvGardenWorld=(modelMatrix*vec4(position,1.)).xyz;');
-  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vGardenWorld;\nuniform sampler2D uMeadowDetail;\nuniform float uGardenPhotoReady;\nvec3 meadowHash(vec2 p){\n return fract(sin(vec3(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3)),dot(p,vec2(419.2,371.9))))*43758.5453);\n}\nvec3 meadowSample(vec2 id,vec2 uv,vec2 dx,vec2 dy){\n vec3 h=meadowHash(id);float angle=h.z*6.2831853;\n float c=cos(angle),s=sin(angle);float scale=mix(.82,1.18,h.x);\n mat2 r=mat2(c,s,-s,c)*scale;vec2 p=r*uv+h.xy;\n #if __VERSION__ >= 300\n  return textureGrad(uMeadowDetail,p,r*dx,r*dy).rgb;\n #else\n  return texture2D(uMeadowDetail,p).rgb;\n #endif\n}\nvec3 meadowStochastic(vec2 worldP){\n vec2 uv=worldP*1.25;vec2 dx=dFdx(uv),dy=dFdy(uv);\n vec2 grid=vec2(worldP.x-worldP.y*.57735027,worldP.y*1.15470054)*.64;\n vec2 id=floor(grid),f=fract(grid);\n vec2 a,b,c;vec3 w;\n if(f.x+f.y<1.){\n  a=id;b=id+vec2(1.,0.);c=id+vec2(0.,1.);w=vec3(1.-f.x-f.y,f.x,f.y);\n }else{\n  a=id+vec2(1.,1.);b=id+vec2(0.,1.);c=id+vec2(1.,0.);w=vec3(f.x+f.y-1.,1.-f.x,1.-f.y);\n }\n w=w*w;w/=dot(w,vec3(1.));\n return meadowSample(a,uv,dx,dy)*w.x+meadowSample(b,uv,dx,dy)*w.y+meadowSample(c,uv,dx,dy)*w.z;\n}').replace('#include <map_fragment>','#include <map_fragment>\nvec2 meadowP=vGardenWorld.xz;vec3 macroColor=diffuseColor.rgb;float macroLuma=dot(macroColor,vec3(.2126,.7152,.0722));float variation=smoothstep(.025,.20,macroLuma);vec3 detailColor=meadowStochastic(meadowP)*mix(.74,1.24,variation);float farBlend=.30*smoothstep(20.,100.,distance(cameraPosition.xz,meadowP));diffuseColor.rgb=mix(detailColor,macroColor,farBlend);').replace('#include <alphatest_fragment>','float edge=length(vGardenWorld.xz-vec2(0.,-7.));float verge=smoothstep(46.,76.,edge);diffuseColor.rgb*=mix(vec3(1.),vec3(.64,.71,.58),verge);float approach=(1.-smoothstep(9.,22.,abs(vGardenWorld.x)))*smoothstep(49.,57.,-vGardenWorld.z);float bank=1.-smoothstep(82.5,91.,-vGardenWorld.z);float retreat=(1.-smoothstep(18.,26.,abs(vGardenWorld.x-10.)))*smoothstep(40.,48.,vGardenWorld.z)*(1.-smoothstep(74.,84.,vGardenWorld.z));float alpha=max(max(1.-smoothstep(54.,104.,edge),approach*bank),retreat);float photoEdge=approach*smoothstep(82.5,91.,-vGardenWorld.z)*uGardenPhotoReady;diffuseColor.a*=alpha*(1.-photoEdge);\n#include <alphatest_fragment>');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vGardenWorld;\nuniform sampler2D uMeadowDetail;\nuniform sampler2D uGroundContact;\nuniform float uGardenPhotoReady;\nvec3 meadowHash(vec2 p){\n return fract(sin(vec3(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3)),dot(p,vec2(419.2,371.9))))*43758.5453);\n}\nvec3 meadowSample(vec2 id,vec2 uv,vec2 dx,vec2 dy){\n vec3 h=meadowHash(id);float angle=h.z*6.2831853;\n float c=cos(angle),s=sin(angle);float scale=mix(.82,1.18,h.x);\n mat2 r=mat2(c,s,-s,c)*scale;vec2 p=r*uv+h.xy;\n #if __VERSION__ >= 300\n  return textureGrad(uMeadowDetail,p,r*dx,r*dy).rgb;\n #else\n  return texture2D(uMeadowDetail,p).rgb;\n #endif\n}\nvec3 meadowStochastic(vec2 worldP){\n vec2 uv=worldP*1.25;vec2 dx=dFdx(uv),dy=dFdy(uv);\n vec2 grid=vec2(worldP.x-worldP.y*.57735027,worldP.y*1.15470054)*.64;\n vec2 id=floor(grid),f=fract(grid);\n vec2 a,b,c;vec3 w;\n if(f.x+f.y<1.){\n  a=id;b=id+vec2(1.,0.);c=id+vec2(0.,1.);w=vec3(1.-f.x-f.y,f.x,f.y);\n }else{\n  a=id+vec2(1.,1.);b=id+vec2(0.,1.);c=id+vec2(1.,0.);w=vec3(f.x+f.y-1.,1.-f.x,1.-f.y);\n }\n w=w*w;w/=dot(w,vec3(1.));\n return meadowSample(a,uv,dx,dy)*w.x+meadowSample(b,uv,dx,dy)*w.y+meadowSample(c,uv,dx,dy)*w.z;\n}').replace('#include <map_fragment>','#include <map_fragment>\nvec2 meadowP=vGardenWorld.xz;vec3 macroColor=diffuseColor.rgb;float macroLuma=dot(macroColor,vec3(.2126,.7152,.0722));float variation=smoothstep(.025,.20,macroLuma);vec3 detailColor=meadowStochastic(meadowP)*mix(.74,1.24,variation);float farBlend=.30*smoothstep(20.,100.,distance(cameraPosition.xz,meadowP));diffuseColor.rgb=mix(detailColor,macroColor,farBlend)*texture2D(uGroundContact,(meadowP-vec2(-52.,-60.))/vec2(104.,138.)).r;').replace('#include <alphatest_fragment>','float edge=length(vGardenWorld.xz-vec2(0.,-7.));float verge=smoothstep(46.,76.,edge);diffuseColor.rgb*=mix(vec3(1.),vec3(.64,.71,.58),verge);float approach=(1.-smoothstep(9.,22.,abs(vGardenWorld.x)))*smoothstep(49.,57.,-vGardenWorld.z);float bank=1.-smoothstep(82.5,91.,-vGardenWorld.z);float retreat=(1.-smoothstep(18.,26.,abs(vGardenWorld.x-10.)))*smoothstep(40.,48.,vGardenWorld.z)*(1.-smoothstep(74.,84.,vGardenWorld.z));float alpha=max(max(1.-smoothstep(54.,104.,edge),approach*bank),retreat);float photoEdge=approach*smoothstep(82.5,91.,-vGardenWorld.z)*uGardenPhotoReady;diffuseColor.a*=alpha*(1.-photoEdge);\n#include <alphatest_fragment>');
  };
  lawn.customProgramCacheKey=()=> 'meadow-photographic-garden-v10';
  // A single terrain mesh uses 1m resolution around walkable grounds, and
@@ -2839,6 +2850,7 @@ function buildWorld(){
  // A continuous, walkable courtyard circuit surrounds the actual museum footprint.
  gardenPath([[0,-32],[-21,-30],[-38,-15],[-35,-2],[-37,9],[-29,19],[-17,34],[0,38],[16,34],[24,22],[39,9],[39,-15],[22,-30]],2.7,pathMat,true);
  gardenPath([[0,-32],[-6.2,-35],[-8.8,-44],[-6.2,-51.3],[0,-54.3],[6.2,-51.3],[8.8,-44],[6.2,-35]],2.7,pathMat,true);
+ passGroundOnPath(pathMat);
  // No path to the meditation area: walk naturally across the lawn.
  setupSky();
  // The distant forest is the photograph. Leave the lawn open and let
@@ -3010,7 +3022,7 @@ const weatheredFinish={};
 function exteriorFinish(kind='trim',side=THREE.DoubleSide){
  const key=kind+':'+side;if(weatheredFinish[key])return weatheredFinish[key];
  const mapKey=kind+':map';let map=weatheredFinish[mapKey];
- if(!map){map=textureLoader.load('assets/elsewhere-v10/'+kind+'.webp',t=>{if(mobileVisitor||lowRes)limitSceneTexture(t,768);const im=t.image,cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;const ctx=cv.getContext('2d');ctx.filter='brightness(112.5%)';ctx.drawImage(im,0,0);t.image=cv;t.needsUpdate=true;});map.colorSpace=THREE.SRGBColorSpace;if(kind==='trim')map.wrapS=map.wrapT=THREE.MirroredRepeatWrapping;map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());weatheredFinish[mapKey]=map;}
+ if(!map){map=passGraniteMap(kind);map.colorSpace=THREE.SRGBColorSpace;if(kind==='trim')map.wrapS=map.wrapT=THREE.MirroredRepeatWrapping;map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());weatheredFinish[mapKey]=map;}
  return weatheredFinish[key]=material(0xffffff,.98,0,{map,side,envMapIntensity:0});
 }
 function directionalExterior(nx,nz,side=THREE.DoubleSide){return exteriorFinish(nz<-.5?'north':nz>.5?'south':'east-west',side);}
@@ -3725,7 +3737,7 @@ function updatePondAudio(){
 }
 
 function build(products){
- const detail=pbrSet('wall'),marble={map:pbrTexture('marble-color',true)},timber=pbrSet('wood');detail.map.userData.wallFinish=true;
+ const detail=pbrSet('wall'),marble={map:pbrTexture('marble-color',true)},timber=pbrSet('wood');detail.map.userData.wallFinish=true;detail.normalMap=null;detail.roughnessMap=null;
  stone=concreteMaterial(0xffffff,.55,marble);stone.normalScale.set(.21,.21);stone.envMapIntensity=.55;
  wall=concreteMaterial(0xe5e2dc,.90,detail);ceiling=concreteMaterial(0xece7df,.91,detail,THREE.DoubleSide);archStone=concreteMaterial(0xd0cdc6,.85,detail);
  glass=new THREE.MeshPhysicalMaterial({color:0xc9d2d0,roughness:.08,metalness:.08,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide,envMapIntensity:.7});
@@ -3760,6 +3772,7 @@ function build(products){
  // Gallery II: reclaimed timber and sculptures. The two works moved away from the front entrance hang on the north wall.
  const woodSlots=[[-26,-8.91,0],[-20,-8.91,0],[-14,-8.91,0],[-26,8.91,Math.PI],[-20,8.91,Math.PI],[-14,8.91,Math.PI],[-29.91,-5.7,Math.PI/2],[-29.91,0,Math.PI/2],[-29.91,5.7,Math.PI/2]];
  woodSlots.forEach(([x,z,r],i)=>artFrame(westArtwork[i],x,z,r));
+ scottArt.forEach((item,i)=>artFrame(item,-8.25+i*1.72,-8.78,0,0,scene,{room:"atrium",maxW:1.35,maxH:1.35}));
  buildWilfDriftwood();buildWilfBioSign();buildOwl();
  for(const [x,z,r] of [[-9.91,-18,Math.PI/2],[9.91,-18,-Math.PI/2],[0,-26.91,0],[-20,-8.91,0],[-20,8.91,Math.PI]])exhibitionWallWash(x,z,r);
  
@@ -3774,7 +3787,7 @@ function build(products){
  renderer.shadowMap.needsUpdate=true
  }buildWorld();buildGarden();closeAtriumRoofCorners();buildUpperGallery();buildLibrary();carveLiftShaft(liftShaft,true);carveLiftShaft({x0:UG.stair.x0,x1:UG.stair.x1,z0:UG.stair.z0,z1:exitSouth(),y0:-.24,y1:.18},true);const beforeLift=new Set(scene.children);buildLift();for(const obj of scene.children)if(!beforeLift.has(obj))obj.traverse(o=>o.layers.enable(3));buildExitPavilion();const beforeDome=new Set(scene.children);buildDome();for(const obj of scene.children)if(!beforeDome.has(obj))obj.traverse(o=>o.layers.enable(2));buildSlidingDoors();buildGrandEntrance();exteriorShell();
  // Architectural sky: a single soft directional source and diffuse environmental fill.
- for(const [x,z] of [[-5,-4],[5,-4],[-5,4],[5,4]]){const lamp=new THREE.PointLight(0xffe9cf,39,12,2);lamp.position.set(x,5.75,z);scene.add(lamp)}const hemi=new THREE.HemisphereLight(0xeaf4ff,0xb6aea1,1.7);ambientLight=hemi;hemi.layers.enable(2);scene.add(hemi);const sun=new THREE.DirectionalLight(0xfff4df,2.1);sunLight=sun;sun.position.set(-25,40,5);sun.target.position.set(0,0,-23);sun.castShadow=true;sun.shadow.mapSize.set(mobileVisitor?1024:1536,mobileVisitor?1024:1536);Object.assign(sun.shadow.camera,{left:-59,right:59,top:59,bottom:-59,near:1,far:145});sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;sun.shadow.radius=3;scene.add(sun,sun.target);addNightLighting();setTimeOfDay(dayHour);updateLightVisibility()
+ for(const [x,z] of [[-5,-4],[5,-4],[-5,4],[5,4]]){const lamp=new THREE.PointLight(0xffe9cf,39,12,2);lamp.position.set(x,5.75,z);scene.add(lamp)}const hemi=new THREE.HemisphereLight(0xeaf4ff,0xb6aea1,1.7);ambientLight=hemi;hemi.layers.enable(2);scene.add(hemi);const sun=new THREE.DirectionalLight(0xfff4df,2.1);sunLight=sun;sun.position.set(-25,40,5);sun.target.position.set(0,0,-23);sun.castShadow=true;sun.shadow.mapSize.set(mobileVisitor?1024:1536,mobileVisitor?1024:1536);Object.assign(sun.shadow.camera,{left:-59,right:59,top:59,bottom:-59,near:1,far:145});sun.shadow.normalBias=.012;sun.shadow.bias=-.00004;sun.shadow.radius=2;scene.add(sun,sun.target);addNightLighting();setTimeOfDay(dayHour);updateLightVisibility()
 }
 function groundBuilding(x,z){return (Math.abs(x)<10.3&&z>-27.35&&z<9.3)||(Math.abs(x)<30.3&&Math.abs(z)<9.3)||(Math.abs(x)<2.85&&z>8.6&&z<13.1)||Math.hypot(x,z-DOME.z)<DOME.r+.25}
 function walkable(x,z,planning=false){
@@ -3877,7 +3890,7 @@ function placeWomenAndWords(table){
  const book=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),[edge,edge,front,back,edge,edge]);
  book.position.set(center.x,bounds.max.y+h/2+.004,center.z);book.rotation.y=.16;book.name='Women and Words — restored edition';book.userData.womenAndWords=true;scene.add(book);targets.push(book);
 }
-function pick(x,y){if(journey||dialog.open||!renderer)return;const rect=renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();ray.layers.mask=camera.layers.mask;ray.setFromCamera(new THREE.Vector2(x/rect.width*2-1,-y/rect.height*2+1),camera);const hit=ray.intersectObjects([...targets,...walls.map(w=>w.mesh).filter(Boolean)],false)[0];if(hit?.object.userData.journeyPanel){openJourneyPanel();return}if(hit?.object.userData.liftFloor!==undefined){selectLiftFloor(hit.object.userData.liftFloor);return}else if(hit?.object.userData.postcard&&room==='shop')openPostcard(hit.object.userData.postcard);else if(hit?.object.userData.rackSpin&&room==='shop'&&postcardRack)postcardRack.velocity=3.0;else if(hit?.object.userData.wilfBio)showWilfBio();else if(hit?.object.userData.amandaBio)showAmandaBio();else if(hit?.object.userData.producerDeck&&level===2)openProducerDeck();else if(hit?.object.userData.womenAndWords)openWomenAndWords();else if(hit?.object.userData.book)readBook(hit.object.userData.book);else if(hit?.object.userData.seat)sitAt(hit.object.userData.seat);else if(hit?.object.userData.item)inspect(hit.object.userData.item);else if(hit?.object.userData.product)openProduct(hit.object.userData.product);else if(hit?.object.userData.film)openFilm(hit.object.userData.film);else if(hit?.object.userData.shop)openShop(hit.object.userData.shop)}
+function pick(x,y){if(journey||dialog.open||!renderer)return;const rect=renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();ray.layers.mask=camera.layers.mask;ray.setFromCamera(new THREE.Vector2(x/rect.width*2-1,-y/rect.height*2+1),camera);const hit=ray.intersectObjects([...targets,...walls.map(w=>w.mesh).filter(Boolean)],false)[0];if(hit?.object.userData.externalLink){window.open(hit.object.userData.externalLink,'_blank','noopener');return}if(hit?.object.userData.techKeypad){playDoorSound();showDialog('Technical room',el('p',null,'Access is currently locked.'));return}if(hit?.object.userData.expressiveBio){showDialog('Expressive Arts',el('p',null,expressiveBio));return}if(hit?.object.userData.journeyPanel){openJourneyPanel();return}if(hit?.object.userData.liftFloor!==undefined){selectLiftFloor(hit.object.userData.liftFloor);return}else if(hit?.object.userData.postcard&&room==='shop')openPostcard(hit.object.userData.postcard);else if(hit?.object.userData.rackSpin&&room==='shop'&&postcardRack)postcardRack.velocity=3.0;else if(hit?.object.userData.wilfBio)showWilfBio();else if(hit?.object.userData.amandaBio)showAmandaBio();else if(hit?.object.userData.producerDeck&&level===2)openProducerDeck();else if(hit?.object.userData.womenAndWords)openWomenAndWords();else if(hit?.object.userData.book)readBook(hit.object.userData.book);else if(hit?.object.userData.seat)sitAt(hit.object.userData.seat);else if(hit?.object.userData.item)inspect(hit.object.userData.item);else if(hit?.object.userData.product)openProduct(hit.object.userData.product);else if(hit?.object.userData.film)openFilm(hit.object.userData.film);else if(hit?.object.userData.shop)openShop(hit.object.userData.shop)}
 function controls(){
  const canvas=renderer.domElement;
  $('art-orbit').onclick=startArtworkOrbit;
@@ -4049,7 +4062,7 @@ function isolateSaunaView(){
 const crashKey='elsewhere-dev-crash-v1';let crashHistory=[],previousCrashHistory=[],crashLast=0;
 try{previousCrashHistory=JSON.parse(localStorage.getItem(crashKey)||'[]');if(!Array.isArray(previousCrashHistory))previousCrashHistory=[]}catch{}
 function crashNote(event,detail='',elapsed=0){
- try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'10.0.6',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
+ try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'10.1.0',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
 }
 function installCrashReport(){
  const b=document.createElement('button');b.textContent='Report a crash';b.className='pill';b.hidden=true;b.style.cssText='margin-top:12px;user-select:none;-webkit-user-select:none;touch-action:manipulation';const loading=$('loading');loading.firstElementChild.append(b);
@@ -4136,7 +4149,7 @@ function renderStableGallery(view=camera,preparing=false){
  const now=performance.now();residencyPrepare(now);
  if(!regionalScan||now-regionalScan>3000){
   regionalScan=now;scene.updateMatrixWorld(true);scene.traverse(o=>{
-   if(!o.isMesh||regionalMeshes.has(o)||!o.geometry)return;
+   if(!o.isMesh||regionalMeshes.has(o)||!o.geometry||o.userData.passArtBake||o.userData.libraryRoofBake)return;
    for(let p=o;p;p=p.parent)if(p===liftCabin||p===saunaRoot||p===undergroundRoot)return;
    const b=new THREE.Box3().setFromObject(o);if(b.isEmpty())return;
    const size=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());
@@ -4154,6 +4167,7 @@ function renderStableGallery(view=camera,preparing=false){
  const floor=liftVisibleFloor(),muted=[],closedRide=!preparing&&!!liftTravel&&liftDoorTime<.02;
  const exterior=room==='garden'||room==='meditation'||room==='sauna'||room==='terrace';
  const outsideShell=(room==='garden'||room==='meditation'||room==='sauna')&&!entranceInterior(camera.position);
+ passSyncArtBakes(floor,outsideShell||closedRide);
  const zone=closedRide?'closed lift':outsideShell?'exterior shell':exterior?'exterior':String(floor);
  if(zone!==lastSpatialZone){lastSpatialZone=zone;crashNote('spatial zone',zone)}
  if(zone!==protectedZone||now-protectedScan>3000){
@@ -4204,7 +4218,7 @@ function prepareLibraryRoofBakes(){
  try{
   // Top-down capture from under the vault, not from above the roof.
   target=new THREE.WebGLRenderTarget(512,512,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true});
-  for(const b of libraryRoofBakes){hidden.push([b.mesh,b.mesh.visible]);b.mesh.visible=false;}
+  for(const b of [...libraryRoofBakes,...passArtBakes]){hidden.push([b.mesh,b.mesh.visible]);b.mesh.visible=false;}
   for(const [l] of interiorLights){if(l.parent===liftCabin)continue;lights.push([l,l.visible]);const p=l.getWorldPosition(new THREE.Vector3());l.visible=p.y>0&&p.y<LEVEL&&!l.userData.noLiveLight;}
   const c=new THREE.OrthographicCamera(-10,10,9,-9,.02,7.23);c.position.set(x,7.17,z);c.up.set(0,0,-1);c.lookAt(x,0,z);c.layers.set(0);c.updateMatrixWorld(true);
   renderer.shadowMap.needsUpdate=false;renderer.setRenderTarget(target);renderer.clear();renderer.render(scene,c);
@@ -4214,7 +4228,7 @@ function prepareLibraryRoofBakes(){
 }
 let landingTarget=null;
 function prepareLiftLanding(){
- const ride=liftTravel;if(!ride?.prepareLanding||ride.landingReady)return;
+ const ride=liftTravel;if(!ride?.prepareLanding||ride.landingReady)return;if(mobileVisitor&&ride.to===2&&libraryBakeStep<3)return;
  const view=camera.clone();view.position.set(6.48,ride.to*LEVEL+1.68,LIFT.z);view.layers.set(ride.to===-1?3:0);view.updateMatrixWorld(true);
  const prior=renderer.getRenderTarget();
  try{landingTarget ||= new THREE.WebGLRenderTarget(128,128,{depthBuffer:true});renderer.setRenderTarget(landingTarget);renderStableGallery(view,true);if(renderer.getContext().isContextLost())return;ride.landingReady=true;ride.prepareLanding=false;crashNote('lift landing prepared',String(ride.to));}
@@ -4248,7 +4262,7 @@ async function start(){
   galleryProgress(5,'Starting the gallery…');
   try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js')}catch{THREE=await import('https://unpkg.com/three@0.160.1/build/three.module.js')}
   galleryProgress(12,'Loading the shop catalogue…');const products=await getProducts();
-  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=!mobileVisitor;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=!mobileVisitor;
+  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=!mobileVisitor;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=!mobileVisitor;
   const manager=new THREE.LoadingManager();galleryLoadingManager=manager;let assetErrors=0,resolveAssets;const assetsReady=new Promise(r=>resolveAssets=r);
   manager.onProgress=(_url,loaded,total)=>galleryProgress(32+44*loaded/Math.max(1,total),'Loading artwork and materials…');
   manager.onError=()=>assetErrors++;manager.onLoad=()=>resolveAssets();
@@ -4259,16 +4273,16 @@ async function start(){
   galleryProgress(26,'Building the exhibition spaces…');await paintLoading();build(products);architecturalEnvironment();
   // Prepare the underground geometry now, but keep it out of the main
   // scene until the lift or escape route requires it.
-  ensureUnderground();scene.remove(undergroundRoot);ugBuildPrimed=true;await loadV9Assets();
+  ensureUnderground();scene.remove(undergroundRoot);ugBuildPrimed=true;await loadV9Assets();await passLoadCabinet();passRoundArtwork();
   await Promise.resolve();manager.itemEnd('gallery-scene-preparation');
-  await assetsReady;galleryLoadingManager=null;
+  await assetsReady;galleryLoadingManager=null;if(mobileVisitor)passBuildArtBakes();
   galleryProgress(77,'Preparing shop images…');await preloadShopAssets();lastMaterialScanFloor=null;lastLibraryLighting=-1;activeLightLevel='';
   galleryProgress(86,assetErrors?'Preparing the gallery with available images…':'Preparing lighting and reflections…');await paintLoading();
   resize();window.addEventListener('resize',resize);camera.position.set(places.atrium[0],1.68,places.atrium[1]);if(!(new URL(location.href).searchParams.get('resumeMps')==='1'&&restoreGalleryVisit())&&!restoreRoomLink())restoreGalleryVisit();controls();if(liftTravel&&(liftTravel.from===-1||liftTravel.to===-1))ensureUnderground();prepareGalleryView(performance.now());
   // Build shader programs and upload visible assets before exposing the viewport.
   galleryProgress(92,'Preparing the destination room…');await paintLoading();
   if(typeof renderer.compileAsync==='function')await renderer.compileAsync(scene,camera);else renderer.compile(scene,camera);
-  if(!isSaunaInterior(camera.position.x,camera.position.z))warmPondReflection();renderer.shadowMap.needsUpdate=!mobileVisitor;renderStableGallery();
+  if(!isSaunaInterior(camera.position.x,camera.position.z))warmPondReflection();if(mobileVisitor&&level===2){for(let i=0;i<3;i++)prepareLibraryRoofBakes();}renderer.shadowMap.needsUpdate=!mobileVisitor;renderStableGallery();
   galleryProgress(100,'Gallery ready');await paintLoading();
   started=true;crashNote('startup ready');$('loading').hidden=true;try{sessionStorage.setItem('elsewhere-gallery-public-ready','1')}catch{}saveGalleryVisit(true);requestAnimationFrame(frame);setTimeout(warmMeditationGarden,mobileVisitor?2600:1200);
   renderer.domElement.addEventListener('webglcontextlost',e=>{crashNote('WebGL context lost',e.statusMessage);e.preventDefault();if(journeyStarting)cancelJourneyStart(true);if(journey)stopJourney(true);started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};returningGallery=true;loadingPercent=0;$('gallery-load-meter').hidden=false;galleryProgress(0,'Waiting for WebGL graphics…');$('loading').hidden=false});
@@ -4615,6 +4629,132 @@ function v9HideInactiveGarden(){
   gardenFrame.style.opacity='0';gardenFrame.style.visibility='hidden';gardenFrame.style.pointerEvents='none';gardenFrame.setAttribute('aria-hidden','true');
  }
 }
+
+// V10.1 texture pass: all extra work is static and scoped to dev.
+const passArtFrames=[],passArtBakes=[];
+let passContactMap=null,passGraniteSource=null;
+const passGraniteRequests=[];
+function passMap(file,done){
+ const t=textureLoader.load(PASS_ASSETS+file,t=>{if(mobileVisitor||lowRes)limitSceneTexture(t,768);done?.(t)});
+ t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());return t;
+}
+function passCanvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
+function passGraniteMap(kind){
+ const c=passCanvas(32,32),ctx=c.getContext('2d');ctx.fillStyle='#a5a59d';ctx.fillRect(0,0,32,32);
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+ const regions={north:[8,2,961,650],south:[984,2,959,650],'east-west':[984,20,959,630],trim:[1311,711,205,177]};
+ const rect=regions[kind]||regions.trim;
+ const update=im=>{const [x,y,w,h]=rect,scale=Math.min(1,(mobileVisitor||lowRes?640:1024)/Math.max(w,h));c.width=Math.round(w*scale);c.height=Math.round(h*scale);c.getContext('2d').drawImage(im,x,y,w,h,0,0,c.width,c.height);t.needsUpdate=true;};
+ if(passGraniteSource?.image?.width)update(passGraniteSource.image);else passGraniteRequests.push(update);
+ if(!passGraniteSource)passGraniteSource=textureLoader.load(PASS_ASSETS+'granite-atlas.webp',tex=>{for(const update of passGraniteRequests.splice(0))update(tex.image)});
+ return t;
+}
+function passSaunaPine(inner){
+ const c=passCanvas(mobileVisitor?768:1536,mobileVisitor?512:768),ctx=c.getContext('2d');
+ const fallback=saunaInteriorTimberTexture(inner);ctx.drawImage(fallback.image,0,0,c.width,c.height);fallback.dispose();
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+ for(let i=0;i<6;i++)textureLoader.load(PASS_ASSETS+'sauna-pine-panel-'+(i+1)+'.webp',src=>{ctx.drawImage(src.image,Math.round(c.width*i/6),0,Math.round(c.width*(i+1)/6)-Math.round(c.width*i/6),c.height);t.needsUpdate=true;src.dispose()});
+ return t;
+}
+// Baked ground contact mask aligned to the same architectural plan as the terrain cuts.
+// No added geometry, lights or live shadows; one texture lookup in the existing terrain shader.
+function passGroundContact(){
+ if(passContactMap)return passContactMap;
+ const W=512,H=680,p=new Uint8Array(W*H*4),rects=[
+  [-30.32,30.32,-9.32,9.32],[-10.32,10.32,-27.32,-9.0],[-2.8,2.8,-28, -27],
+  [-2.85,2.85,8.7,13.2],[UG.stair.x0-.30,UG.stair.x1+.30,exitNorth()-.15,exitSouth()+.15],
+  [SAUNA.x-4.19,SAUNA.x+4.19,SAUNA.z-6.82,SAUNA.z+4.1]
+ ];
+ const rdist=(x,z,r)=>Math.hypot(Math.max(r[0]-x,0,x-r[1]),Math.max(r[2]-z,0,z-r[3]));
+ const sd=(d,range)=>{const u=Math.max(0,Math.min(1,d/range));return 1-u*u*(3-2*u)};
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const X=-52+(x+.5)/W*104,Z=-60+(y+.5)/H*138;
+  const noise=.18*Math.sin(X*2.7+Math.sin(Z*1.7))+.13*Math.cos(Z*3.1+X*.9);
+  let dark=0;
+  for(const r of rects)dark=1-(1-dark)*(1-.46*sd(rdist(X,Z,r),2.65+noise));
+  const dome=Math.max(0,Math.hypot(X,Z-DOME.z)-DOME.r-.25);
+  dark=1-(1-dark)*(1-.43*sd(dome,2.65+noise));
+  // Pond lip and fountain base, not an artificial black line.
+  const pond=Math.abs(Math.hypot(X/5.43,(Z+44)/7.43)-1)*5.7;
+  dark=1-(1-dark)*(1-.26*sd(pond,.90+noise*.3));
+  dark=1-(1-dark)*(1-.32*sd(Math.max(0,Math.hypot(X,Z+44)-3.9),1.25));
+  const i=(y*W+x)*4,v=Math.round(255*(1-Math.min(.67,dark)));
+  p[i]=p[i+1]=p[i+2]=v;p[i+3]=255;
+ }
+ const t=new THREE.DataTexture(p,W,H,THREE.RGBAFormat);t.minFilter=t.magFilter=THREE.LinearFilter;t.needsUpdate=true;t.name='Static gallery, fire escape and sauna ground contact';return passContactMap=t;
+}
+function passGroundOnPath(m){
+ const old=m.onBeforeCompile; m.onBeforeCompile=s=>{old?.(s);s.uniforms.passContact={value:passGroundContact()};s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 passGroundXZ;').replace('#include <begin_vertex>','#include <begin_vertex>\npassGroundXZ=(modelMatrix*vec4(position,1.)).xz;');s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 passGroundXZ;uniform sampler2D passContact;').replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb*=texture2D(passContact,(passGroundXZ-vec2(-52.,-60.))/vec2(104.,138.)).r;');};
+ m.customProgramCacheKey=()=> 'v101-ground-path';
+}
+function passTextCard(text,w=1024,h=640){
+ const c=passCanvas(w,h),ctx=c.getContext('2d');ctx.fillStyle='#eee8db';ctx.fillRect(0,0,w,h);ctx.fillStyle='#252b27';ctx.font='30px Georgia';ctx.textBaseline='top';
+ let size=30,lines=[],leading=38;
+ do{ctx.font=size+'px Georgia';lines=[];for(const par of text.split('\n')){let line='';for(const word of par.split(/\s+/)){const n=line?line+' '+word:word;if(line&&ctx.measureText(n).width>w-70){lines.push(line);line=word}else line=n;}lines.push(line);}leading=size*1.23;if(lines.length*leading<h-56)break;size--;}while(size>14);
+ lines.forEach((l,i)=>ctx.fillText(l,35,28+i*leading));const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return new THREE.MeshBasicMaterial({map:t,toneMapped:false});
+}
+function passAmandaAliens(g,y){
+ // Central exhibition island with four faces; seven remaining works on dark surrounding walls.
+ const dark=material(0x171719,.96,0,{envMapIntensity:0});box(3.2,3.8,2.5,-2.2,y+1.9,-13,dark,{parent:g,shadow:false});
+ const slots=[[-2.2,-11.72,0],[-2.2,-14.28,Math.PI],[-3.83,-13,-Math.PI/2],[-.57,-13,Math.PI/2],[-8.75,-18.88,0],[-4.5,-18.88,0],[.1,-18.88,0],[4.5,-18.88,0],[-11.87,-15.6,Math.PI/2],[-11.87,-10.7,Math.PI/2],[7.12,-13.1,-Math.PI/2]];
+ alienArt.forEach((item,i)=>{const [x,z,r]=slots[i];const frame=artFrame(item,x,z,r,y,g,{room:'extra',maxW:2.35,maxH:2.55});if(i<4){const h=Math.min(2.55,2.35/item.ratio),w=h*item.ratio;box(w+.13,h+.13,.045,0,0,.011,new THREE.MeshBasicMaterial({color:0xc2cbca,toneMapped:false}),{parent:frame,shadow:false});}});
+ const card=makePlane(2.35,1.3,passTextCard(iKnowBio),3.7,y+2.35,-7.12,Math.PI,g);card.name='I KNOW YOU wall text';
+ const linkItem={artist:'Quietman',title:'I KNOW YOU — 2024 REMASTER',source:'https://quietmanmusic.bandcamp.com/track/i-know-you-2024-remaster',albumCover:true};
+ const link=makePlane(1.05,.48,passTextCard('Quietman\nI KNOW YOU — 2024 REMASTER\nListen on Bandcamp',640,300),3.7,y+1.2,-7.12,Math.PI,g);link.userData.externalLink=linkItem.source;targets.push(link);
+ // Small self-lit panels on the central block, no spotlights; backlit feel from colour-accurate art fronts.
+}
+async function passLoadCabinet(){
+ try{
+  const {OBJLoader}=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/OBJLoader.js');
+  const obj=await new OBJLoader(galleryLoadingManager).loadAsync(PASS_ASSETS+'stand_ts.obj');
+  const solid=material(0x4a4b47,.74,.15,{envMapIntensity:.12}),reflect=passCanvas(128,128),r=reflect.getContext('2d'),grad=r.createLinearGradient(0,0,128,128);grad.addColorStop(0,'rgba(215,232,230,.12)');grad.addColorStop(.38,'rgba(255,255,255,.025)');grad.addColorStop(.48,'rgba(235,247,246,.32)');grad.addColorStop(.65,'rgba(220,232,231,.05)');grad.addColorStop(1,'rgba(205,226,223,.12)');r.fillStyle=grad;r.fillRect(0,0,128,128);
+  const t=new THREE.CanvasTexture(reflect);t.colorSpace=THREE.SRGBColorSpace;
+  const glazing=mobileVisitor?new THREE.MeshBasicMaterial({map:t,transparent:true,opacity:.6,depthWrite:false,side:THREE.DoubleSide}):new THREE.MeshPhysicalMaterial({color:0xb6d0cc,transparent:true,opacity:.16,roughness:.13,metalness:.1,depthWrite:false,side:THREE.DoubleSide,envMapIntensity:.55});
+  obj.traverse(o=>{if(o.isMesh){o.material=o.name==='Box008'?glazing:solid;o.castShadow=false;o.receiveShadow=false;}});
+  const g=v9Place(obj,'Expressive Arts glass display cabinet',-4.55,0,4.25,{width:2.65},scene,'ground');
+  const b=new THREE.Box3().setFromObject(g),size=b.getSize(new THREE.Vector3()),center=b.getCenter(new THREE.Vector3());
+  // Small works laid face-up, with a slight readable incline, beneath the glazing.
+  expressiveArt.forEach((item,i)=>{
+   const col=i%7,row=Math.floor(i/7),maxW=.31,maxH=.47,hh=Math.min(maxH,maxW/item.ratio),ww=hh*item.ratio;
+   const m=new THREE.MeshBasicMaterial({map:passMap(item.src.split('/').pop()),toneMapped:false,side:THREE.DoubleSide});
+   const mesh=new THREE.Mesh(new THREE.PlaneGeometry(ww,hh),m);mesh.position.set(center.x+(col-3)*.355,b.min.y+size.y*.64,center.z+(row-.5)*.57);mesh.rotation.x=-Math.PI/2+.11;mesh.userData.item=item;mesh.name=item.title;scene.add(mesh);targets.push(mesh);
+  });
+  const bio=makePlane(.48,.30,passTextCard(expressiveBio),center.x,b.min.y+.38,b.max.z+.012,0);bio.userData.expressiveBio=true;targets.push(bio);
+ }catch(e){console.warn('Expressive Arts cabinet unavailable:',e);}
+}
+function passRoundArtwork(){
+ const g=new THREE.Group();g.name='Expressive Arts circular painting';g.position.set(8.27,LEVEL*2+2.03,2.855);g.rotation.y=Math.PI;scene.add(g);
+ const radius=.56,ring=new THREE.Mesh(new THREE.RingGeometry(radius,radius+.045,64),material(0x5e4936,.56,.14,{side:THREE.DoubleSide}));ring.position.z=.036;g.add(ring);
+ const tex=passMap('expressive-round-framed.webp');tex.repeat.set(.88,.88);tex.offset.set(.06,.06);
+ const face=new THREE.Mesh(new THREE.CircleGeometry(radius,64),new THREE.MeshBasicMaterial({map:tex,toneMapped:false}));face.position.z=.035;face.userData.item=expressiveRound;g.add(face);targets.push(face);
+}
+// Shared static artwork atlas: original art stays interactive on its own floor;
+// distant levels use just one unlit baked mesh per floor instead of many separate materials.
+function passBuildArtBakes(){
+ scene.updateMatrixWorld(true);
+ for(const floor of [0,1]){
+  const list=passArtFrames.filter(o=>o.floor===floor),cols=8,dim=256,rows=Math.ceil(list.length/cols);
+  if(!list.length)continue;
+  const c=passCanvas(cols*dim,rows*dim),ctx=c.getContext('2d'),v=[],uv=[],idx=[];
+  list.forEach(({item,g,w,h},i)=>{
+   const im=exhibitionTextures.get(item.src)?.texture.image;if(!im?.width)return;
+   const x=i%cols*dim,y=Math.floor(i/cols)*dim;
+   // Same size and position as each original, including frame outline.
+   const ar=w/h,ww=ar>1?dim-8:(dim-8)*ar,hh=ar>1?(dim-8)/ar:dim-8;
+   const px=x+(dim-ww)/2,py=y+(dim-hh)/2;
+   if(!item.poly){ctx.fillStyle='#534a3b';ctx.fillRect(px-2,py-2,ww+4,hh+4);}
+   ctx.drawImage(im,px,py,ww,hh);
+   const k=v.length/3,depth=.145;
+   for(const [xx,yy] of [[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]]){const p=new THREE.Vector3(xx,yy,depth).applyMatrix4(g.matrixWorld);v.push(p.x,p.y,p.z);}
+   uv.push(px/c.width,1-(py+hh)/c.height,(px+ww)/c.width,1-(py+hh)/c.height,(px+ww)/c.width,1-py/c.height,px/c.width,1-py/c.height);idx.push(k,k+1,k+2,k,k+2,k+3);
+  });
+  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.name='Mobile baked gallery artwork level '+floor;
+  const mat=new THREE.MeshBasicMaterial({map:tex,toneMapped:false,alphaTest:.1,side:THREE.FrontSide});
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();
+  const mesh=new THREE.Mesh(geo,mat);mesh.visible=false;mesh.userData.passArtBake=true;mesh.name='Mobile distant artwork wall bake level '+floor;scene.add(mesh);passArtBakes.push({mesh,floor});
+ }
+}
+function passSyncArtBakes(floor,muted){for(const b of passArtBakes)b.mesh.visible=!muted&&(b.floor===1&&floor===0&&room==='atrium'||b.floor===0&&floor===2);}
 
 start();
 
