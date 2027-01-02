@@ -4252,12 +4252,16 @@ function v9FountainWater(model){
 }
 function v9UpdateFountain(now){
  if(!v9Fountain||!camera)return;const f=v9Fountain,p=camera.position;
+ const near=level===0&&!liftTravel&&!isSaunaArea(p.x,p.z)&&p.distanceToSquared(f.bounds.center)<85*85;
+ if(!near){f.group.visible=false;f.lastVisibleTime=null;return}
+ camera.updateMatrixWorld(true);f.frustum.setFromProjectionMatrix(f.matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+ f.group.visible=f.frustum.intersectsSphere(f.bounds);
+ if(!f.group.visible){f.lastVisibleTime=null;return}
+ if(f.lastVisibleTime!=null)f.uniforms.time.value+=Math.min(.05,Math.max(0,(now-f.lastVisibleTime)*.001));
+ f.lastVisibleTime=now;
  v9FountainSpotPower.value=(.075+.925*nightAmount)*Math.sqrt(buildingLightLevel);
  f.lensMaterial.color.setRGB(1,.74,.43).multiplyScalar(.045+1.6*v9FountainSpotPower.value);
- const near=level===0&&!liftTravel&&!isSaunaArea(p.x,p.z)&&p.distanceToSquared(f.bounds.center)<85*85;
- if(!near){f.group.visible=false;return}camera.updateMatrixWorld(true);f.frustum.setFromProjectionMatrix(f.matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
- f.group.visible=near&&f.frustum.intersectsSphere(f.bounds);
- if(f.group.visible){f.uniforms.time.value=now*.001;f.uniforms.night.value=nightAmount}
+ f.uniforms.night.value=nightAmount;
 }
 function v9OutdoorBenches(source){
  for(const [x,z,rot,side] of [[-12.4,-39,-Math.PI/2,true],[12.1,-49,Math.PI/2,true],[-4.2,-55.2,Math.PI,false]]){
