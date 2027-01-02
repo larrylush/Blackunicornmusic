@@ -505,7 +505,7 @@ function exhibitionTexture(item,ready,failed){
  e.texture=textureLoader.load(item.src,t=>{
   if(mobileVisitor||lowRes)limitSceneTexture(t,720);
   t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());e.ready=true;for(const [cb] of e.callbacks)cb(t);e.callbacks.length=0;
- },undefined,()=>{e.failed=true;for(const [,cb] of e.callbacks)cb?.();e.callbacks.length=0});
+ },undefined,()=>{e.failed=true;crashNote('art texture failed',item.src);for(const [,cb] of e.callbacks)cb?.();e.callbacks.length=0});
  return e.texture;
 }
 // Trace the real outline in geometry as well as alpha: even viewed edge-on
@@ -523,7 +523,7 @@ function shapeArtwork(item,parent,w,h,depth,z=0){
 function artFrame(item,x,z,rot,floorOffset=0,parent=scene){
  if(!item)throw new Error('Unassigned exhibition artwork');
  const upper=floorOffset>0,basement=floorOffset<0,roomName=basement?'underground':upper?'upper':x<-10?'west':'north',y=(upper?2.45:basement?2.35:2.55)+floorOffset;
- const g=new THREE.Group();g.name=item.title;g.position.set(x,y,z);g.rotation.y=rot;parent.add(g);
+ const g=new THREE.Group();g.name=item.title;g.userData.exhibitionFloor=basement?-1:upper?1:0;g.position.set(x,y,z);g.rotation.y=rot;parent.add(g);
  artworkOrbits.push({x,z,y,rot,level:basement?-1:upper?1:0,room:roomName,kind:'wall',near:upper?3.7:5.0,min:upper?1.65:2.35,max:upper?2.55:3.75,arc:upper?.42:.50,title:item.title});
  const ratio=item.ratio||.75,maxW=upper?2.08:2.42,maxH=upper?2.12:2.42;
  const h=Math.min(maxH,maxW/ratio),w=h*ratio;
@@ -2490,7 +2490,7 @@ function basementGalleryFinishes(y,H){
  const plasterMap=amandaFinishTexture('assets/images/gallery-materials/amanda-plaster-v38.webp');
  const marbleMap=amandaFinishTexture(textureV1+'concrete.webp');
  const plaster=material(0xffffff,.91,0,{map:plasterMap,bumpMap:plasterMap,bumpScale:.035,envMapIntensity:.12,fog:false});
- const polished=new THREE.MeshPhysicalMaterial({color:0xffffff,map:marbleMap,roughness:.37,metalness:.015,clearcoat:.28,clearcoatRoughness:.34,envMapIntensity:.25,fog:false});
+ const polished=new THREE.MeshPhysicalMaterial({color:0xffffff,map:marbleMap,...(mobileVisitor?{emissive:0xffffff,emissiveMap:marbleMap,emissiveIntensity:.12}:{}),roughness:.37,metalness:.015,clearcoat:.28,clearcoatRoughness:.34,envMapIntensity:.25,fog:false});
  ugFloorLightUniform.value=buildingLightLevel;ugMarbleReflection=makeBasementMarbleReflection(y);
  polished.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,ugMarbleReflection.uniforms);
@@ -3853,7 +3853,7 @@ window.addEventListener('pagehide',()=>saveGalleryVisit(true));
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveGalleryVisit(true)});
 function currentGalleryRoom(){
  const p=camera.position;
- return liftTravel?'lift':stairProgress!==null?'stairs':level===-1?basementRoom(p.x,p.z):level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':isSaunaArea(p.x,p.z)?'sauna':p.z<-77?'meditation':!groundBuilding(p.x,p.z)?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium';
+ return liftTravel?'lift':stairProgress!==null?'stairs':level===-1?basementRoom(p.x,p.z):level===2?(ellipse(p.x,p.z,9.8,8.75)>1?'terrace':'library'):level?'upper':isSaunaArea(p.x,p.z)?'sauna':p.z<-77?'meditation':!(groundBuilding(p.x,p.z)||entranceInterior(p))?'garden':p.z>9?'cinema':p.x>10?'shop':p.x<-10?'west':p.z<-9?'north':'atrium';
 }
 // Stable room deep links; transient lift/stair states retain the last room URL.
 const roomSlugs={atrium:'atrium',north:'gallery-1',west:'gallery-2',shop:'gift-shop',cinema:'projection-dome',garden:'gardens',meditation:'meditation-garden',sauna:'sunleaf-sauna',upper:'upper-gallery',library:'library',terrace:'library-terrace',underground:'amanda-frank-exhibition',extra:'underground-gallery-2',theatre:'black-box-theatre',escape:'fire-escape'};
@@ -3947,7 +3947,7 @@ function isolateSaunaView(){
 const crashKey='elsewhere-dev-crash-v1';let crashHistory=[],previousCrashHistory=[],crashLast=0;
 try{previousCrashHistory=JSON.parse(localStorage.getItem(crashKey)||'[]');if(!Array.isArray(previousCrashHistory))previousCrashHistory=[]}catch{}
 function crashNote(event,detail='',elapsed=0){
- try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'9.1.33',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
+ try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'9.1.34',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
 }
 function installCrashReport(){
  const b=document.createElement('button');b.textContent='Crash report';b.style.cssText='position:fixed;top:8px;left:8px;z-index:2147483647;font:11px system-ui;padding:5px 8px;background:#222;color:white;border:1px solid #777;border-radius:5px;opacity:.85';
@@ -4003,7 +4003,7 @@ function residencyTrim(now){
  const pressure=tex>mobileTextureSoft||renderer.info.memory.geometries>=650;
  const over=tex>mobileTextureBudget,candidates=[];
  for(const [r,e] of residentResources){
-  if(e.evicted||now-e.last<(over&&r.isTexture?2500:pressure?8000:20000))continue;
+  if(e.evicted||activeFinishResources.has(r)||now-e.last<(over&&r.isTexture?2500:pressure?8000:20000))continue;
   if(regionalProtected.has(r)&&!(over&&r.isTexture&&now-e.last>8000))continue;
   if(r.isTexture&&(!r.image||r===scene.environment||r===scene.background))continue;
   if(r.isTexture||r.isBufferGeometry)candidates.push([r,e,resourceBytes(r)]);
@@ -4017,7 +4017,9 @@ function residencyTrim(now){
  if(count)crashNote('GPU cold eviction',count+' resources; estimated '+Math.round(bytes/1048576)+' MiB; total '+residencyEvicted);
  if(over&&tex>mobileTextureBudget)crashNote('texture budget pressure',Math.round(tex/1048576)+' MiB; target 128 MiB');
 }
-const exteriorInteriorMeshes=new Set();
+const exteriorInteriorMeshes=new Set(),activeFinishResources=new Set();
+function artworkFloor(o){for(let p=o;p;p=p.parent)if(Number.isInteger(p.userData.exhibitionFloor))return p.userData.exhibitionFloor;return null}
+function entranceInterior(p){return Math.abs(p.x)<2.55&&p.z>=-27.8&&p.z<=-26.8}
 const regionalMeshes=new Map(),regionalProtected=new Set();let regionalScan=0,lastSpatialZone='',protectedZone='',protectedScan=0;
 function renderStableGallery(){
  if(!mobileVisitor){renderer.render(scene,camera);return}
@@ -4041,14 +4043,18 @@ function renderStableGallery(){
  }
  const floor=liftVisibleFloor(),muted=[],closedRide=!!liftTravel&&liftDoorTime<.02;
  const exterior=room==='garden'||room==='meditation'||room==='sauna'||room==='terrace';
- const outsideShell=room==='garden'||room==='meditation'||room==='sauna';
+ const outsideShell=(room==='garden'||room==='meditation'||room==='sauna')&&!entranceInterior(camera.position);
  const zone=closedRide?'closed lift':outsideShell?'exterior shell':exterior?'exterior':String(floor);
  if(zone!==lastSpatialZone){lastSpatialZone=zone;crashNote('spatial zone',zone)}
  if(zone!==protectedZone||now-protectedScan>3000){
-  protectedZone=zone;protectedScan=now;regionalProtected.clear();
+  protectedZone=zone;protectedScan=now;regionalProtected.clear();activeFinishResources.clear();
   const protect=m=>{if(!m)return;for(const v of Object.values(m))if(v?.isTexture)regionalProtected.add(v);if(m.uniforms)for(const u of Object.values(m.uniforms))if(u?.value?.isTexture)regionalProtected.add(u.value)};
   scene.traverse(o=>{
    if(!o.geometry)return;
+   const af=artworkFloor(o);
+   const activeArt=!outsideShell&&af===floor;
+   const activeBasement=!outsideShell&&floor===-1&&o.layers.isEnabled(3);
+   if(activeArt||activeBasement){activeFinishResources.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])if(m)for(const v of Object.values(m))if(v?.isTexture)activeFinishResources.add(v);}
    if(outsideShell&&exteriorInteriorMeshes.has(o))return;
    const f=regionalMeshes.get(o);
    if(f!==undefined&&f!==floor&&(!liftTravel||f!==liftTravel.to))return;
@@ -4068,7 +4074,9 @@ function renderStableGallery(){
    hide(o);
   });
  }else for(const [o,f] of regionalMeshes){
-  if((exterior&&room!=='terrace')||f!==floor)hide(o);
+  const af=artworkFloor(o);
+  if(!outsideShell&&af===floor)continue;
+  if(outsideShell||(af!==null?af!==floor:f!==floor))hide(o);
  }
  if(outsideShell&&!closedRide)for(const o of exteriorInteriorMeshes)hide(o);
  try{renderer.render(scene,camera)}finally{for(const o of muted)o.visible=true}
