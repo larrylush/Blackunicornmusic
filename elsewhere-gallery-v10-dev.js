@@ -388,7 +388,7 @@ function pbrTexture(name,color=false){
 }
 function pbrSet(name){return {map:pbrTexture(name+'-color',true),normalMap:pbrTexture(name+'-normal'),roughnessMap:pbrTexture(name+'-roughness')}}
 function concreteMaterial(color,roughness,detail,side=THREE.FrontSide){
- const m=material(color,roughness,0,{...detail,normalScale:new THREE.Vector2(.29,.29),side,envMapIntensity:.30});m.userData.concrete=true;if(detail.map?.userData.wallFinish){m.userData.wallFinish=true;applyWallFinish(m)}return m;
+ const m=material(color,roughness,0,{...detail,normalScale:new THREE.Vector2(.29,.29),side,envMapIntensity:.30});m.userData.concrete=true;if(detail.map?.userData.wallFinish){m.userData.wallFinish=true;applyWallFinish(m)}return passSkylightMaterial(m);
 }
 function applyWallFinish(m){
  m.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
@@ -396,7 +396,40 @@ function applyWallFinish(m){
  `);for(const [chunk,v] of [['map_fragment','vMapUv'],['roughnessmap_fragment','vRoughnessMapUv'],['normal_fragment_maps','vNormalMapUv']]){const source=THREE.ShaderChunk[chunk];shader.fragmentShader=shader.fragmentShader.replace('#include <'+chunk+'>',source.replaceAll(v,'wallUV('+v+')'))}};
  m.customProgramCacheKey=()=> 'gallery-wall-interior-cast-v10';
 }
-function concreteClone(m){const c=m.clone();if(c.userData.wallFinish)applyWallFinish(c);return c}
+// Opaque wing walls must block sunlight even on the mobile no-shadow path.
+let passSunDirection=null;
+function passSkylightMaterial(m){
+ m.shadowSide=THREE.DoubleSide;
+ if(!passSunDirection)passSunDirection=new THREE.Vector3(0,1,0);
+ const previous=m.onBeforeCompile,cache=m.customProgramCacheKey();
+ m.onBeforeCompile=function(shader,renderer){
+  previous.call(this,shader,renderer);
+  shader.uniforms.uWingSun={value:passSunDirection};
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWingWorld;').replace('#include <begin_vertex>','#include <begin_vertex>\nvWingWorld=(modelMatrix*vec4(transformed,1.0)).xyz;');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
+  varying vec3 vWingWorld;uniform vec3 uWingSun;
+  float wingSkylight(vec3 p){
+   if(p.y<-.05||p.y>9.75)return 1.;
+   vec2 c=vec2(0.,-18.);
+   if(abs(p.z)<=9.03&&p.x<-9.97&&p.x>=-30.03)c=vec2(-20.,0.);
+   else if(abs(p.z)<=9.03&&p.x>9.97&&p.x<=30.03)c=vec2(20.,0.);
+   else if(abs(p.x)>10.03||p.z< -27.03||p.z> -8.97)return 1.;
+   if(uWingSun.y<=.001)return 0.;
+   vec2 o=vec2((p.x-c.x)/10.,(p.y-7.18)/2.55);
+   vec2 d=vec2(uWingSun.x/10.,uWingSun.y/2.55);
+   float A=dot(d,d),B=dot(o,d),C=dot(o,o)-1.;
+   float h=B*B-A*C;if(h<0.)return 0.;
+   float t=(-B+sqrt(h))/A;if(t<-.02)return 0.;
+   vec3 hit=p+t*uWingSun;
+   return (1.-smoothstep(3.00,3.10,abs(hit.x-c.x)))*(1.-smoothstep(8.90,9.0,abs(hit.z-c.y)))*step(7.18,hit.y);
+  }`);
+  const chunk=THREE.ShaderChunk.lights_fragment_begin;
+  shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',chunk.replace(/getDirectionalLightInfo\s*\(\s*directionalLight\s*,\s*directLight\s*\)\s*;/,'$& directLight.color *= wingSkylight(vWingWorld);'));
+ };
+ m.customProgramCacheKey=()=>cache+'-skylight-10.1.2';
+ return m;
+}
+function concreteClone(m){const c=m.clone();if(c.userData.wallFinish)applyWallFinish(c);return passSkylightMaterial(c)}
 function uvScale(geometry,w,h){const uv=geometry.attributes.uv;if(uv)for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*w*.55,uv.getY(i)*h*.55);return geometry}
 function architecturalEnvironment(){
  // A restrained architectural reflection environment (not a fake 2D room image).
@@ -1550,6 +1583,7 @@ function buildSunleaf(){
      }
     }else quad(p,q,len,len+d,z0,z1)
    }len+=d}
+  if(mat===innerMat)for(let i=0;i<uv.length;i++)uv[i]*=3;
   return surface(v,idx,mat,uv,true,root)
  };
  const face=(pts,z,mat,holes=[],repeat=1)=>{
@@ -1660,7 +1694,8 @@ function buildSunleaf(){
   add(.04,.23,.24,sx+.36,.56,sz,steel);add(.085,.025,.15,sx+.405,.57,sz,black);
  // Timber privacy panels and climbing greenery wrap around the retreat.
  // Keep the entire front entry and existing bench exits clear.
- const fenceSlatTexture=saunaTimberTexture(['#85705e','#8d7865','#796653','#907b66'],15);
+ const fenceSlatTexture=innerMat.map;
+ const fencePine=material(0xffffff,.9,0,{map:fenceSlatTexture,side:THREE.DoubleSide,envMapIntensity:.12});
  // Photo-cutout trellis panels use three shared alpha-tested materials.
  // The existing timber posts, rails and collision boundaries remain.
  const trellisMats=['ivy','dense','flowers'].map(id=>material(0xffffff,.91,0,{map:surfaceMap('sauna-trellis-'+id,()=>null,false),alphaTest:.40,side:THREE.DoubleSide,envMapIntensity:.12}));
@@ -1668,7 +1703,11 @@ function buildSunleaf(){
   const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;root.add(g);const height=2.28,lo=-length/2,hi=length/2;
   for(const xx of [lo+.04,hi-.04])add(.13,height+.13,.14,xx,height/2+.065,0,screen,g);
   for(const yy of [.22,height-.04])add(length,.105,.12,0,yy,0,screen,g);
-  if(!trellis){const m=screen.clone();m.map=fenceSlatTexture;m.normalMap=null;m.roughnessMap=null;m.color.set(0xffffff);m.side=THREE.DoubleSide;const p=new THREE.Mesh(new THREE.PlaneGeometry(length-.14,height-.31),m);p.position.set(0,height/2+.08,0);p.receiveShadow=true;g.add(p)}
+  if(!trellis){const geo=new THREE.PlaneGeometry(length-.14,height-.31),u=geo.attributes.uv;
+   // Three adjacent original photographic panels per bay at roughly full height.
+   const offset=(Math.abs(Math.round(x*11+z*7))%4)/6;
+   for(let i=0;i<u.count;i++)u.setX(i,offset+u.getX(i)*.5);
+   const p=new THREE.Mesh(geo,fencePine);p.name='Photographic pine privacy panel';p.position.set(0,height/2+.08,0);p.receiveShadow=true;g.add(p)}
   else{
    const count=length>1.5?2:1,span=(length-.14)/count,h=height-.31;
    const variant=Math.abs(Math.round((x+10)*11)+Math.round((z+10)*7))%trellisMats.length;
@@ -2720,11 +2759,11 @@ function buildDome(){
  // The optical and outer shells share the same doorway cut-out. The original
  // entrance is recessed behind the dome wall, with no freestanding frame.
  const radius=r-.055,entryHeight=3.63;
- function domeSurface(rad,fullWall,half=null){
+ function domeSurface(rad,fullWall,quadrant=null){
   const gap=Math.asin(2.6/rad),doorStart=Math.PI*1.5-gap,doorEnd=Math.PI*1.5+gap;
   const azimuths=Array.from({length:81},(_,i)=>i*Math.PI*2/80);
   azimuths.push(doorStart,doorEnd);azimuths.sort((a,b)=>a-b);
-  const angles=azimuths.filter((a,i)=>(i===0||Math.abs(a-azimuths[i-1])>1e-8)&&(half===null||a>=half*Math.PI-1e-8&&a<=(half+1)*Math.PI+1e-8)),stride=angles.length;
+  const angles=azimuths.filter((a,i)=>(i===0||Math.abs(a-azimuths[i-1])>1e-8)&&(quadrant===null||a>=quadrant*Math.PI/2-1e-8&&a<=(quadrant+1)*Math.PI/2+1e-8)),stride=angles.length;
   const cutoff=Math.acos((entryHeight-base)/rad),polar=Array.from({length:41},(_,i)=>i*Math.PI/80);
   polar.push(cutoff);polar.sort((a,b)=>a-b);
   const p=[],uv=[],indices=[];
@@ -2743,9 +2782,12 @@ function buildDome(){
   }
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(p,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(indices);geo.computeVertexNormals();geo.computeBoundingSphere();return geo
  }
- for(const half of [0,1]){
-  const domeShell=new THREE.Mesh(domeSurface(r+.15,true,half),outer);domeShell.position.set(0,base,z);domeShell.castShadow=true;domeShell.receiveShadow=true;domeShell.name='Weathered dome half '+(half+1);scene.add(domeShell);normalizedSurfaceUV(domeShell);
-  // Analytic outward normals keep the two halves smooth along the shared vertical seam.
+ const domeGranite=exteriorFinish('dome',THREE.FrontSide);
+ for(const quadrant of [0,1,2,3]){
+  const domeShell=new THREE.Mesh(domeSurface(r+.15,true,quadrant),domeGranite);domeShell.position.set(0,base,z);domeShell.castShadow=true;domeShell.receiveShadow=true;domeShell.name='Weathered dome quadrant '+(quadrant+1);scene.add(domeShell);normalizedSurfaceUV(domeShell);
+  // Mirror alternate quadrants for continuous texture edges; the film stays on one continuous optical shell.
+  if(quadrant%2){const u=domeShell.geometry.attributes.uv;for(let i=0;i<u.count;i++)u.setX(i,1-u.getX(i));u.needsUpdate=true;}
+  // Analytic outward normals keep all four quadrants smooth along the seams.
   const p=domeShell.geometry.attributes.position,n=domeShell.geometry.attributes.normal,normal=new THREE.Vector3();for(let i=0;i<p.count;i++){normal.set(p.getX(i),Math.max(0,p.getY(i)),p.getZ(i)).normalize();n.setXYZ(i,normal.x,normal.y,normal.z);}n.needsUpdate=true;
  }
  const screenGeo=domeSurface(radius,true);
@@ -3023,7 +3065,7 @@ function exteriorFinish(kind='trim',side=THREE.DoubleSide){
  const key=kind+':'+side;if(weatheredFinish[key])return weatheredFinish[key];
  const mapKey=kind+':map';let map=weatheredFinish[mapKey];
  if(!map){map=passGraniteMap(kind);map.colorSpace=THREE.SRGBColorSpace;if(kind==='trim')map.wrapS=map.wrapT=THREE.MirroredRepeatWrapping;map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());weatheredFinish[mapKey]=map;}
- return weatheredFinish[key]=material(0xffffff,.98,0,{map,side,envMapIntensity:0});
+ return weatheredFinish[key]=material(0xffffff,.98,0,{map,side,shadowSide:THREE.DoubleSide,envMapIntensity:0});
 }
 function directionalExterior(nx,nz,side=THREE.DoubleSide){return exteriorFinish(nz<-.5?'north':nz>.5?'south':'east-west',side);}
 function twoSidedFacade(v,idx,uv,nx,nz,front){const outer=surface(v,idx,directionalExterior(nx,nz,front?THREE.FrontSide:THREE.BackSide),uv);const inner=concreteClone(wall);inner.side=front?THREE.BackSide:THREE.FrontSide;const lining=new THREE.Mesh(outer.geometry,inner);lining.receiveShadow=true;scene.add(lining);return outer;}
@@ -3634,7 +3676,7 @@ function setTimeOfDay(hour){
  const twilight=Math.max(0,1-Math.abs(alt)/.38);
  const dir=new THREE.Vector3(Math.cos(theta)*.88,Math.max(-.25,alt),-.42).normalize();
  if(skyUniforms){skyUniforms.uDay.value=daylight;skyUniforms.uTwilight.value=twilight;skyUniforms.uSunDir.value.copy(dir);skyUniforms.uMoonDir.value.set(Math.cos(theta+Math.PI)*.88,Math.max(-.25,Math.sin(theta+Math.PI)),-.42).normalize()}
- if(sunLight){sunLight.position.copy(dir).multiplyScalar(44).add(new THREE.Vector3(0,5,-12));sunLight.position.y=Math.max(4,sunLight.position.y);sunBaseIntensity=2.3*THREE.MathUtils.smoothstep(alt,-.04,.5);sunLight.intensity=sunBaseIntensity;sunLight.color.setRGB(1,.89+.10*daylight,.72+.24*daylight);sunLight.castShadow=alt>-.025}
+ if(sunLight){sunLight.position.copy(dir).multiplyScalar(44).add(new THREE.Vector3(0,5,-12));sunLight.position.y=Math.max(4,sunLight.position.y);sunBaseIntensity=2.3*THREE.MathUtils.smoothstep(alt,-.04,.5);sunLight.intensity=sunBaseIntensity;sunLight.color.setRGB(1,.89+.10*daylight,.72+.24*daylight);sunLight.castShadow=alt>-.025;if(passSunDirection)passSunDirection.copy(sunLight.position).sub(sunLight.target.position).normalize()}
  if(ambientLight){ambientLight.intensity=.32+1.38*daylight;ambientLight.color.setRGB(.42+.49*daylight,.55+.40*daylight,.85+.15*daylight);ambientLight.groundColor.setRGB(.17+.49*daylight,.19+.44*daylight,.25+.33*daylight)}
  applyBuildingLights();activeLightLevel='';updateLightVisibility();updateAmbience(0);
  if(glass){glass.color.setRGB(.70+.15*daylight,.78+.17*daylight,.79+.17*daylight);glass.emissive=new THREE.Color(0xffcf88);glass.emissiveIntensity=.20*nightAmount}
@@ -4062,7 +4104,7 @@ function isolateSaunaView(){
 const crashKey='elsewhere-dev-crash-v1';let crashHistory=[],previousCrashHistory=[],crashLast=0;
 try{previousCrashHistory=JSON.parse(localStorage.getItem(crashKey)||'[]');if(!Array.isArray(previousCrashHistory))previousCrashHistory=[]}catch{}
 function crashNote(event,detail='',elapsed=0){
- try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'10.1.1',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
+ try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'10.1.2',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
 }
 function installCrashReport(){
  const b=document.createElement('button');b.textContent='Report a crash';b.className='pill';b.hidden=true;b.style.cssText='margin-top:12px;user-select:none;-webkit-user-select:none;touch-action:manipulation';const loading=$('loading');loading.firstElementChild.append(b);
@@ -4642,7 +4684,7 @@ function passCanvas(w,h){const c=document.createElement('canvas');c.width=w;c.he
 function passGraniteMap(kind){
  const c=passCanvas(32,32),ctx=c.getContext('2d');ctx.fillStyle='#a5a59d';ctx.fillRect(0,0,32,32);
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
- const regions={north:[8,2,961,650],south:[984,2,959,650],'east-west':[984,20,959,630],trim:[1311,711,205,177]};
+ const regions={north:[8,2,961,650],south:[984,2,959,650],'east-west':[984,20,959,630],dome:[984,20,959,630],trim:[1311,711,205,177]};
  const rect=regions[kind]||regions.trim;
  const update=im=>{const [x,y,w,h]=rect,scale=Math.min(1,(mobileVisitor||lowRes?640:1024)/Math.max(w,h));c.width=Math.round(w*scale);c.height=Math.round(h*scale);c.getContext('2d').drawImage(im,x,y,w,h,0,0,c.width,c.height);t.needsUpdate=true;};
  if(passGraniteSource?.image?.width)update(passGraniteSource.image);else passGraniteRequests.push(update);
@@ -4652,7 +4694,7 @@ function passGraniteMap(kind){
 function passSaunaPine(inner){
  const c=passCanvas(mobileVisitor?768:1536,mobileVisitor?512:768),ctx=c.getContext('2d');
  const fallback=saunaInteriorTimberTexture(inner);ctx.drawImage(fallback.image,0,0,c.width,c.height);fallback.dispose();
- const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.MirroredRepeatWrapping;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
  for(let i=0;i<6;i++)textureLoader.load(PASS_ASSETS+'sauna-pine-panel-'+(i+1)+'.webp',src=>{ctx.drawImage(src.image,Math.round(c.width*i/6),0,Math.round(c.width*(i+1)/6)-Math.round(c.width*i/6),c.height);t.needsUpdate=true;src.dispose()});
  return t;
 }
@@ -4749,7 +4791,9 @@ async function passLoadCabinet(){
 }
 function passRoundArtwork(){
  const g=new THREE.Group();g.name='Expressive Arts circular painting';g.position.set(8.27,LEVEL*2+2.03,2.855);g.rotation.y=Math.PI;scene.add(g);
- const radius=.56,ring=new THREE.Mesh(new THREE.RingGeometry(radius,radius+.045,64),material(0x5e4936,.56,.14,{side:THREE.DoubleSide}));ring.position.z=.036;g.add(ring);
+ const radius=.56,profile=[[radius-.003,.016],[radius-.003,.048],[radius+.007,.060],[radius+.035,.060],[radius+.045,.050],[radius+.045,.016],[radius-.003,.016]].map(([r,z])=>new THREE.Vector2(r,z));
+ const ringGeo=new THREE.LatheGeometry(profile,48).rotateX(Math.PI/2);
+ const ring=new THREE.Mesh(ringGeo,material(0xb8754d,.37,.73,{side:THREE.DoubleSide,envMapIntensity:.65}));ring.name='Bevelled copper circular frame';ring.receiveShadow=true;g.add(ring);
  const tex=passMap('expressive-round-framed.webp');tex.repeat.set(.88,.88);tex.offset.set(.06,.06);
  const face=new THREE.Mesh(new THREE.CircleGeometry(radius,64),new THREE.MeshBasicMaterial({map:tex,toneMapped:false}));face.position.z=.035;face.userData.item=expressiveRound;g.add(face);targets.push(face);
 }
