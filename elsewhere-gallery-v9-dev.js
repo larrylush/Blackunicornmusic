@@ -1,5 +1,8 @@
 const $=id=>document.getElementById(id);
 const mobileVisitor=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
+// Mobile texture memory diagnostic: cap image textures before GPU upload.
+if(mobileVisitor){const loadTexture=THREE.TextureLoader.prototype.load;THREE.TextureLoader.prototype.load=function(url,onLoad,onProgress,onError){return loadTexture.call(this,url,t=>{try{limitSceneTexture(t,1024)}catch(e){console.warn('Mobile texture resize skipped',e)}onLoad?.(t)},onProgress,onError)};}
+
 const visitKey='elsewhere-gallery-v9-visit-v2';
 let lowRes=matchMedia('(pointer:coarse)').matches;
 try{const saved=localStorage.getItem('elsewhere-low-res');if(saved!==null)lowRes=saved==='1'}catch{}
@@ -4265,7 +4268,7 @@ async function loadV9Assets(){
  v9TheatrePanels();let Loader;try{Loader=(await import('https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/GLTFLoader.js')).GLTFLoader}catch(e){console.warn('V9 model loader unavailable',e);v9OutdoorBenches(null);return}
  const loader=new Loader(galleryLoadingManager),names=['sculpture-v91','lift-panel','atrium-table','library-table-v91','plants','fountain','atrium-bench-v912','park-bench-v913'];
  const results=await Promise.allSettled(names.map(async n=>[n,(await loader.loadAsync(V9_ASSETS+n+'.glb')).scene]));
- const assets={};results.forEach((v,i)=>{if(v.status==='fulfilled')assets[v.value[0]]=v.value[1];else{v9ModelWarnings.push(names[i]);console.warn('V9 model unavailable',names[i],v.reason)}});
+ const assets={};results.forEach((v,i)=>{if(v.status==='fulfilled'){assets[v.value[0]]=v.value[1];if(mobileVisitor)v.value[1].traverse(o=>{for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m)for(const t of Object.values(m))if(t?.isTexture)try{limitSceneTexture(t,1024)}catch(e){console.warn('Mobile model texture resize skipped',e)}});}else{v9ModelWarnings.push(names[i]);console.warn('V9 model unavailable',names[i],v.reason)}});
  const use=(key,fn)=>{try{if(assets[key])fn(assets[key]);}catch(e){v9ModelWarnings.push(key);console.warn('V9 model placement skipped',key,e)}};
  use('sculpture-v91',a=>{
   // True centre, 1.05m above the upper gallery floor. Slender members
