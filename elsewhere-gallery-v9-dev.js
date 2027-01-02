@@ -304,6 +304,7 @@ window.__galleryMusic={
 function mobileSaunaJump(inside){stopGuidedWalk();clearMovement();level=0;escapeActive=false;stairProgress=null;const p=inside?saunaWorld(0,-1.7):{x:0,z:-30.5};camera.position.set(p.x,1.68+terrainHeight(p.x,p.z),p.z);yaw=inside?Math.PI:0;pitch=0;camera.rotation.set(pitch,yaw,0,'YXZ');saunaDoorHeld=inside;saunaDoorManual=false;saunaDoorOpen=0;activeLightLevel='';lastLibraryLighting=-1;setRoom(currentGalleryRoom());saveGalleryVisit(true);}
 function goRoom(n){if(journeyStarting)cancelJourneyStart(true);if(n==='meditation'&&MEDITATION_GARDEN_CUT){enterMeditationGarden();return}if(!camera||liftTravel)return;closeMobileMenus();clearMovement();standUp();const d=guideDestination(n);if(!d)return;
  if(mobileVisitor&&n==='sauna'){mobileSaunaJump(true);return}if(mobileVisitor&&isSaunaArea(camera.position.x,camera.position.z)){mobileSaunaJump(false);if(n==='garden')return;}
+ if(mobileVisitor){stopGuidedWalk();stairProgress=null;syncRoomURL(n);restoreRoomLink();prepareGalleryView(performance.now());saveGalleryVisit(true);return;}
  if(stairProgress!==null){showGuideStatus('Finish the stairs before selecting a room');return}
  guidedWalk={name:n,floor:d.floor,point:d.point,phase:'plan',path:null,index:0,blocked:0};planGuidedLeg();
 }
@@ -1698,7 +1699,7 @@ function updateSunleaf(dt){
   const enabled=visible&&power>.001&&(outside?!inside&&(l.kind==='exterior'||near):near);l.light.intensity=enabled?power:0;l.light.visible=enabled;
   if(l.kind==='mood')l.light.color.set(mood)
  }
- const control=$('sauna-controls');if(control)control.hidden=!inside;const doorButton=$('sauna-door-toggle');if(doorButton){doorButton.textContent=saunaDoorManual||(!saunaDoorHeld&&saunaDoorOpen>.68)?'Close door':'Open door';doorButton.disabled=!!journey;}
+ if(inside&&!journey&&!journeyStarting&&journeyWarmAudio.size===0){warmJourneyAudio('astral');warmJourneyAudio('elements')}else if(!inside&&journeyWarmAudio.size){for(const a of journeyWarmAudio.values()){a.removeAttribute('src');a.load()}journeyWarmAudio.clear()}const control=$('sauna-controls');if(control)control.hidden=!inside;const doorButton=$('sauna-door-toggle');if(doorButton){doorButton.textContent=saunaDoorManual||(!saunaDoorHeld&&saunaDoorOpen>.68)?'Close door':'Open door';doorButton.disabled=!!journey;}
 }
 
 let gardenNature=null;
