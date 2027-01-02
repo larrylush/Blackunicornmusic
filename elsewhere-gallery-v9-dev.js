@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id);
 const mobileVisitor=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
 // Mobile texture memory diagnostic: cap image textures before GPU upload.
-if(mobileVisitor){const loadTexture=THREE.TextureLoader.prototype.load;THREE.TextureLoader.prototype.load=function(url,onLoad,onProgress,onError){return loadTexture.call(this,url,t=>{try{limitSceneTexture(t,1024)}catch(e){console.warn('Mobile texture resize skipped',e)}onLoad?.(t)},onProgress,onError)};}
+
 
 const visitKey='elsewhere-gallery-v9-visit-v2';
 let lowRes=matchMedia('(pointer:coarse)').matches;
@@ -3972,6 +3972,7 @@ async function start(){
   galleryProgress(5,'Starting the gallery…');
   try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js')}catch{THREE=await import('https://unpkg.com/three@0.160.1/build/three.module.js')}
   galleryProgress(12,'Loading the shop catalogue…');const products=await getProducts();
+  if(mobileVisitor){const loadTexture=THREE.TextureLoader.prototype.load;THREE.TextureLoader.prototype.load=function(url,onLoad,onProgress,onError){return loadTexture.call(this,url,t=>{try{limitSceneTexture(t,1024)}catch(e){console.warn('Mobile texture resize skipped',e)}onLoad?.(t)},onProgress,onError)};}
   renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
   const manager=new THREE.LoadingManager();galleryLoadingManager=manager;let assetErrors=0,resolveAssets;const assetsReady=new Promise(r=>resolveAssets=r);
   manager.onProgress=(_url,loaded,total)=>galleryProgress(32+44*loaded/Math.max(1,total),'Loading artwork and materials…');
