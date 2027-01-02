@@ -894,17 +894,17 @@ function queueShopTexture(src,ready,failed){
  shopImageQueue.push(done=>{
   countStartupAssets(0,0,src,1);let settled=false;const finish=(texture)=>{
    if(settled){texture?.dispose();return}settled=true;clearTimeout(timer);
-   entry.texture=texture;entry.failed=!texture;
+   entry.texture=texture;entry.failed=!texture;if(!texture&&!started)startupAssetFailures.add(src);
    for(const [ok,fail] of entry.callbacks){try{texture?ok(texture):fail?.()}catch(error){console.warn('Retail image unavailable',error)}}
    entry.callbacks.length=0;countStartupAssets(0,1,src,-1);done();
   };
-  const timer=setTimeout(()=>finish(null),15000);
-  shopTextureLoader.load(src,t=>{
+  const timer=setTimeout(()=>finish(null),90000);
+  let attempts=0;const tryImage=()=>{attempts++;shopTextureLoader.load(src,t=>{
    try{
     limitSceneTexture(t,mobileVisitor||lowRes?512:1024);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
-    if(!started&&renderer.initTexture)renderer.initTexture(t);finish(t);
+    finish(t);
    }catch(error){t.dispose();finish(null)}
-  },undefined,()=>finish(null));
+  },undefined,()=>{if(!settled&&attempts<2)setTimeout(tryImage,400);else finish(null)});};tryImage();
  });
 }
 function wrappedShelfProduct(parent,p,x,y,depth){
@@ -2759,10 +2759,6 @@ function ensureUnderground(){
  }
  if(undergroundRoot.parent!==scene)scene.add(undergroundRoot);
 }
-function warmUndergroundInBackground(){
- if(undergroundRoot||!started)return;
- try{ensureUnderground();scene.remove(undergroundRoot);ugBuildPrimed=true;}catch(e){console.warn('Basement background preparation unavailable',e);}
-}
 function updateUnderground(){
  const p=camera.position,nearExit=level===0&&escapeGroundZone(p.x,p.z)&&p.x>UG.stair.x0+.25&&p.x<UG.stair.x1-.25&&p.z>=UG.stair.z0-2.9&&p.z<=UG.stair.z0+.25,needed=nearExit||level===-1||!!(liftTravel&&(liftTravel.from===-1||liftTravel.to===-1));
  if(needed&&!undergroundRoot&&!ugBuildPrimed){ugBuildPrimed=true;markRenderBusy(450);return {pending:true,nearExit,needed};}
@@ -4153,11 +4149,11 @@ function isolateSaunaView(){
 const crashKey='elsewhere-dev-crash-v1';let crashHistory=[],previousCrashHistory=[],crashLast=0;
 try{previousCrashHistory=JSON.parse(localStorage.getItem(crashKey)||'[]');if(!Array.isArray(previousCrashHistory))previousCrashHistory=[]}catch{}
 function crashNote(event,detail='',elapsed=0){
- try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'10.2.1',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
+ try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'10.2.2',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
 }
 function installCrashReport(){
  const b=document.createElement('button');b.textContent='Report a crash';b.className='pill';b.hidden=true;b.style.cssText='margin-top:12px;user-select:none;-webkit-user-select:none;touch-action:manipulation';const loading=$('loading');loading.firstElementChild.append(b);
- b.onclick=()=>{const entries=[...previousCrashHistory.slice(-8),...crashHistory.slice(-4)].map(({at,build,event,detail,room,floor,textures,geometries,frameMs})=>({at,build,event,detail:String(detail||'').slice(0,100),room,floor,textures,geometries,frameMs}));const report=JSON.stringify({browser:navigator.userAgent,entries});location.href='mailto:blackunirecords@gmail.com?subject='+encodeURIComponent('Elsewhere crash report V10.0.6')+'&body='+encodeURIComponent(report)};
+ b.onclick=()=>{const entries=[...previousCrashHistory.slice(-8),...crashHistory.slice(-4)].map(({at,build,event,detail,room,floor,textures,geometries,frameMs})=>({at,build,event,detail:String(detail||'').slice(0,100),room,floor,textures,geometries,frameMs}));const report=JSON.stringify({browser:navigator.userAgent,entries});location.href='mailto:blackunirecords@gmail.com?subject='+encodeURIComponent('Elsewhere crash report V10.2.2')+'&body='+encodeURIComponent(report)};
  const sync=()=>{const hide=loading.hidden||!(/restor|WebGL|failed/i.test($('load-status').textContent));if(b.hidden!==hide)b.hidden=hide};new MutationObserver(sync).observe(loading,{attributes:true,childList:true,subtree:true,characterData:true});sync();
 }
 window.addEventListener('error',e=>crashNote('error',e.message));window.addEventListener('unhandledrejection',e=>crashNote('rejection',e.reason));window.addEventListener('pagehide',()=>crashNote('pagehide'));document.addEventListener('visibilitychange',()=>crashNote('visibility',document.visibilityState));
@@ -4175,12 +4171,28 @@ const budgetSized=new WeakMap();
 function budgetTexture(t){
  if(!t||t.isRenderTargetTexture||t.isVideoTexture||t.isDepthTexture||t.isCompressedTexture||t.isDataTexture||t.isCubeTexture)return;
  const im=t.image;if(!im?.width||!im?.height||budgetSized.get(t)===im)return;
- try{if(Math.max(im.width,im.height)>768)limitSceneTexture(t,768);budgetSized.set(t,t.image)}catch{}
+ try{if(!t.name&&im.src)t.name=im.src.split('/').pop();const cap=t.userData.mobileDistantArtAtlas?1536:768;if(Math.max(im.width,im.height)>cap)limitSceneTexture(t,cap);budgetSized.set(t,t.image)}catch{}
 }
-function touchMaterialMaps(m,now){
+function visitMaterialTextures(m,visit){
  if(!m)return;
- for(const v of Object.values(m))if(v?.isTexture){budgetTexture(v);touchResident(v,now)}
- if(m.uniforms)for(const u of Object.values(m.uniforms))if(u?.value?.isTexture){budgetTexture(u.value);touchResident(u.value,now)}
+ const walk=v=>{if(v?.isTexture)visit(v);else if(Array.isArray(v))for(const t of v)walk(t);};
+ for(const v of Object.values(m))walk(v);
+ if(m.uniforms)for(const u of Object.values(m.uniforms))walk(u?.value);
+}
+function touchMaterialMaps(m,now){visitMaterialTextures(m,t=>{budgetTexture(t);touchResident(t,now)});}
+function prepareMobileAssetInventory(root){
+ const textures=new Set(),geometries=new Set();if(!mobileVisitor||!root)return {textures:0,geometries:0};
+ root.traverse(o=>{
+  if(o.geometry)geometries.add(o.geometry);
+  for(const m of [...(Array.isArray(o.material)?o.material:[o.material]),o.customDepthMaterial,o.customDistanceMaterial])
+   visitMaterialTextures(m,t=>textures.add(t));
+ });
+ for(const t of textures)budgetTexture(t);
+ // Hooks track actual use, including new posters, cabinet, floor bakes,
+ // granite/sauna maps, relief artwork, models and custom shader uniform maps.
+ // Do not falsely count CPU-only assets as GPU resident.
+ residencyPrepare(performance.now(),root);
+ return {textures:textures.size,geometries:geometries.size};
 }
 function residencyPrepare(now,root=null){
  if(!mobileVisitor)return;
@@ -4196,7 +4208,7 @@ function residencyPrepare(now,root=null){
  }
 }
 function resourceBytes(r){
- if(r.isTexture){const im=r.image;if(!im||!im.width||!im.height)return 0;return im.width*im.height*4*(r.generateMipmaps?4/3:1)}
+ if(r.isTexture){const images=Array.isArray(r.image)?r.image:[r.image];return images.reduce((n,im)=>n+(im?.width&&im?.height?(im.data?.byteLength||im.width*im.height*4):0),0)*(r.generateMipmaps?4/3:1)}
  if(r.isBufferGeometry){const seen=new Set();let n=0;for(const a of [...Object.values(r.attributes),r.index]){const arr=a?.array||a?.data?.array;if(arr&&!seen.has(arr)){seen.add(arr);n+=arr.byteLength}}return n}return 0
 }
 function residencyStats(){
@@ -4263,14 +4275,14 @@ function renderStableGallery(view=camera,preparing=false){
  if(zone!==lastSpatialZone){lastSpatialZone=zone;crashNote('spatial zone',zone)}
  if(zone!==protectedZone||now-protectedScan>3000){
   protectedZone=zone;protectedScan=now;regionalProtected.clear();activeFinishResources.clear();
-  const protect=m=>{if(!m)return;for(const v of Object.values(m))if(v?.isTexture)regionalProtected.add(v);if(m.uniforms)for(const u of Object.values(m.uniforms))if(u?.value?.isTexture)regionalProtected.add(u.value)};
+  const protect=m=>visitMaterialTextures(m,t=>regionalProtected.add(t));
   scene.traverse(o=>{
    if(!o.geometry)return;
    for(let p=o;p;p=p.parent)if(!p.visible)return;
    const af=artworkFloor(o);
    const activeArt=!outsideShell&&af===floor;
    const activeBasement=!outsideShell&&floor===-1&&o.layers.isEnabled(3);
-   if(activeArt||activeBasement){activeFinishResources.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])if(m)for(const v of Object.values(m))if(v?.isTexture)activeFinishResources.add(v);}
+   if(activeArt||activeBasement){activeFinishResources.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])visitMaterialTextures(m,t=>activeFinishResources.add(t));}
    if(outsideShell&&exteriorInteriorMeshes.has(o))return;
    const f=regionalMeshes.get(o);
    if(f!==undefined&&f!==floor&&(!liftTravel||f!==liftTravel.to))return;
@@ -4315,7 +4327,7 @@ function prepareLibraryRoofBakes(){
   for(const [l] of interiorLights){if(l.parent===liftCabin)continue;lights.push([l,l.visible]);const p=l.getWorldPosition(new THREE.Vector3());l.visible=p.y>0&&p.y<LEVEL&&!l.userData.noLiveLight;}
   const c=new THREE.OrthographicCamera(-10,10,9,-9,.02,7.23);c.position.set(x,7.17,z);c.up.set(0,0,-1);c.lookAt(x,0,z);c.layers.set(0);c.updateMatrixWorld(true);
   renderer.shadowMap.needsUpdate=false;renderer.setRenderTarget(target);renderer.clear();renderer.render(scene,c);
-  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(19.96,17.96),new THREE.MeshBasicMaterial({map:target.texture,depthWrite:true}));mesh.rotation.x=-Math.PI/2;mesh.position.set(x,.045,z);mesh.name='Baked lower gallery view from library skylights';mesh.visible=library;mesh.userData.libraryRoofBake=true;scene.add(mesh);libraryRoofBakes.push({mesh,target});target=null;
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(19.96,17.96),new THREE.MeshBasicMaterial({map:target.texture,depthWrite:true}));mesh.rotation.x=-Math.PI/2;mesh.position.set(x,.045,z);mesh.name='Baked lower gallery view from library skylights';mesh.visible=library;mesh.userData.libraryRoofBake=true;scene.add(mesh);residencyPrepare(performance.now(),mesh);libraryRoofBakes.push({mesh,target});target=null;
  }catch(e){console.warn('Library interior bake unavailable',e);target?.dispose();}
  finally{renderer.setRenderTarget(prev);renderer.shadowMap.needsUpdate=shadow;for(const [o,v] of hidden)o.visible=v;for(const [l,v] of lights)l.visible=v;}
 }
@@ -4341,7 +4353,7 @@ try{returningGallery=sessionStorage.getItem('elsewhere-gallery-public-ready')===
 if(returningGallery){$('gallery-load-meter').hidden=false;$('load-status').textContent='Restoring the gallery…'}
 // Actual settled loader requests, independently of the overall startup stages.
 let startupAssetTotal=0,startupAssetDone=0,startupAssetPaintPending=false;
-const startupAssetPending=new Map();
+const startupAssetPending=new Map(),startupAssetFailures=new Set();
 function startupAssetName(url){
  if(!url)return '';
  if(url.startsWith('data:')||url.startsWith('blob:'))return 'Embedded model resource';
@@ -4352,10 +4364,11 @@ function countStartupAssets(added=0,done=0,url=null,activeDelta=0){
  startupAssetTotal+=added;startupAssetDone+=done;
  if(url&&activeDelta){const n=(startupAssetPending.get(url)||0)+activeDelta;if(n>0)startupAssetPending.set(url,n);else startupAssetPending.delete(url);}
  if(startupAssetPaintPending)return;startupAssetPaintPending=true;
- requestAnimationFrame(()=>{startupAssetPaintPending=false;const bar=$('asset-load-progress'),label=$('asset-load-count');if(bar){bar.max=Math.max(1,startupAssetTotal);bar.value=Math.min(startupAssetDone,startupAssetTotal);}const percentage=startupAssetTotal?Math.min(100,Math.round(100*startupAssetDone/startupAssetTotal)):0;if(label)label.textContent='Assets · '+percentage+'% ('+startupAssetDone+' / '+startupAssetTotal+')';const name=$('asset-load-name'),active=startupAssetPending.keys().next().value;if(name){const value=active?'Loading: '+startupAssetName(active):startupAssetTotal>0&&startupAssetDone>=startupAssetTotal?'Asset requests complete':'Waiting for assets…';name.textContent=value;name.title=value;}});
+ requestAnimationFrame(()=>{startupAssetPaintPending=false;const bar=$('asset-load-progress'),label=$('asset-load-count');if(bar){bar.max=Math.max(1,startupAssetTotal);bar.value=Math.min(startupAssetDone,startupAssetTotal);}const percentage=startupAssetTotal?Math.min(100,Math.round(100*startupAssetDone/startupAssetTotal)):0;if(label)label.textContent='Assets · '+percentage+'% ('+startupAssetDone+' / '+startupAssetTotal+')';const name=$('asset-load-name'),active=startupAssetPending.keys().next().value;if(name){const value=active?'Loading: '+startupAssetName(active):startupAssetTotal>0&&startupAssetDone>=startupAssetTotal?(startupAssetFailures.size?startupAssetFailures.size+' unavailable · '+startupAssetName([...startupAssetFailures][0]):'Asset requests complete'):'Waiting for assets…';name.textContent=value;name.title=value;}});
 }
 function monitorStartupManager(manager,sentinel){
- const begin=manager.itemStart.bind(manager),end=manager.itemEnd.bind(manager);
+ const begin=manager.itemStart.bind(manager),end=manager.itemEnd.bind(manager),error=manager.itemError.bind(manager);
+ manager.itemError=url=>{if(!started)startupAssetFailures.add(url);error(url);};
  manager.itemStart=url=>{if(url!==sentinel)countStartupAssets(1,0,url,1);begin(url);};
  manager.itemEnd=url=>{if(url!==sentinel)countStartupAssets(0,1,url,-1);end(url);};
 }
@@ -4384,35 +4397,36 @@ async function start(){
   manager.itemStart('gallery-scene-preparation');
   scene=new THREE.Scene();scene.background=new THREE.Color(0xc9dce7);scene.fog=new THREE.Fog(0x65746a,38,112);$('fov-slider').value=String(normalCameraFov);camera=new THREE.PerspectiveCamera(normalCameraFov,innerWidth/innerHeight,.10,310);textureLoader=new THREE.TextureLoader(manager);$('view').append(renderer.domElement);
   galleryProgress(26,'Building the exhibition spaces…');await paintLoading();build(products);architecturalEnvironment();
-  // Prepare the underground geometry now, but keep it out of the main
-  // scene until the lift or escape route requires it.
-  const requestedSlug=new URL(location.href).searchParams.get('room');
-  const requestedRoom=Object.keys(roomSlugs).find(k=>roomSlugs[k]===requestedSlug)||(['linde-gallery','underground-exhibition'].includes(requestedSlug)?'underground':(!requestedSlug?savedVisit?.room:null))||'atrium';
-  const needBasement=['underground','extra','theatre','escape'].includes(requestedRoom)||savedVisit?.floor===-1||savedVisit?.lift?.from===-1||savedVisit?.lift?.to===-1;
-  if(needBasement){ensureUnderground();scene.remove(undergroundRoot);ugBuildPrimed=true;}
-  const immediateModels=['sculpture-v91','lift-panel','atrium-table','plants','atrium-bench-v912'];
-  if(['library','terrace'].includes(requestedRoom)||savedVisit?.floor===2)immediateModels.push('library-table-v91');
-  if(['garden','sauna','meditation'].includes(requestedRoom)||requestedSlug==='entrance')immediateModels.push('fountain','park-bench-v913');
-  const laterModels=['library-table-v91','fountain','park-bench-v913'].filter(n=>!immediateModels.includes(n));
-  await loadV9Assets(immediateModels);await passLoadCabinet();passRoundArtwork();
+  // Full static gallery load. Keep the basement detached until visited,
+  // but settle every room's asset requests before opening the entrance.
+  const allModels=['sculpture-v91','lift-panel','atrium-table','plants','atrium-bench-v912','library-table-v91','fountain','park-bench-v913'];
+  await loadV9Assets(allModels);await passLoadCabinet();passRoundArtwork();
   await Promise.resolve();manager.itemEnd('gallery-scene-preparation');
-  await assetsReady;galleryLoadingManager=null;if(mobileVisitor)passBuildArtBakes();
-  if(needBasement)await undergroundAssetsPromise;
-  if(requestedRoom==='shop'||requestedRoom==='library'||requestedRoom==='terrace'||savedVisit?.floor===2){galleryProgress(77,'Preparing destination images…');await preloadShopAssets();}
+  await assetsReady;galleryLoadingManager=null;
+  if(mobileVisitor){passBuildArtBakes();prepareMobileAssetInventory(scene);}
+  galleryProgress(76,'Loading the underground exhibitions…');await paintLoading();
+  ensureUnderground();scene.remove(undergroundRoot);ugBuildPrimed=true;
+  await undergroundAssetsPromise;
+  if(mobileVisitor)prepareMobileAssetInventory(undergroundRoot);
+  galleryProgress(77,'Loading all shop images…');await preloadShopAssets();
+  if(mobileVisitor){
+   const main=prepareMobileAssetInventory(scene),basement=prepareMobileAssetInventory(undergroundRoot);
+   crashNote('full mobile inventory',main.textures+' main textures, '+basement.textures+' basement textures; GPU upload on use');
+  }
   lastMaterialScanFloor=null;lastLibraryLighting=-1;activeLightLevel='';
-  galleryProgress(86,assetErrors?'Preparing the gallery with available images…':'Preparing lighting and reflections…');await paintLoading();
+  galleryProgress(86,(assetErrors||startupAssetFailures.size)?'Preparing the gallery with available images…':'Preparing lighting and reflections…');await paintLoading();
   resize();window.addEventListener('resize',resize);camera.position.set(places.atrium[0],1.68,places.atrium[1]);if(!(new URL(location.href).searchParams.get('resumeMps')==='1'&&restoreGalleryVisit())&&!restoreRoomLink())restoreGalleryVisit();controls();if(level===-1||(liftTravel&&(liftTravel.from===-1||liftTravel.to===-1))){ensureUnderground();await undergroundAssetsPromise;}
-  if(level===2||currentGalleryRoom()==='shop')await preloadShopAssets();prepareGalleryView(performance.now());
+  prepareGalleryView(performance.now());
   // Build shader programs and upload visible assets before exposing the viewport.
   galleryProgress(92,'Preparing the destination room…');await paintLoading();
   if(typeof renderer.compileAsync==='function')await renderer.compileAsync(scene,camera);else renderer.compile(scene,camera);
   if(room==='garden')warmPondReflection();if(mobileVisitor&&level===2){for(let i=0;i<3;i++)prepareLibraryRoofBakes();}renderer.shadowMap.needsUpdate=!mobileVisitor;renderStableGallery();
-  galleryProgress(100,'Gallery ready');await paintLoading();
+  galleryProgress(100,startupAssetFailures.size?'Gallery ready · '+startupAssetFailures.size+' asset requests unavailable':'Gallery ready');
+  if(startupAssetFailures.size){$('asset-load-name').textContent=startupAssetFailures.size+' unavailable · '+startupAssetName([...startupAssetFailures][0]);crashNote('startup unavailable assets',[...startupAssetFailures].join(', '));}
+  await paintLoading();
   started=true;crashNote('startup ready');$('loading').hidden=true;try{sessionStorage.setItem('elsewhere-gallery-public-ready','1')}catch{}saveGalleryVisit(true);requestAnimationFrame(frame);
-  // Let the first interactive frame paint before downloading distant assets.
-  setTimeout(()=>{if(started)preloadShopAssets().catch(e=>console.warn('Shop background loading',e));},250);
-  setTimeout(warmUndergroundInBackground,1200);
-  setTimeout(()=>{if(laterModels.length)loadV9Assets(laterModels).then(()=>{galleryWarmPrepared=false;lastMaterialScanFloor=null;lastLibraryLighting=-1;}).catch(e=>console.warn('Background models unavailable',e));},2400);
+  // The separate meditation audio/viewer is still initialized without
+  // allocating a second graphics scene during gallery startup.
   setTimeout(warmMeditationGarden,mobileVisitor?6000:4500);
   renderer.domElement.addEventListener('webglcontextlost',e=>{crashNote('WebGL context lost',e.statusMessage);e.preventDefault();if(journeyStarting)cancelJourneyStart(true);if(journey)stopJourney(true);started=false;try{getAudioBridge()?.setGain(gallerySession,1)}catch{};returningGallery=true;loadingPercent=0;$('gallery-load-meter').hidden=false;galleryProgress(0,'Waiting for WebGL graphics…');$('loading').hidden=false});
   let lightingRecoveryToken=0;
@@ -4765,7 +4779,7 @@ let passContactMap=null,passGraniteSource=null;
 const passGraniteRequests=[];
 function passMap(file,done){
  const t=textureLoader.load(PASS_ASSETS+file,t=>{if(mobileVisitor||lowRes)limitSceneTexture(t,768);done?.(t)});
- t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());return t;
+ t.name=file;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());return t;
 }
 function passWallPoster(file,name,w,h,x,y,z,rot){
  const mesh=makePlane(w,h,new THREE.MeshBasicMaterial({map:passMap(file),toneMapped:false}),x,y,z,rot);mesh.name=name;mesh.userData.exhibitionFloor=0;residencyPrepare(performance.now(),mesh);return mesh;
@@ -4948,7 +4962,7 @@ function passBuildArtBakes(){
    for(const [xx,yy] of [[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]]){const p=new THREE.Vector3(xx,yy,depth).applyMatrix4(g.matrixWorld);v.push(p.x,p.y,p.z);}
    uv.push(px/c.width,1-(py+hh)/c.height,(px+ww)/c.width,1-(py+hh)/c.height,(px+ww)/c.width,1-py/c.height,px/c.width,1-py/c.height);idx.push(k,k+1,k+2,k,k+2,k+3);
   });
-  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.name='Mobile baked gallery artwork level '+floor;
+  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.name='Mobile baked gallery artwork level '+floor;tex.userData.mobileDistantArtAtlas=true;
   const mat=new THREE.MeshBasicMaterial({map:tex,toneMapped:false,alphaTest:.1,side:THREE.FrontSide});
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();
   const mesh=new THREE.Mesh(geo,mat);mesh.visible=false;mesh.userData.passArtBake=true;mesh.name='Mobile distant artwork wall bake level '+floor;scene.add(mesh);passArtBakes.push({mesh,floor});
