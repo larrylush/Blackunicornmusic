@@ -883,7 +883,7 @@ async function loadShopImageQueue(){
   while(shopImageQueue.length){
    const job=shopImageQueue.shift();
    await new Promise(resolve=>job(resolve));
-   loaded++;countStartupAssets(0,1);if(!started)galleryProgress(77+9*loaded/total,'Preparing shop images… '+loaded+' / '+total);else await new Promise(r=>setTimeout(r,40));
+   loaded++;if(!started)galleryProgress(77+9*loaded/total,'Preparing shop images… '+loaded+' / '+total);else await new Promise(r=>setTimeout(r,40));
   }
  }));
 }
@@ -892,11 +892,11 @@ function queueShopTexture(src,ready,failed){
  if(entry){if(entry.texture)ready(entry.texture);else if(entry.failed)failed?.();else entry.callbacks.push([ready,failed]);return}
  entry={texture:null,failed:false,callbacks:[[ready,failed]]};shopTextureCache.set(src,entry);
  shopImageQueue.push(done=>{
-  let settled=false;const finish=(texture)=>{
+  countStartupAssets(0,0,src,1);let settled=false;const finish=(texture)=>{
    if(settled){texture?.dispose();return}settled=true;clearTimeout(timer);
    entry.texture=texture;entry.failed=!texture;
    for(const [ok,fail] of entry.callbacks){try{texture?ok(texture):fail?.()}catch(error){console.warn('Retail image unavailable',error)}}
-   entry.callbacks.length=0;done();
+   entry.callbacks.length=0;countStartupAssets(0,1,src,-1);done();
   };
   const timer=setTimeout(()=>finish(null),15000);
   shopTextureLoader.load(src,t=>{
@@ -4153,7 +4153,7 @@ function isolateSaunaView(){
 const crashKey='elsewhere-dev-crash-v1';let crashHistory=[],previousCrashHistory=[],crashLast=0;
 try{previousCrashHistory=JSON.parse(localStorage.getItem(crashKey)||'[]');if(!Array.isArray(previousCrashHistory))previousCrashHistory=[]}catch{}
 function crashNote(event,detail='',elapsed=0){
- try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'10.2.0',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
+ try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'10.2.1',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
 }
 function installCrashReport(){
  const b=document.createElement('button');b.textContent='Report a crash';b.className='pill';b.hidden=true;b.style.cssText='margin-top:12px;user-select:none;-webkit-user-select:none;touch-action:manipulation';const loading=$('loading');loading.firstElementChild.append(b);
@@ -4341,16 +4341,23 @@ try{returningGallery=sessionStorage.getItem('elsewhere-gallery-public-ready')===
 if(returningGallery){$('gallery-load-meter').hidden=false;$('load-status').textContent='Restoring the gallery…'}
 // Actual settled loader requests, independently of the overall startup stages.
 let startupAssetTotal=0,startupAssetDone=0,startupAssetPaintPending=false;
-function countStartupAssets(added=0,done=0){
+const startupAssetPending=new Map();
+function startupAssetName(url){
+ if(!url)return '';
+ if(url.startsWith('data:')||url.startsWith('blob:'))return 'Embedded model resource';
+ try{const u=new URL(url,location.href);return decodeURIComponent(u.pathname.split('/').pop())||'Asset resource';}catch{return 'Asset resource';}
+}
+function countStartupAssets(added=0,done=0,url=null,activeDelta=0){
  if(started)return;
  startupAssetTotal+=added;startupAssetDone+=done;
+ if(url&&activeDelta){const n=(startupAssetPending.get(url)||0)+activeDelta;if(n>0)startupAssetPending.set(url,n);else startupAssetPending.delete(url);}
  if(startupAssetPaintPending)return;startupAssetPaintPending=true;
- requestAnimationFrame(()=>{startupAssetPaintPending=false;const bar=$('asset-load-progress'),label=$('asset-load-count');if(bar){bar.max=Math.max(1,startupAssetTotal);bar.value=Math.min(startupAssetDone,startupAssetTotal);}if(label)label.textContent=startupAssetTotal?'Assets · '+startupAssetDone+' / '+startupAssetTotal:'Assets · waiting';});
+ requestAnimationFrame(()=>{startupAssetPaintPending=false;const bar=$('asset-load-progress'),label=$('asset-load-count');if(bar){bar.max=Math.max(1,startupAssetTotal);bar.value=Math.min(startupAssetDone,startupAssetTotal);}const percentage=startupAssetTotal?Math.min(100,Math.round(100*startupAssetDone/startupAssetTotal)):0;if(label)label.textContent='Assets · '+percentage+'% ('+startupAssetDone+' / '+startupAssetTotal+')';const name=$('asset-load-name'),active=startupAssetPending.keys().next().value;if(name){const value=active?'Loading: '+startupAssetName(active):startupAssetTotal>0&&startupAssetDone>=startupAssetTotal?'Asset requests complete':'Waiting for assets…';name.textContent=value;name.title=value;}});
 }
 function monitorStartupManager(manager,sentinel){
  const begin=manager.itemStart.bind(manager),end=manager.itemEnd.bind(manager);
- manager.itemStart=url=>{if(url!==sentinel)countStartupAssets(1,0);begin(url);};
- manager.itemEnd=url=>{if(url!==sentinel)countStartupAssets(0,1);end(url);};
+ manager.itemStart=url=>{if(url!==sentinel)countStartupAssets(1,0,url,1);begin(url);};
+ manager.itemEnd=url=>{if(url!==sentinel)countStartupAssets(0,1,url,-1);end(url);};
 }
 function galleryProgress(value,label){
  loadingPercent=Math.max(loadingPercent,Math.min(100,Math.round(value)));
