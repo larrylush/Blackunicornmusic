@@ -303,8 +303,6 @@ window.__galleryMusic={
 };
 function mobileSaunaJump(inside){stopGuidedWalk();clearMovement();level=0;escapeActive=false;stairProgress=null;const p=inside?saunaWorld(0,-1.7):{x:0,z:-30.5};camera.position.set(p.x,1.68+terrainHeight(p.x,p.z),p.z);yaw=inside?Math.PI:0;pitch=0;camera.rotation.set(pitch,yaw,0,'YXZ');saunaDoorHeld=inside;saunaDoorManual=false;saunaDoorOpen=0;activeLightLevel='';lastLibraryLighting=-1;setRoom(currentGalleryRoom());saveGalleryVisit(true);}
 function goRoom(n){if(journeyStarting)cancelJourneyStart(true);if(n==='meditation'&&MEDITATION_GARDEN_CUT){enterMeditationGarden();return}if(!camera||liftTravel)return;closeMobileMenus();clearMovement();standUp();const d=guideDestination(n);if(!d)return;
- if(mobileVisitor&&n==='sauna'){mobileSaunaJump(true);return}if(mobileVisitor&&isSaunaArea(camera.position.x,camera.position.z)){mobileSaunaJump(false);if(n==='garden')return;}
- if(mobileVisitor){stopGuidedWalk();stairProgress=null;syncRoomURL(n);restoreRoomLink();prepareGalleryView(performance.now());saveGalleryVisit(true);return;}
  if(stairProgress!==null){showGuideStatus('Finish the stairs before selecting a room');return}
  guidedWalk={name:n,floor:d.floor,point:d.point,phase:'plan',path:null,index:0,blocked:0};planGuidedLeg();
 }
@@ -1859,7 +1857,7 @@ function sector(rx,rz,r0,r1,a0,a1,top,depth,mat,segments=12){
  const v=[],idx=[],uv=[];for(let i=0;i<=segments;i++){const a=a0+(a1-a0)*i/segments;for(const [r,y] of [[r0,top],[r1,top],[r1,top-depth],[r0,top-depth]]){const x=rx*r*Math.cos(a),z=rz*r*Math.sin(a);v.push(x,y,z);uv.push(x*.21,z*.21)}if(i<segments){const k=i*4;for(let j=0;j<4;j++){const h=(j+1)%4;idx.push(k+j,k+4+j,k+h,k+h,k+4+j,k+4+h)}}}
  idx.push(0,1,2,0,2,3);const k=segments*4;idx.push(k,k+2,k+1,k,k+3,k+2);return surface(v,idx,mat,uv)
 }
-function tryWalk(x,z){if(mobileVisitor&&level===0&&!liftTravel&&!isSaunaArea(camera.position.x,camera.position.z)&&Math.hypot(x-SAUNA.x,z-SAUNA.z)<18){mobileSaunaJump(true);return false}if(mobileVisitor&&level===0&&isSaunaInterior(camera.position.x,camera.position.z)&&!isSaunaInterior(x,z)&&saunaDoorOpen>.65){mobileSaunaJump(false);return false}if(!walkable(x,z))return false;camera.position.x=x;camera.position.z=z;updateEscapeElevation(x,z);if(level===0&&!escapeActive)camera.position.y=1.68+terrainHeight(x,z);return true}
+function tryWalk(x,z){if(!walkable(x,z))return false;camera.position.x=x;camera.position.z=z;updateEscapeElevation(x,z);if(level===0&&!escapeActive)camera.position.y=1.68+terrainHeight(x,z);return true}
 // A full third floor, enclosed by panoramic glazing with a shallow glass dome.
 const libraryBooks=[
  {id:'alice',title:"Alice's Adventures in Wonderland",author:'Lewis Carroll',pg:11},
