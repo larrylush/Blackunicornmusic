@@ -29,9 +29,16 @@ const expressiveArt=[{"id": "expressive-01", "artist": "Expressive Arts", "title
 const expressiveRound={"id": "expressive-round-framed", "artist": "Expressive Arts", "title": "Circular artwork", "ratio": 1.0, "src": "assets/elsewhere-v10-texture-pass/expressive-round-framed.webp"};
 const expressiveBio="Expressive Arts\n\nI have a passion for fashion and an eye for the unusual — if it sits still long enough, I'm likely to paint on it. Vinyl, clothes, furniture, top hats, backdrops: no surface is safe. Upcycling is my favourite kind of alchemy, breathing new life into the unused and disregarded.\n\nI studied Interior Design and Architecture at Ravensbourne, graduating from the Royal College of Art in 1998, then worked in TV and film as a set designer, art director and prop master. I co-ran Itsy Bitsy Vintage, creating bespoke lingerie from vintage materials and showing at London Fashion Week four years running. Alongside, I trained as a teacher and spent 20 years teaching art, using making as a way to regulate, reflect and reconnect.\n\nNow I focus on reviving forgotten treasures and collaborating on bold ideas — bringing stories, surfaces and spaces back to life.";
 const alienArt=[{"id": "linde-05-alien-figure", "artist": "Amanda Frank", "title": "Work 05", "ratio": 0.5458, "src": "assets/elsewhere-v10-texture-pass/linde-05-alien-figure.webp", "linde": true, "verified": false}, {"id": "linde-07", "artist": "Amanda Frank", "title": "Work 07", "ratio": 2.2222, "src": "assets/elsewhere-v10-texture-pass/linde-07.webp", "linde": true, "verified": false}, {"id": "linde-08", "artist": "Amanda Frank", "title": "Work 08", "ratio": 2.3033, "src": "assets/elsewhere-v10-texture-pass/linde-08.webp", "linde": true, "verified": false}, {"id": "linde-09", "artist": "Amanda Frank", "title": "Work 09", "ratio": 1.4252, "src": "assets/elsewhere-v10-texture-pass/linde-09.webp", "linde": true, "verified": false}, {"id": "linde-10", "artist": "Amanda Frank", "title": "Work 10", "ratio": 0.51, "src": "assets/elsewhere-v10-texture-pass/linde-10.webp", "linde": true, "verified": false}, {"id": "linde-11", "artist": "Amanda Frank", "title": "Work 11", "ratio": 0.84, "src": "assets/elsewhere-v10-texture-pass/linde-11.webp", "linde": true, "verified": false}, {"id": "linde-13", "artist": "Amanda Frank", "title": "Work 13", "ratio": 1.1988, "src": "assets/elsewhere-v10-texture-pass/linde-13.webp", "linde": true, "verified": false}, {"id": "linde-15", "artist": "Amanda Frank", "title": "Work 15", "ratio": 1.9967, "src": "assets/elsewhere-v10-texture-pass/linde-15.webp", "linde": true, "verified": false}, {"id": "linde-16", "artist": "Amanda Frank", "title": "Work 16", "ratio": 2.0408, "src": "assets/elsewhere-v10-texture-pass/linde-16.webp", "linde": true, "verified": false}, {"id": "linde-17-large-figure-trees", "artist": "Amanda Frank", "title": "Work 17", "ratio": 0.6892, "src": "assets/elsewhere-v10-texture-pass/linde-17-large-figure-trees.webp", "linde": true, "verified": false}, {"id": "linde-18-veined-face", "artist": "Amanda Frank", "title": "Work 18", "ratio": 0.7258, "src": "assets/elsewhere-v10-texture-pass/linde-18-veined-face.webp", "linde": true, "verified": false}];
+// Orient the original scans by the painted figure, without rewriting the artist's files.
+const alienTurns={'linde-07':90,'linde-08':90,'linde-10':180,'linde-11':180,'linde-13':90,'linde-15':-90,'linde-16':-90};
+for(const item of alienArt){item.turn=alienTurns[item.id]||0;if(Math.abs(item.turn)===90)item.ratio=1/item.ratio;}
 const iKnowBio="I KNOW YOU — Amanda Frank. The alien pieces are inspired by the poem 'I Know You' by Henry Rollins, from Black Coffee Blues (1992). The poem speaks to the outsider: too short, bad skin, words that didn't work, learning to be invisible — and finding, in solitude, a hard-won ally. These figures are that outsider, seen from inside.";
 const amandaBiography="Amanda Frank is an artist based in the Serra da Estrela, Portugal. Her work explores identity, masks and transformation — the faces we show, and the ones underneath. Working across image and object, she makes pieces that are intimate, strange and quietly theatrical. Her series |mas·quer·ades| is currently showing in Elsewhere, the Black Unicorn gallery.";
 const lindeArt=[{"id": "linde-01-blue-hair-portrait", "artist": "Amanda Frank", "title": "Work 01", "ratio": 0.7417, "src": "assets/elsewhere-v10-texture-pass/linde-01-blue-hair-portrait.webp", "linde": true, "verified": false}, {"id": "linde-02-red-hair-portrait", "artist": "Amanda Frank", "title": "Work 02", "ratio": 0.7267, "src": "assets/elsewhere-v10-texture-pass/linde-02-red-hair-portrait.webp", "linde": true, "verified": false}, {"id": "linde-03-sleeping-figure", "artist": "Amanda Frank", "title": "Work 03", "ratio": 0.7267, "src": "assets/elsewhere-v10-texture-pass/linde-03-sleeping-figure.webp", "linde": true, "verified": false}, {"id": "linde-04-teal-face", "artist": "Amanda Frank", "title": "Work 04", "ratio": 0.7267, "src": "assets/elsewhere-v10-texture-pass/linde-04-teal-face.webp", "linde": true, "verified": false}, {"id": "linde-06-abstract-forms", "artist": "Amanda Frank", "title": "Work 06", "ratio": 0.7242, "src": "assets/elsewhere-v10-texture-pass/linde-06-abstract-forms.webp", "linde": true, "verified": false}, {"id": "linde-12", "artist": "Amanda Frank", "title": "Work 12", "ratio": 0.7967, "src": "assets/elsewhere-v10-texture-pass/linde-12.webp", "linde": true, "verified": false}, {"id": "linde-14", "artist": "Amanda Frank", "title": "Work 14", "ratio": 0.6019, "src": "assets/elsewhere-v10-texture-pass/linde-14.webp", "linde": true, "verified": false}, {"id": "linde-19", "artist": "Amanda Frank", "title": "Work 19", "ratio": 0.7025, "src": "assets/elsewhere-v10-texture-pass/linde-19.webp", "linde": true, "verified": false}];
+// These two alien works belong to I KNOW YOU, per Laurence's placement and rotation review.
+const movedAlienTurns={'linde-12':180,'linde-06-abstract-forms':-90};
+for(const id of Object.keys(movedAlienTurns)){const i=lindeArt.findIndex(item=>item.id===id);if(i<0)throw new Error('Unassigned I KNOW YOU work: '+id);const [item]=lindeArt.splice(i,1);item.turn=movedAlienTurns[id];if(Math.abs(item.turn)===90)item.ratio=1/item.ratio;alienArt.push(item);}
+
 const names={atrium:'Atrium',north:'Gallery I',west:'Gallery II',shop:'Gift shop',cinema:'Projection dome',garden:'Outside',meditation:'Meditation garden',sauna:'Sunleaf Sauna',upper:'Upper gallery',library:'The library',terrace:'Library terrace',stairs:'Spiral staircase',lift:'Elevator',underground:'Amanda Frank · |mas·quer·ades|',extra:'I KNOW YOU · Amanda Frank',theatre:'Black box theatre',escape:'Fire escape'};
 const films=[{id:'Rp7op43eUYw',title:'Light Machine'},{id:'ObaIEBai33Q',title:'Chill Out Space – Celestial Vision'},{id:'crDyjXmDb28',title:'Departures'},{id:'b_eLcfwnf6Y',title:'Film 4'}];
 // Rear retreat: the existing sauna is turned to face back towards the dome.
@@ -62,8 +69,15 @@ function setupMobileMenus(){
 setupMobileMenus();
 function showDialog(title,content){closeMobileMenus();clearMovement();dialog.classList.remove('film-view','reading-view','mps-view');$('detail-title').textContent=title;$('detail-body').replaceChildren(content);if(!dialog.open)dialog.showModal()}
 $('detail-close').onclick=()=>dialog.close();dialog.addEventListener('close',()=>{if(dialog.open)return;$('detail-body').replaceChildren();dialog.classList.remove('film-view','reading-view','mps-view');if(!started)try{getAudioBridge()?.setGain(gallerySession,1)}catch{}});dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
+function orientedArtImage(item){
+ const im=el('img');im.alt=item.artist+' — '+item.title;
+ if(!item.turn){im.src=item.src;return im;}
+ const c=el('canvas');c.setAttribute('role','img');c.setAttribute('aria-label',im.alt);
+ im.onload=()=>{const q=Math.abs(item.turn)===90,w=im.naturalWidth,h=im.naturalHeight;c.width=q?h:w;c.height=q?w:h;const ctx=c.getContext('2d');ctx.translate(c.width/2,c.height/2);ctx.rotate(item.turn*Math.PI/180);ctx.drawImage(im,-w/2,-h/2);};
+ im.src=item.src;return c;
+}
 function inspect(item){
- const a=el('div','art-detail'),im=el('img');im.src=item.src;im.alt=item.artist+' — '+item.title;const b=el('div');
+ const a=el('div','art-detail'),im=orientedArtImage(item);const b=el('div');
  b.append(el('p','muted',item.artist),el('h3',null,item.title));
  if(item.dimensions)b.append(el('p','muted','Original dimensions · '+item.dimensions));
  if(item.price)b.append(el('p',null,item.price));
@@ -127,7 +141,7 @@ window.addEventListener('pageshow',e=>{if(e.persisted&&leavingForProducerDeck)lo
 function openFilm(film){
  const frame=el('div','film-player'),iframe=el('iframe');iframe.title=film.title;iframe.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';iframe.allowFullscreen=true;iframe.referrerPolicy='strict-origin-when-cross-origin';iframe.src='https://www.youtube-nocookie.com/embed/'+film.id+'?autoplay=1&rel=0&playsinline=1';frame.append(iframe);const controls=el('div','film-switch');for(const f of films){const b=el('button','pill',f.title);b.setAttribute('aria-pressed',String(f.id===film.id));b.onclick=()=>openFilm(f);controls.append(b)}const external=el('a','pill','Open on YouTube ↗');external.href='https://www.youtube.com/watch?v='+film.id;external.target='_blank';external.rel='noopener';external.onclick=()=>dialog.close();controls.append(external);const content=document.createDocumentFragment();content.append(frame,controls);showDialog(film.title,content);dialog.classList.add('film-view');if(!started)try{getAudioBridge()?.setGain(gallerySession,0)}catch{}
 }
-function fallback(){const content=el('div'),grid=el('div','fallback-grid');for(const item of [...art,owlArtwork,...driftwoodExhibits,...lindeArt,...alienArt,...scottArt,...expressiveArt,expressiveRound]){const b=el('button'),img=el('img');img.src=item.src;img.alt=item.artist+' '+item.title;b.append(img,el('small',null,item.title));b.onclick=()=>inspect(item);grid.append(b)}const bio=el('button','pill','About Wilf Frost');bio.onclick=showWilfBio;const amanda=el('button','pill','About Amanda Frank');amanda.onclick=showAmandaBio;content.append(el('p','muted','Wilf Frost and Amanda Frank — the exhibitions in still images.'),bio,amanda,grid);const shop=el('button','pill','Visit the gift shop');shop.onclick=()=>openShop();content.append(shop);showDialog('The exhibitions',content)}
+function fallback(){const content=el('div'),grid=el('div','fallback-grid');for(const item of [...art,owlArtwork,...driftwoodExhibits,...lindeArt,...alienArt,...scottArt,...expressiveArt,expressiveRound]){const b=el('button'),img=orientedArtImage(item);b.append(img,el('small',null,item.title));b.onclick=()=>inspect(item);grid.append(b)}const bio=el('button','pill','About Wilf Frost');bio.onclick=showWilfBio;const amanda=el('button','pill','About Amanda Frank');amanda.onclick=showAmandaBio;content.append(el('p','muted','Wilf Frost and Amanda Frank — the exhibitions in still images.'),bio,amanda,grid);const shop=el('button','pill','Visit the gift shop');shop.onclick=()=>openShop();content.append(shop);showDialog('The exhibitions',content)}
 $('fallback-btn').onclick=fallback;$('dome-play').onclick=()=>{if(!domeSource||domeLoadError){openFilm(films[0]);return}if(domeVideo.ended)domeVideo.currentTime=0;if(domeVideo.paused)playDome();else domeVideo.pause();updateDomeUI()};$('fullscreen').onclick=()=>{try{if(document.fullscreenElement){document.exitFullscreen()?.catch(()=>{})}else{document.documentElement.requestFullscreen?.()?.catch(()=>{})}}catch{}};document.addEventListener('fullscreenchange',()=>{$('fullscreen').textContent=document.fullscreenElement?'Minimise ⤡':'Fullscreen ⤢'});
 function setRoom(n){const libraryControl=$('library-light-slider')?.closest('.library-light-control');if(libraryControl){const hide=mobileVisitor||n!=='library';if(libraryControl.hidden!==hide)libraryControl.hidden=hide;}syncRoomURL(n);if(n===room&&$('room-name').textContent===names[n])return;room=n;$('room-name').textContent=names[n];if($('mobile-room-name'))$('mobile-room-name').textContent=names[n];document.querySelectorAll('[data-room]').forEach(x=>x.setAttribute('aria-current',String(x.dataset.room===n)))}
 function showGuideStatus(text,active=false){
@@ -552,7 +566,7 @@ function exhibitionTexture(item,ready,failed){
  e={ready:false,failed:false,callbacks:[[ready,failed]],texture:null};exhibitionTextures.set(item.src,e);
  e.texture=textureLoader.load(item.src,t=>{
   if(mobileVisitor||lowRes)limitSceneTexture(t,720);
-  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());e.ready=true;for(const [cb] of e.callbacks)cb(t);e.callbacks.length=0;
+  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());if(item.turn){t.center.set(.5,.5);t.rotation=-item.turn*Math.PI/180;t.updateMatrix();}e.ready=true;for(const [cb] of e.callbacks)cb(t);e.callbacks.length=0;
  },undefined,()=>{e.failed=true;crashNote('art texture failed',item.src);for(const [,cb] of e.callbacks)cb?.();e.callbacks.length=0});
  return e.texture;
 }
@@ -580,10 +594,10 @@ function artFrame(item,x,z,rot,floorOffset=0,parent=scene,options={}){
  if(item.poly)shapeArtwork(item,g,w,h,depth,.025);
  else{
   // The actual frame (if photographed) is part of the crop, not a second fake mount.
-  const body=box(w,h,depth,0,0,.025+depth/2,woodPiece?wood:metal,{parent:g,shadow:false});body.userData.item=item;targets.push(body);
-  const imageMat=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false});
+  const body=box(w,h,depth,0,0,.025+depth/2,options.bodyMat||(woodPiece?wood:metal),{parent:g,shadow:false});body.userData.item=item;targets.push(body);
+  const imageMat=options.lit?material(0xffffff,.76,0,{emissive:0xffffff,emissiveIntensity:options.backlit?.52:.30,envMapIntensity:.0}):new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false});
   const painting=makePlane(w,h,imageMat,0,0,.031+depth,0,g);painting.userData.item=item;targets.push(painting);
-  exhibitionTexture(item,t=>{imageMat.map=t;imageMat.needsUpdate=true},()=>imageMat.color.set(0x53615a));
+  exhibitionTexture(item,t=>{imageMat.map=t;if(options.lit)imageMat.emissiveMap=t;imageMat.needsUpdate=true},()=>imageMat.color.set(0x53615a));
  }
  const pw=Math.min(.96,w*.74),ph=Math.min(.18,pw*.29);artworkPlaque(item,g,0,-h/2-.065-ph/2,.045,pw,ph,0,.022);
  if(floorOffset>=0)passArtFrames.push({item,g,w,h,floor:upper?1:0});return g;
@@ -2424,14 +2438,16 @@ function updateLift(now,dt){
 }
 function updateLiftUI(){for(const b of liftPanelButtons){const active=b.floor===(liftTravel?liftTravel.to:level);if(b.active===active)continue;b.active=active;b.ringMat.color.setHex(active?0xffdfa0:0xb6914d)}}
 
-const UG={main:{x0:-12,x1:7.25,z0:-7,z1:9},extra:{x0:-12,x1:7.25,z0:-19,z1:-7},theatre:{x0:-38.5,x1:-12,z0:-8.5,z1:9},stair:{x0:-36.9,x1:-33.5,z0:-43,z1:-8.5,flightEnd:-32.5}};
+const UG={main:{x0:-12,x1:7.25,z0:-7,z1:9},extra:{x0:-12,x1:7.25,z0:-31,z1:-7},theatre:{x0:-38.5,x1:-12,z0:-8.5,z1:9},stair:{x0:-36.9,x1:-33.5,z0:-43,z1:-8.5,flightEnd:-32.5}};
+const iKnowIsland={x:-2.2,z:-19,w:3.2,d:2.5};
+let iKnowSpots=[];
 let undergroundRoot=null,ugRooms={},ugTheatreLights=[],ugTheatreLenses=[],ugMode='house',ugFill=null,ugTheatreFill=null,exitBuilding=null,escapeActive=false;
 const ugDoors=[];let ugBuildPrimed=false;
 const exitNorth=()=>UG.stair.z0-4.4,exitSouth=()=>UG.stair.z0+5.4;
 const stairHeight=z=>-LEVEL+LEVEL*THREE.MathUtils.clamp((UG.stair.flightEnd-z)/(UG.stair.flightEnd-UG.stair.z0),0,1);
 const inRect=(x,z,r,m=0)=>x>=r.x0+m&&x<=r.x1-m&&z>=r.z0+m&&z<=r.z1-m;
 function basementWalkable(x,z,r=.33,planning=false){
- if(x>-3.8-r&&x<-.6+r&&z>-14.25-r&&z<-11.75+r)return false;
+ if(Math.abs(x-iKnowIsland.x)<iKnowIsland.w/2+r&&Math.abs(z-iKnowIsland.z)<iKnowIsland.d/2+r)return false;
  if(!planning&&(ugDoorBlocks(x,z,r)||((x>7.00&&x<7.57)&&Math.abs(z-LIFT.z)<1.17&&liftDoorTime<.72)))return false;
  const a=UG.main,b=UG.extra,c=UG.theatre,d=UG.stair;
  if(inRect(x,z,a,r)||inRect(x,z,b,r)||inRect(x,z,c,r)||inRect(x,z,d,r))return true;
@@ -2633,7 +2649,11 @@ function buildUnderground(){
   return g;
  }
  const main=roomShell('underground',UG.main,plaster,floorMat,roof,{east:[3.35,6.05],west:[-2.1,2.1],north:[-4.7,.7]});
- const extra=roomShell('extra',UG.extra,black,blackFloor,black,{south:[-4.7,.7]});
+ const iWall=material(0x302d32,.72,0,{envMapIntensity:.04,fog:false}),iFloor=material(0x242429,.72,0,{envMapIntensity:.04,fog:false}),iCeiling=material(0x242329,.78,0,{envMapIntensity:.02,fog:false});
+ const extra=roomShell('extra',UG.extra,iWall,iFloor,iCeiling,{south:[-4.7,.7]});
+ // The shared entry partition has a dark finish only on the I KNOW YOU side.
+ for(const [a,b] of [[UG.extra.x0,-4.7],[.7,UG.extra.x1]])add(extra,b-a,H,.045,(a+b)/2,y+H/2,-7.183,iWall);
+ add(extra,5.4,H-3.4,.045,-2,y+(H+3.4)/2,-7.183,iWall);
  const theatre=roomShell('theatre',UG.theatre,black,blackFloor,black,{east:[-2.1,2.1],north:[UG.stair.x0,UG.stair.x1]});
  const strip=new THREE.MeshBasicMaterial({color:0xf5ebd6,toneMapped:false});
  // Dark lining on the theatre-facing side of the shared exhibition wall.
@@ -2641,26 +2661,30 @@ function buildUnderground(){
  add(theatre,.055,H-3.4,4.2,-12.20,y+(H+3.4)/2,0,black);
  // Full-height framed doors, closed until approached.
  const theatreExit=makeUgDoor(root,{x:-12.08,z:0,y,width:4.2,height:3.4,rot:Math.PI/2,doorMat:black,frameMat:rig,barMat:steel});
- const extraExit=makeUgDoor(root,{x:-2,z:-7.08,y,width:5.4,height:3.4,doorMat:plaster,frameMat:rig,barMat:steel});
- for(const [g,R] of [[main,UG.main],[extra,UG.extra]]){
+ const extraExit=makeUgDoor(root,{x:-2,z:-7.08,y,width:5.4,height:3.4,doorMat:iWall,frameMat:rig,barMat:steel});
+ for(const [g,R] of [[main,UG.main]]){
   for(let x=R.x0+2.6;x<R.x1-1;x+=4.5)add(g,.16,.035,R.z1-R.z0-1.6,x,y+H-.02,(R.z0+R.z1)/2,strip);
  }
  mountUgDoorSign(theatreExit,['THEATRE','LIVE SPACE'],1);
- mountUgDoorSign(extraExit,['GALLERY II','EXHIBITIONS'],1);
+ mountUgDoorSign(extraExit,['I KNOW YOU','AMANDA FRANK'],1,2.4,true);
  mountUgDoorSign(extraExit,['AMANDA FRANK','THEATRE · ELEVATOR'],-1);
  // Amanda Frank's eight works are mounted within the main basement room, clear of the portal, lift and technical door openings.
- const amandaSlots=[[-9.75,-6.94,0],[-6.50,-6.94,0],[2.45,-6.94,0],[5.65,-6.94,0],[-10.05,8.94,Math.PI],[-6.65,8.94,Math.PI],[-.95,8.94,Math.PI],[4.25,8.94,Math.PI]];
+ const amandaSlots=[[-9.75,-6.94,0],[-6.50,-6.94,0],[2.45,-6.94,0],[5.65,-6.94,0],[-.95,8.94,Math.PI],[4.25,8.94,Math.PI]];
  amandaSlots.forEach(([x,z,r],i)=>artFrame(lindeArt[i],x,z,r,y,main));
  buildAmandaBioSign(main,y);
- passAmandaAliens(extra,y);
+ passAmandaAliens(extra,y,iWall);
  // Locked technical door: flat steel leaf in an uninterrupted collision wall.
  const techDoor=add(main,2.1,2.65,.10,-4,y+1.325,8.91,steel);techDoor.name='Locked technical room door';
- add(main,.12,.12,.12,-3.22,y+1.12,8.82,rig);
  const warning=document.createElement('canvas');warning.width=512;warning.height=320;const ctx=warning.getContext('2d');ctx.fillStyle='#f8c943';ctx.fillRect(0,0,512,320);ctx.fillStyle='#161616';ctx.font='bold 92px Arial';ctx.textAlign='center';ctx.fillText('⚠',256,100);ctx.font='bold 55px Arial';ctx.fillText('DANGER',256,180);ctx.font='bold 26px Arial';ctx.fillText('TECHNICAL ROOM',256,236);ctx.fillText('NO ACCESS',256,276);const wt=new THREE.CanvasTexture(warning);wt.colorSpace=THREE.SRGBColorSpace;
  makePlane(.94,.59,new THREE.MeshBasicMaterial({map:wt,toneMapped:false}),-4,y+1.82,8.85,Math.PI,main);
- // Surface-mounted keypad, integral to the door leaf, immediately above the handle.
- add(techDoor,.20,.36,.018,.76,.21,-.059,rig);
- const kp=makePlane(.20,.36,new THREE.MeshBasicMaterial({map:passMap('tech-room-keypad.webp'),toneMapped:false}),.76,.21,-.069,Math.PI,techDoor);kp.name='Locked tech room keypad';kp.userData.techKeypad=true;targets.push(kp);
+ // Handle-free, surface-mounted keypad. Trim the photographic white border
+ // in UV space and match the rounded steel face with a low-poly silhouette.
+ const kw=.185,kh=.36,kr=.014,kx=kw/2,ky=kh/2;
+ const ks=new THREE.Shape();ks.moveTo(-kx+kr,-ky);ks.lineTo(kx-kr,-ky);ks.quadraticCurveTo(kx,-ky,kx,-ky+kr);ks.lineTo(kx,ky-kr);ks.quadraticCurveTo(kx,ky,kx-kr,ky);ks.lineTo(-kx+kr,ky);ks.quadraticCurveTo(-kx,ky,-kx,ky-kr);ks.lineTo(-kx,-ky+kr);ks.quadraticCurveTo(-kx,-ky,-kx+kr,-ky);
+ const kg=new THREE.ShapeGeometry(ks,5),ku=kg.attributes.uv,kpPos=kg.attributes.position;for(let i=0;i<ku.count;i++)ku.setXY(i,kpPos.getX(i)/kw+.5,kpPos.getY(i)/kh+.5);
+ const kt=passMap('tech-room-keypad.webp');kt.offset.set(29/432,16/768);kt.repeat.set(374/432,735/768);
+ add(techDoor,kw-.012,kh-.012,.018,.76,.21,-.059,rig);
+ const kp=new THREE.Mesh(kg,new THREE.MeshBasicMaterial({map:kt,toneMapped:false}));kp.position.set(.76,.21,-.069);kp.rotation.y=Math.PI;techDoor.add(kp);kp.name='Locked tech room keypad';kp.userData.techKeypad=true;targets.push(kp);
  // Theatre acoustic treatment and the original style of ceiling-mounted PAR cans.
  for(const z of [-8.39,8.89])for(let x=-30;x<-13;x+=3.1)add(theatre,2.8,3.85,.055,x,y+2.62,z,acoustic);
  for(let z=-6.5;z<8;z+=3.2)add(theatre,.055,3.85,2.7,-38.39,y+2.62,z,acoustic);
@@ -2729,7 +2753,9 @@ function updateUnderground(){
    const theatreLit=r==='theatre'||approachingTheatre||ugDoors.some(d=>Math.abs(d.x+12.08)<.2&&d.open>.015);
    for(const {light} of ugTheatreLights)light.visible=theatreLit&&ugMode!=='blackout'&&buildingLightLevel>.001;
   }
-  ugRooms.escape.visible=connected||r==='escape'||nearExit||r==='theatre'||approachingTheatre;ugFill.visible=liftVisibleFloor()===-1||nearExit;ugFill.intensity=r==='theatre'?(ugMode==='blackout'?.035:ugMode==='show'?.30:.85)*buildingLightLevel:1.45*buildingLightLevel;}
+  const iKnowLit=r==='extra'||(r==='underground'&&p.z<-4&&p.x>-7&&p.x<3);
+  for(const {light,power} of iKnowSpots){light.visible=iKnowLit&&buildingLightLevel>.001;light.intensity=power*buildingLightLevel;}
+  ugRooms.escape.visible=connected||r==='escape'||nearExit||r==='theatre'||approachingTheatre;ugFill.visible=liftVisibleFloor()===-1||nearExit;ugFill.intensity=(r==='theatre'?(ugMode==='blackout'?.035:ugMode==='show'?.30:.85):r==='extra'?.52:1.45)*buildingLightLevel;}
  else if(undergroundRoot?.parent===scene)scene.remove(undergroundRoot);
  const control=$('theatre-controls');if(control){const hide=!(level===-1&&basementRoom(p.x,p.z)==='theatre'&&!liftTravel);if(control.hidden!==hide)control.hidden=hide;}
  // Glazed cabin doors must retain the departing floor until the entire
@@ -4106,7 +4132,7 @@ function isolateSaunaView(){
 const crashKey='elsewhere-dev-crash-v1';let crashHistory=[],previousCrashHistory=[],crashLast=0;
 try{previousCrashHistory=JSON.parse(localStorage.getItem(crashKey)||'[]');if(!Array.isArray(previousCrashHistory))previousCrashHistory=[]}catch{}
 function crashNote(event,detail='',elapsed=0){
- try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'10.1.3',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
+ try{const p=camera?.position,info=renderer?.info;crashHistory.push({at:new Date().toISOString(),build:'10.1.4',event,detail:String(detail).slice(0,240),room,position:p?[p.x,p.y,p.z].map(v=>Math.round(v*10)/10):null,floor:level,textures:info?.memory?.textures,geometries:info?.memory?.geometries,programs:info?.programs?.length,drawCalls:info?.render?.calls,triangles:info?.render?.triangles,pixelRatio:renderer?.getPixelRatio(),frameMs:Math.round(elapsed),...(mobileVisitor&&event==='frame'?residencyStats():{}),hidden:document.hidden});if(crashHistory.length>40)crashHistory.shift();localStorage.setItem(crashKey,JSON.stringify(crashHistory))}catch{}
 }
 function installCrashReport(){
  const b=document.createElement('button');b.textContent='Report a crash';b.className='pill';b.hidden=true;b.style.cssText='margin-top:12px;user-select:none;-webkit-user-select:none;touch-action:manipulation';const loading=$('loading');loading.firstElementChild.append(b);
@@ -4737,15 +4763,45 @@ function passTextCard(text,w=1024,h=640){
  do{ctx.font=size+'px Georgia';lines=[];for(const par of text.split('\n')){let line='';for(const word of par.split(/\s+/)){const n=line?line+' '+word:word;if(line&&ctx.measureText(n).width>w-70){lines.push(line);line=word}else line=n;}lines.push(line);}leading=size*1.23;if(lines.length*leading<h-56)break;size--;}while(size>14);
  lines.forEach((l,i)=>ctx.fillText(l,35,28+i*leading));const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return new THREE.MeshBasicMaterial({map:t,toneMapped:false});
 }
-function passAmandaAliens(g,y){
- // Central exhibition island with four faces; seven remaining works on dark surrounding walls.
- const dark=material(0x171719,.96,0,{envMapIntensity:0});box(3.2,3.8,2.5,-2.2,y+1.9,-13,dark,{parent:g,shadow:false});
- const slots=[[-2.2,-11.72,0],[-2.2,-14.28,Math.PI],[-3.83,-13,-Math.PI/2],[-.57,-13,Math.PI/2],[-8.75,-18.88,0],[-4.5,-18.88,0],[.1,-18.88,0],[4.5,-18.88,0],[-11.87,-15.6,Math.PI/2],[-11.87,-10.7,Math.PI/2],[7.12,-13.1,-Math.PI/2]];
- alienArt.forEach((item,i)=>{const [x,z,r]=slots[i];const frame=artFrame(item,x,z,r,y,g,{room:'extra',maxW:2.35,maxH:2.55});if(i<4){const h=Math.min(2.55,2.35/item.ratio),w=h*item.ratio;box(w+.13,h+.13,.045,0,0,.011,new THREE.MeshBasicMaterial({color:0xc2cbca,toneMapped:false}),{parent:frame,shadow:false});}});
- const card=makePlane(2.35,1.3,passTextCard(iKnowBio),3.7,y+2.35,-7.12,Math.PI,g);card.name='I KNOW YOU wall text';
- const linkItem={artist:'Quietman',title:'I KNOW YOU — 2024 REMASTER',source:'https://quietmanmusic.bandcamp.com/track/i-know-you-2024-remaster',albumCover:true};
- const link=makePlane(1.05,.48,passTextCard('Quietman\nI KNOW YOU — 2024 REMASTER\nListen on Bandcamp',640,300),3.7,y+1.2,-7.12,Math.PI,g);link.userData.externalLink=linkItem.source;targets.push(link);
- // Small self-lit panels on the central block, no spotlights; backlit feel from colour-accurate art fronts.
+function passAmandaAliens(g,y,dark){
+ // Double-depth room: retain four individually mounted light-box paintings on the central island.
+ const I=iKnowIsland;
+ const island=box(I.w,3.8,I.d,I.x,y+1.9,I.z,dark,{parent:g,shadow:false});island.name='I KNOW YOU central exhibition island';targets.push(island);
+ const slots=[[I.x,I.z+I.d/2+.03,0],[I.x,I.z-I.d/2-.03,Math.PI],[I.x-I.w/2-.03,I.z,-Math.PI/2],[I.x+I.w/2+.03,I.z,Math.PI/2],
+ [-11.94,-12.2,Math.PI/2],[-11.94,-19.1,Math.PI/2],[-11.94,-26.4,Math.PI/2],[7.19,-12.2,-Math.PI/2],[7.19,-19.1,-Math.PI/2],[-2.2,-30.94,0],[7.19,-26.4,-Math.PI/2],[-8.3,-30.94,0],[3.9,-30.94,0]];
+ const backing=material(0x4f5355,.74,0,{emissive:0x9ca5b0,emissiveIntensity:.13,envMapIntensity:0});
+ alienArt.forEach((item,i)=>{const [x,z,r]=slots[i],maxW=i<4?2.16:3.0,maxH=i<4?2.55:3.05;
+  const frame=artFrame(item,x,z,r,y,g,{room:'extra',maxW,maxH,lit:true,backlit:i<4,bodyMat:dark});
+  if(i<4){const h=Math.min(maxH,maxW/item.ratio),w=h*item.ratio;box(w+.11,h+.11,.022,0,0,.011,backing,{parent:frame,shadow:false});}
+ });
+ // Discrete ceiling spot banks. No shadow maps or live reflections; only these room-local lights are enabled when visited.
+ const spots=[
+  [-7.5,-13.6,-11.65,-13.4,0xffe6ca,245,.49],
+  [-7.7,-23.4,-11.7,-24.3,0xd3e0ff,280,.56],
+  [3.3,-13.5,6.95,-13.3,0xf7decd,245,.49],
+  [3.1,-24.1,6.95,-24.8,0xcbded7,280,.56],
+  [-2.2,-25.1,-2.2,-30.7,0xffe2c2,360,.76],
+  [-2.2,-16.0,-2.2,-19.1,0xe2d6ff,150,.52]
+ ];
+ const fixture=material(0x353439,.68,.12,{envMapIntensity:.06}),down=new THREE.Vector3(0,-1,0);
+ const reduced=mobileVisitor||lowRes;
+ spots.forEach(([x,z,tx,tz,color,power,angle],i)=>{
+  // Five on mobile (central light boxes already glow), six on desktop.
+  if(reduced&&i===5)return;
+  const target=new THREE.Vector3(tx,y+2.35,tz),origin=new THREE.Vector3(x,y+5.30,z);
+  const pivot=new THREE.Group();pivot.position.copy(origin);pivot.quaternion.setFromUnitVectors(down,target.clone().sub(origin).normalize());g.add(pivot);
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(.13,.095,.24,10),fixture);pivot.add(body);
+  const lens=new THREE.Mesh(new THREE.CircleGeometry(.091,10),new THREE.MeshBasicMaterial({color,toneMapped:false}));lens.rotation.x=Math.PI/2;lens.position.y=-.126;pivot.add(lens);
+  const light=new THREE.SpotLight(color,power,11,angle,.83,2);light.position.copy(origin);light.target.position.copy(target);light.castShadow=false;light.visible=false;g.add(light,light.target);iKnowSpots.push({light,power});
+ });
+ // Entry wall description with a proper dark raised plaque, gold title and text.
+ const cardGroup=new THREE.Group();cardGroup.name='I KNOW YOU entrance information plinth';cardGroup.position.set(3.55,y+2.45,-7.22);cardGroup.rotation.y=Math.PI;g.add(cardGroup);
+ const c=passCanvas(1400,800),ctx=c.getContext('2d');ctx.fillStyle='#141316';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle='#d8bd83';ctx.textBaseline='top';
+ ctx.font='400 112px Georgia';ctx.fillText('I KNOW YOU',64,48);ctx.font='400 56px Georgia';ctx.fillText('Amanda Frank',67,181);ctx.fillStyle='#8c754b';ctx.fillRect(65,275,1270,3);ctx.fillStyle='#d8bd83';ctx.font='400 46px Arial';
+ let line='',yy=321;for(const word of iKnowBio.replace(/^I KNOW YOU — Amanda Frank\. /,'').split(/\s+/)){const next=line?line+' '+word:word;if(line&&ctx.measureText(next).width>1266){ctx.fillText(line,67,yy);yy+=62;line=word}else line=next;}ctx.fillText(line,67,yy);
+ const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
+ box(3.1,1.77,.067,0,0,.028,dark,{parent:cardGroup,shadow:false});makePlane(3.02,1.70,new THREE.MeshBasicMaterial({map:tex,toneMapped:false}),0,0,.064,0,cardGroup);
+ const link=makePlane(1.05,.48,passTextCard('Quietman\nI KNOW YOU — 2024 REMASTER\nListen on Bandcamp',640,300),3.55,y+1.16,-7.29,Math.PI,g);link.userData.externalLink='https://quietmanmusic.bandcamp.com/track/i-know-you-2024-remaster';targets.push(link);
 }
 async function passLoadCabinet(){
  try{
