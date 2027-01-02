@@ -3806,8 +3806,8 @@ function updateArtworkOrbitUI(){
  $('orbit-symbol').textContent=active?'■':'⟳';$('orbit-label').textContent=label;
 }
 function openWomenAndWords(){
- const content=el('div','women-and-words-reader');const link=el('a','pill','Open the book reader');link.href='https://elsewhere-book-reader.amicablelime2.chatgpt.site';link.target='_blank';link.rel='noopener';
- const frame=el('iframe');frame.title='Women and Words — restored book';frame.src=link.href;frame.loading='eager';frame.allowFullscreen=true;content.append(link,frame);
+ const content=el('div','women-and-words-reader');const link=el('a','pill','Open the book reader');link.href=new URL('books/women-and-words/index.html',location.href).href;link.target='_blank';link.rel='noopener';
+ const frame=el('iframe');frame.title='Women and Words — restored book';frame.loading='eager';frame.allowFullscreen=true;const status=el('p','','Preparing the book…');content.append(status);fetch(link.href,{method:'HEAD',cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('Reader not published');status.remove();frame.src=link.href;content.append(link,frame)}).catch(()=>{status.textContent='The restored book is awaiting publication. Please check back soon.'});
  showDialog('Women and Words',content);dialog.classList.add('reading-view');
 }
 function placeWomenAndWords(table){
